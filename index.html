@@ -1,0 +1,4008 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2025级三班</title>
+<style>
+  :root{
+    --blue:#2b5c8f; --blue-d:#1f4569; --nav-a:#2e6da4; --nav-b:#2e6da4;
+    --yellow:#ffe400; --ink:#222; --sub:#666; --line:#cdcdcd;
+    --bg:#e5e6e0; --card:#fff; --danger:#c00;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Tahoma,Arial,"Microsoft YaHei","SimSun",sans-serif;
+    font-size:14px;color:#222;background:#e5e6e0;min-height:100vh;}
+  img{max-width:100%;height:auto;display:block;}
+  [hidden]{display:none!important;}
+  a{color:#2b5c8f;}
+  .app{max-width:980px;margin:0 auto;padding:0 0 40px;background:#fff;min-height:100vh;
+    border-left:1px solid #bbb;border-right:1px solid #bbb;box-shadow:0 0 6px rgba(0,0,0,.15);}
+
+  /* ============ 顶部白底区 ============ */
+  .site-header{background:#fff;border-bottom:1px solid #ccc;}
+  .hd-inner{max-width:980px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .logo{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0;}
+  .logo-badge{width:44px;height:44px;flex:0 0 auto;border-radius:0;
+    background:#fff;border:2px solid #2b5c8f;
+    display:flex;align-items:center;justify-content:center;color:#2b5c8f;font-size:20px;font-weight:900;
+    font-family:"SimSun","宋体",serif;}
+  .logo-txt{min-width:0;}
+  .logo-main{font-size:22px;font-weight:900;color:#000;letter-spacing:0;
+    font-family:"Microsoft YaHei",sans-serif;white-space:nowrap;}
+  .logo-main::after{content:" 论坛";font-size:13px;font-weight:400;color:#777;}
+  .hd-account{display:flex;align-items:center;flex:0 0 auto;}
+  .login-btn{background:#fff;border:1px solid #999;border-radius:0;
+    padding:6px 14px;font-size:13px;font-weight:400;color:#333;cursor:pointer;}
+  .login-btn:hover{background:#f3f3f3;}
+  .reg-link{color:#2b5c8f;font-size:13px;text-decoration:underline;cursor:pointer;white-space:nowrap;}
+  .reg-link:hover{color:#c00;}
+  .fastlg{display:flex;align-items:center;gap:5px;position:relative;flex-wrap:wrap;justify-content:flex-end;
+    font-size:13px;}
+  .fastlg input{width:96px;border:1px solid #999;border-radius:0;padding:5px 6px;font-size:13px;outline:none;background:#fff;}
+  .fastlg input:focus{border-color:#2b5c8f;}
+  .fastlg .login-btn{padding:6px 14px;}
+  .fastlg-err{position:absolute;top:100%;right:0;font-size:12px;color:#c00;margin-top:4px;white-space:nowrap;}
+  .sep-v{display:inline-block;width:0;height:22px;border-left:1px dotted #999;margin:0 10px;vertical-align:middle;}
+  .welcome{font-size:13px;color:#333;cursor:pointer;white-space:nowrap;}
+  .welcome b{color:#2b5c8f;font-size:13px;}
+
+  /* ============ 实色导航栏 ============ */
+  .navbar{background:#2e6da4;border-bottom:1px solid #1f4569;}
+  .nav-inner{max-width:980px;margin:0 auto;display:flex;align-items:stretch;justify-content:space-between;padding:0 14px;}
+  .nav-tabs{display:flex;align-items:stretch;}
+  .nav-tab{background:transparent;color:#fff;border:none;border-right:1px solid rgba(255,255,255,.3);border-radius:0;
+    padding:9px 20px;font-size:14px;font-weight:400;letter-spacing:0;cursor:pointer;text-shadow:none;}
+  .nav-tab:hover{background:#1f4569;}
+  .nav-tab.active{background:#1f4569;font-weight:700;}
+  .nav-sep{display:none;}
+  .nav-post-btn{background:#fff;color:#2b5c8f;border:1px solid #fff;border-radius:0;
+    padding:5px 12px;font-size:13px;font-weight:400;cursor:pointer;white-space:nowrap;align-self:center;}
+  .nav-post-btn:hover{background:#e8eef5;}
+  .profile-actions{display:flex;gap:0;flex-wrap:wrap;margin:0 0 10px;}
+  .profile-actions .btn-sm{border-left:none;}
+
+  /* ============ 内容区 ============ */
+  .content{padding:10px 14px 0;}
+  .toolbar{margin:0 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    border:none;padding:6px 0 4px;background:#f7f7f7;border-bottom:1px solid #cdcdcd;padding-left:8px;}
+  .toolbar h2{margin:0;font-size:14px;color:#333;margin-right:auto;font-weight:700;}
+  .toolbar .count{font-size:12px;color:#666;padding-right:8px;}
+  .list{display:flex;flex-direction:column;}
+  .post{display:block;background:#fff;border:none;border-bottom:1px solid #cdcdcd;border-radius:0;padding:0;
+    user-select:none;-webkit-user-select:none;
+    display:grid;grid-template-columns:150px 1fr;grid-template-rows:auto auto auto;}
+  .post:hover{background:#fcfcfc;box-shadow:none;}
+  .post.pressing{background:#fff5f5;}
+  .post .head{display:flex;flex-direction:column;align-items:center;gap:6px;grid-row:1/span 3;
+    padding:12px 8px;border-right:1px dotted #ddd;background:#fafafa;}
+  .post .author{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;cursor:pointer;}
+  .post .author:hover .n{text-decoration:underline;}
+  .avatar{width:38px;height:38px;border-radius:0;background:#eef2f7;border:1px solid #ccc;
+    color:#888;display:inline-flex;align-items:center;justify-content:center;font-weight:400;flex:0 0 auto;font-size:16px;
+    overflow:hidden;vertical-align:middle;background-size:cover;background-position:center;background-repeat:no-repeat;}
+  .avatar img{width:100%;height:100%;object-fit:cover;border-radius:0;}
+  .post .avatar{width:56px;height:56px;font-size:20px;}
+  #whoAvatar{width:20px;height:20px;font-size:11px;margin-right:2px;border:1px solid #ccc;}
+  .post .meta{min-width:0;text-align:center;}
+  .post .meta .n{font-weight:400;font-size:13px;color:#2b5c8f;}
+  .post .meta .d{font-size:11px;color:#999;margin-top:2px;}
+  .post .body{margin:0;padding:12px 14px 0;font-size:14px;line-height:1.7;color:#333;white-space:pre-wrap;word-break:break-word;}
+  .thumbs{margin:10px 14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;
+    grid-column:2;}
+  .thumbs img{width:100%;height:96px;object-fit:cover;border-radius:0;border:1px solid #ddd;background:#f3f4f6;}
+  .postbar{display:flex;gap:0;margin:0;padding:6px 14px;border-top:none;background:#f7f7f7;
+    font-size:12px;color:#999;align-items:center;}
+  .mini{font-size:12px;padding:2px 8px;background:none;color:#2b5c8f;border:none;border-right:1px dotted #ccc;font-weight:400;}
+  .mini.liked{background:none;color:#c00;}
+  .mini:hover{background:none;text-decoration:underline;}
+  .mini-del{margin-left:auto;background:none;color:#c00;border:none;cursor:pointer;
+    font-size:12px;font-weight:400;padding:2px 8px;}
+  .mini-del:hover{text-decoration:underline;}
+  .state{padding:34px 16px;text-align:center;color:#666;font-size:13px;}
+  .state .big{font-size:28px;margin-bottom:8px;}
+  .loadmore{display:block;margin:14px auto 0;background:#fff;color:#2b5c8f;border:1px solid #999;border-radius:0;
+    padding:6px 20px;font-size:13px;}
+  .loadmore:hover{background:#f3f3f3;}
+  .longtip{text-align:center;font-size:12px;color:#aaa;margin-top:12px;}
+
+  /* 古法页脚 */
+  .foot{margin-top:20px;border-top:1px solid #cdcdcd;background:#f7f7f7;padding:10px 14px;
+    font-size:12px;color:#999;text-align:center;line-height:1.8;}
+
+  button{font-family:inherit;}
+  .btn-primary{background:#e8eef5;color:#2b5c8f;border:1px solid #2b5c8f;
+    border-radius:0;padding:7px 16px;font-size:13px;cursor:pointer;}
+  .btn-primary:hover{background:#2b5c8f;color:#fff;}
+  .btn-ghost{background:#fff;color:#2b5c8f;border:1px solid #999;}
+  .btn-danger{background:#fff;color:#c00;border:1px solid #999;}
+  .btn-sm{padding:5px 10px;font-size:12px;border-radius:0;}
+  button:hover{filter:none;} button:active{transform:none;}
+  button:disabled{opacity:.6;cursor:not-allowed;}
+
+  /* ============ 弹窗 ============ */
+  .mask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;
+    padding:16px;z-index:50;}
+  .modal{background:#fff;width:100%;max-width:460px;border-radius:0;padding:0;box-shadow:0 4px 16px rgba(0,0,0,.35);
+    max-height:88vh;overflow:auto;border:1px solid #999;}
+  .modal.wide{max-width:560px;}
+  .modal h3{margin:0;font-size:14px;color:#fff;background:#2e6da4;padding:8px 12px;font-weight:700;}
+  .modal .desc{margin:0;padding:10px 14px 0;font-size:12px;color:#666;}
+  .field{margin:0 14px 12px;padding-top:10px;}
+  .field label{display:block;font-size:12px;font-weight:400;margin-bottom:4px;color:#555;}
+  .field input,.field textarea{width:100%;border:1px solid #999;border-radius:0;padding:7px 8px;
+    font-size:13px;font-family:inherit;outline:none;background:#fff;}
+  .field input:focus,.field textarea:focus{border-color:#2b5c8f;box-shadow:none;}
+  .field textarea{min-height:120px;resize:vertical;}
+  .field .hint{font-size:12px;color:#999;margin-top:6px;line-height:1.6;}
+  .reg-warn{margin:0 14px 14px;padding:8px 10px;border:1px solid #c00;background:#fff5f5;
+    color:#c00;font-size:13px;font-weight:700;line-height:1.6;}
+  .actions{display:flex;gap:8px;justify-content:flex-end;margin:0;padding:0 14px 14px;}
+  .err{color:#c00;font-size:12px;min-height:16px;margin:4px 14px 0;}
+  .pick{border:1px dashed #999;border-radius:0;padding:14px;text-align:center;color:#666;
+    font-size:13px;cursor:pointer;background:#f7f7f7;}
+  .pick:hover{border-color:#2b5c8f;color:#2b5c8f;}
+  .prev{margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:6px;}
+  .prev img{width:100%;height:80px;object-fit:cover;border-radius:0;border:1px solid #ddd;}
+
+  /* 详情 */
+  .detail .head{display:flex;flex-direction:row;align-items:center;gap:12px;padding:12px 14px;
+    border-bottom:1px solid #cdcdcd;background:#fafafa;}
+  .detail .head .author{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;cursor:pointer;}
+  .detail .head .author:hover .n{text-decoration:underline;}
+  .detail .head .avatar{width:48px;height:48px;}
+  .detail .content{margin:0;padding:14px;font-size:14px;line-height:1.8;white-space:pre-wrap;word-break:break-word;}
+  .detail .imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:0 14px;}
+  .detail .imgs img{width:100%;border-radius:0;border:1px solid #ddd;cursor:zoom-in;}
+  .detailbar{display:flex;gap:0;margin:12px 14px;border-top:1px solid #cdcdcd;background:#f7f7f7;padding:6px 8px;
+    align-items:center;font-size:12px;}
+  .detailbar .mini{border-right:1px dotted #ccc;}
+
+  /* 评论区 */
+  .comments{border-top:1px solid #cdcdcd;margin-top:0;padding:10px 14px 14px;}
+  .comments h4{margin:0 0 8px;font-size:13px;color:#333;font-weight:700;}
+  .comment{background:#f7f7f7;border:1px solid #e5e5e5;border-radius:0;padding:7px 10px;margin-bottom:6px;}
+  .comment .cn{color:#2b5c8f;font-size:12px;cursor:pointer;}
+  .comment .ct{color:#333;font-size:13px;line-height:1.6;margin-top:2px;white-space:pre-wrap;word-break:break-word;}
+  .comment .cd{color:#aaa;font-size:11px;margin-top:2px;}
+  .commentbox{display:flex;gap:6px;margin-top:8px;}
+  .commentbox input{flex:1;min-width:0;border:1px solid #999;border-radius:0;padding:7px 8px;font-size:13px;font-family:inherit;outline:none;}
+  .commentbox input:focus{border-color:#2b5c8f;}
+  /* 帖子列表内嵌评论（大论坛式） */
+  .inline-cmts{grid-column:2;border-top:1px dotted #ddd;background:#fff;padding:6px 14px 10px;}
+  .icmt{font-size:12px;color:#333;line-height:1.6;padding:3px 0;border-bottom:1px dotted #eee;overflow:hidden;}
+  .icmt:last-of-type{border-bottom:none;}
+  .icmt .cn{color:#2b5c8f;cursor:pointer;}
+  .icmt .cn:hover{text-decoration:underline;}
+  .icmt .ct{word-break:break-word;white-space:pre-wrap;}
+  .icmt .cd{color:#aaa;font-size:11px;margin-left:6px;}
+  .inline-form{display:flex;gap:6px;margin-top:8px;}
+  .inline-form input{flex:1;min-width:0;border:1px solid #999;border-radius:0;padding:6px 8px;font-size:13px;font-family:inherit;outline:none;}
+  .inline-form input:focus{border-color:#2b5c8f;}
+  .inline-form .btn-primary{padding:5px 12px;font-size:12px;}
+  /* 管理员标识 */
+  .adm-tag{color:#c00;font-weight:700;font-size:12px;margin-left:4px;white-space:nowrap;}
+  /* 账号列表 */
+  .acc-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dotted #ddd;}
+  .acc-row:last-child{border-bottom:none;}
+  .acc-row .avatar{width:26px;height:26px;font-size:12px;flex:0 0 auto;}
+  .acc-row .an{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .acc-row .btn-sm{padding:4px 8px;font-size:12px;flex:0 0 auto;}
+  .no-comment{font-size:12px;color:#666;padding:4px 0;}
+
+  /* 个人主页 */
+  .profile-top{display:flex;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid #cdcdcd;background:#fafafa;}
+  .profile-top .avatar{width:60px;height:60px;font-size:24px;}
+  .profile-top .pname{font-size:15px;font-weight:700;color:#2b5c8f;}
+  .profile-sign{margin:12px 14px;padding:10px 12px;background:#f7f7f7;border:1px solid #cdcdcd;
+    border-radius:0;font-size:13px;line-height:1.7;color:#333;white-space:pre-wrap;word-break:break-word;}
+  .profile-sign .lbl{font-size:12px;color:#666;margin-bottom:4px;}
+  .profile-posts h4{margin:14px 14px 8px;font-size:13px;color:#333;}
+  .p-post{border:1px solid #cdcdcd;border-radius:0;padding:8px 10px;margin:0 14px 8px;cursor:pointer;}
+  .p-post:hover{background:#f7f7f7;}
+  .p-post .t{font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;}
+  .p-post .d{font-size:11px;color:#666;margin-top:4px;}
+
+  /* 帮助 */
+  .help-list div{padding:9px 14px;border-bottom:1px dotted #cdcdcd;font-size:13px;line-height:1.6;}
+  .help-list div:last-child{border-bottom:none;}
+  .help-list b{color:#2b5c8f;}
+  .help-list span{display:block;color:#555;font-size:12px;margin-top:2px;}
+
+  .lightbox{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:80;padding:20px;}
+  .lightbox img{max-width:96%;max-height:92vh;border-radius:0;}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#333;color:#fff;
+    padding:9px 16px;border-radius:0;font-size:13px;z-index:100;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:90%;text-align:center;
+    border:1px solid #555;}
+
+  .confirm .modal{max-width:340px;text-align:center;}
+  .confirm .modal h3{margin-bottom:0;}
+  .confirm .modal p{font-size:13px;color:#666;margin:14px 0 16px;}
+  .confirm .actions{justify-content:center;}
+
+  @media (max-width:640px){
+    .hd-inner{padding:8px 10px;flex-wrap:wrap;gap:8px;}
+    .logo{flex:0 1 auto;min-width:0;}
+    .logo-badge{width:30px;height:30px;font-size:14px;}
+    .logo-main{font-size:15px;}
+    .logo-main::after{font-size:11px;}
+    .hd-account{flex:0 0 auto;margin-left:auto;}
+    .fastlg{width:100%;justify-content:flex-start;margin-top:6px;gap:4px;}
+    .fastlg input{flex:0 1 88px;width:88px;padding:5px 5px;}
+    .fastlg .login-btn{padding:5px 10px;}
+    .fastlg .sep-v{margin:0 5px;}
+    .fastlg-err{left:0;right:auto;}
+    #userActions{white-space:nowrap;}
+    .login-btn{padding:4px 9px;font-size:12px;}
+    .reg-link{font-size:12px;}
+    .sep-v{margin:0 5px;height:16px;}
+    .welcome{font-size:12px;}
+    #whoAvatar{width:18px;height:18px;font-size:10px;margin-right:1px;}
+    #userActions .adm-tag{font-size:11px;}
+    .nav-inner{padding:0 8px;}
+    .nav-tab{padding:8px 12px;font-size:13px;}
+    .nav-post-btn{padding:4px 8px;font-size:12px;}
+    .content{padding:8px 10px 0;}
+    .thumbs img{height:80px;}
+    /* 手机上帖子恢复上下排列，作者一行 */
+    .post{grid-template-columns:1fr;grid-template-rows:auto;}
+    .post .head{grid-row:auto;flex-direction:row;align-items:center;padding:8px 10px;border-right:none;border-bottom:1px dotted #ddd;}
+    .post .author{flex-direction:row;align-items:center;gap:8px;}
+    .post .avatar{width:32px;height:32px;font-size:14px;}
+    .post .meta{text-align:left;}
+    .thumbs{grid-column:1;}
+    .inline-cmts{grid-column:1;}
+  }
+
+</style>
+<script>!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define(e):t.ES6Promise=e()}(this,function(){"use strict";function t(t){var e=typeof t;return null!==t&&("object"===e||"function"===e)}function e(t){return"function"==typeof t}function n(t){W=t}function r(t){z=t}function o(){return function(){return process.nextTick(a)}}function i(){return"undefined"!=typeof U?function(){U(a)}:c()}function s(){var t=0,e=new H(a),n=document.createTextNode("");return e.observe(n,{characterData:!0}),function(){n.data=t=++t%2}}function u(){var t=new MessageChannel;return t.port1.onmessage=a,function(){return t.port2.postMessage(0)}}function c(){var t=setTimeout;return function(){return t(a,1)}}function a(){for(var t=0;t<N;t+=2){var e=Q[t],n=Q[t+1];e(n),Q[t]=void 0,Q[t+1]=void 0}N=0}function f(){try{var t=Function("return this")().require("vertx");return U=t.runOnLoop||t.runOnContext,i()}catch(e){return c()}}function l(t,e){var n=this,r=new this.constructor(p);void 0===r[V]&&x(r);var o=n._state;if(o){var i=arguments[o-1];z(function(){return T(o,r,i,n._result)})}else j(n,r,t,e);return r}function h(t){var e=this;if(t&&"object"==typeof t&&t.constructor===e)return t;var n=new e(p);return w(n,t),n}function p(){}function v(){return new TypeError("You cannot resolve a promise with itself")}function d(){return new TypeError("A promises callback cannot return that same promise.")}function _(t,e,n,r){try{t.call(e,n,r)}catch(o){return o}}function y(t,e,n){z(function(t){var r=!1,o=_(n,e,function(n){r||(r=!0,e!==n?w(t,n):A(t,n))},function(e){r||(r=!0,S(t,e))},"Settle: "+(t._label||" unknown promise"));!r&&o&&(r=!0,S(t,o))},t)}function m(t,e){e._state===Z?A(t,e._result):e._state===$?S(t,e._result):j(e,void 0,function(e){return w(t,e)},function(e){return S(t,e)})}function b(t,n,r){n.constructor===t.constructor&&r===l&&n.constructor.resolve===h?m(t,n):void 0===r?A(t,n):e(r)?y(t,n,r):A(t,n)}function w(e,n){if(e===n)S(e,v());else if(t(n)){var r=void 0;try{r=n.then}catch(o){return void S(e,o)}b(e,n,r)}else A(e,n)}function g(t){t._onerror&&t._onerror(t._result),E(t)}function A(t,e){t._state===X&&(t._result=e,t._state=Z,0!==t._subscribers.length&&z(E,t))}function S(t,e){t._state===X&&(t._state=$,t._result=e,z(g,t))}function j(t,e,n,r){var o=t._subscribers,i=o.length;t._onerror=null,o[i]=e,o[i+Z]=n,o[i+$]=r,0===i&&t._state&&z(E,t)}function E(t){var e=t._subscribers,n=t._state;if(0!==e.length){for(var r=void 0,o=void 0,i=t._result,s=0;s<e.length;s+=3)r=e[s],o=e[s+n],r?T(n,r,o,i):o(i);t._subscribers.length=0}}function T(t,n,r,o){var i=e(r),s=void 0,u=void 0,c=!0;if(i){try{s=r(o)}catch(a){c=!1,u=a}if(n===s)return void S(n,d())}else s=o;n._state!==X||(i&&c?w(n,s):c===!1?S(n,u):t===Z?A(n,s):t===$&&S(n,s))}function M(t,e){try{e(function(e){w(t,e)},function(e){S(t,e)})}catch(n){S(t,n)}}function P(){return tt++}function x(t){t[V]=tt++,t._state=void 0,t._result=void 0,t._subscribers=[]}function C(){return new Error("Array Methods must be provided an Array")}function O(t){return new et(this,t).promise}function k(t){var e=this;return new e(L(t)?function(n,r){for(var o=t.length,i=0;i<o;i++)e.resolve(t[i]).then(n,r)}:function(t,e){return e(new TypeError("You must pass an array to race."))})}function F(t){var e=this,n=new e(p);return S(n,t),n}function Y(){throw new TypeError("You must pass a resolver function as the first argument to the promise constructor")}function q(){throw new TypeError("Failed to construct 'Promise': Please use the 'new' operator, this object constructor cannot be called as a function.")}function D(){var t=void 0;if("undefined"!=typeof global)t=global;else if("undefined"!=typeof self)t=self;else try{t=Function("return this")()}catch(e){throw new Error("polyfill failed because global object is unavailable in this environment")}var n=t.Promise;if(n){var r=null;try{r=Object.prototype.toString.call(n.resolve())}catch(e){}if("[object Promise]"===r&&!n.cast)return}t.Promise=nt}var K=void 0;K=Array.isArray?Array.isArray:function(t){return"[object Array]"===Object.prototype.toString.call(t)};var L=K,N=0,U=void 0,W=void 0,z=function(t,e){Q[N]=t,Q[N+1]=e,N+=2,2===N&&(W?W(a):R())},B="undefined"!=typeof window?window:void 0,G=B||{},H=G.MutationObserver||G.WebKitMutationObserver,I="undefined"==typeof self&&"undefined"!=typeof process&&"[object process]"==={}.toString.call(process),J="undefined"!=typeof Uint8ClampedArray&&"undefined"!=typeof importScripts&&"undefined"!=typeof MessageChannel,Q=new Array(1e3),R=void 0;R=I?o():H?s():J?u():void 0===B&&"function"==typeof require?f():c();var V=Math.random().toString(36).substring(2),X=void 0,Z=1,$=2,tt=0,et=function(){function t(t,e){this._instanceConstructor=t,this.promise=new t(p),this.promise[V]||x(this.promise),L(e)?(this.length=e.length,this._remaining=e.length,this._result=new Array(this.length),0===this.length?A(this.promise,this._result):(this.length=this.length||0,this._enumerate(e),0===this._remaining&&A(this.promise,this._result))):S(this.promise,C())}return t.prototype._enumerate=function(t){for(var e=0;this._state===X&&e<t.length;e++)this._eachEntry(t[e],e)},t.prototype._eachEntry=function(t,e){var n=this._instanceConstructor,r=n.resolve;if(r===h){var o=void 0,i=void 0,s=!1;try{o=t.then}catch(u){s=!0,i=u}if(o===l&&t._state!==X)this._settledAt(t._state,e,t._result);else if("function"!=typeof o)this._remaining--,this._result[e]=t;else if(n===nt){var c=new n(p);s?S(c,i):b(c,t,o),this._willSettleAt(c,e)}else this._willSettleAt(new n(function(e){return e(t)}),e)}else this._willSettleAt(r(t),e)},t.prototype._settledAt=function(t,e,n){var r=this.promise;r._state===X&&(this._remaining--,t===$?S(r,n):this._result[e]=n),0===this._remaining&&A(r,this._result)},t.prototype._willSettleAt=function(t,e){var n=this;j(t,void 0,function(t){return n._settledAt(Z,e,t)},function(t){return n._settledAt($,e,t)})},t}(),nt=function(){function t(e){this[V]=P(),this._result=this._state=void 0,this._subscribers=[],p!==e&&("function"!=typeof e&&Y(),this instanceof t?M(this,e):q())}return t.prototype["catch"]=function(t){return this.then(null,t)},t.prototype["finally"]=function(t){var n=this,r=n.constructor;return e(t)?n.then(function(e){return r.resolve(t()).then(function(){return e})},function(e){return r.resolve(t()).then(function(){throw e})}):n.then(t,t)},t}();return nt.prototype.then=l,nt.all=O,nt.race=k,nt.resolve=h,nt.reject=F,nt._setScheduler=n,nt._setAsap=r,nt._asap=z,nt.polyfill=D,nt.Promise=nt,nt.polyfill(),nt});
+(function (global, factory) {
+  typeof exports === 'object' && typeof module !== 'undefined' ? factory(exports) :
+  typeof define === 'function' && define.amd ? define(['exports'], factory) :
+  (factory((global.WHATWGFetch = {})));
+}(this, (function (exports) { 'use strict';
+
+  /* eslint-disable no-prototype-builtins */
+  var g =
+    (typeof globalThis !== 'undefined' && globalThis) ||
+    (typeof self !== 'undefined' && self) ||
+    // eslint-disable-next-line no-undef
+    (typeof global !== 'undefined' && global) ||
+    {};
+
+  var support = {
+    searchParams: 'URLSearchParams' in g,
+    iterable: 'Symbol' in g && 'iterator' in Symbol,
+    blob:
+      'FileReader' in g &&
+      'Blob' in g &&
+      (function() {
+        try {
+          new Blob();
+          return true
+        } catch (e) {
+          return false
+        }
+      })(),
+    formData: 'FormData' in g,
+    arrayBuffer: 'ArrayBuffer' in g
+  };
+
+  function isDataView(obj) {
+    return obj && DataView.prototype.isPrototypeOf(obj)
+  }
+
+  if (support.arrayBuffer) {
+    var viewClasses = [
+      '[object Int8Array]',
+      '[object Uint8Array]',
+      '[object Uint8ClampedArray]',
+      '[object Int16Array]',
+      '[object Uint16Array]',
+      '[object Int32Array]',
+      '[object Uint32Array]',
+      '[object Float32Array]',
+      '[object Float64Array]'
+    ];
+
+    var isArrayBufferView =
+      ArrayBuffer.isView ||
+      function(obj) {
+        return obj && viewClasses.indexOf(Object.prototype.toString.call(obj)) > -1
+      };
+  }
+
+  function normalizeName(name) {
+    if (typeof name !== 'string') {
+      name = String(name);
+    }
+    if (/[^a-z0-9\-#$%&'*+.^_`|~!]/i.test(name) || name === '') {
+      throw new TypeError('Invalid character in header field name: "' + name + '"')
+    }
+    return name.toLowerCase()
+  }
+
+  function normalizeValue(value) {
+    if (typeof value !== 'string') {
+      value = String(value);
+    }
+    return value
+  }
+
+  // Build a destructive iterator for the value list
+  function iteratorFor(items) {
+    var iterator = {
+      next: function() {
+        var value = items.shift();
+        return {done: value === undefined, value: value}
+      }
+    };
+
+    if (support.iterable) {
+      iterator[Symbol.iterator] = function() {
+        return iterator
+      };
+    }
+
+    return iterator
+  }
+
+  function Headers(headers) {
+    this.map = {};
+
+    if (headers instanceof Headers) {
+      headers.forEach(function(value, name) {
+        this.append(name, value);
+      }, this);
+    } else if (Array.isArray(headers)) {
+      headers.forEach(function(header) {
+        if (header.length != 2) {
+          throw new TypeError('Headers constructor: expected name/value pair to be length 2, found' + header.length)
+        }
+        this.append(header[0], header[1]);
+      }, this);
+    } else if (headers) {
+      Object.getOwnPropertyNames(headers).forEach(function(name) {
+        this.append(name, headers[name]);
+      }, this);
+    }
+  }
+
+  Headers.prototype.append = function(name, value) {
+    name = normalizeName(name);
+    value = normalizeValue(value);
+    var oldValue = this.map[name];
+    this.map[name] = oldValue ? oldValue + ', ' + value : value;
+  };
+
+  Headers.prototype['delete'] = function(name) {
+    delete this.map[normalizeName(name)];
+  };
+
+  Headers.prototype.get = function(name) {
+    name = normalizeName(name);
+    return this.has(name) ? this.map[name] : null
+  };
+
+  Headers.prototype.has = function(name) {
+    return this.map.hasOwnProperty(normalizeName(name))
+  };
+
+  Headers.prototype.set = function(name, value) {
+    this.map[normalizeName(name)] = normalizeValue(value);
+  };
+
+  Headers.prototype.forEach = function(callback, thisArg) {
+    for (var name in this.map) {
+      if (this.map.hasOwnProperty(name)) {
+        callback.call(thisArg, this.map[name], name, this);
+      }
+    }
+  };
+
+  Headers.prototype.keys = function() {
+    var items = [];
+    this.forEach(function(value, name) {
+      items.push(name);
+    });
+    return iteratorFor(items)
+  };
+
+  Headers.prototype.values = function() {
+    var items = [];
+    this.forEach(function(value) {
+      items.push(value);
+    });
+    return iteratorFor(items)
+  };
+
+  Headers.prototype.entries = function() {
+    var items = [];
+    this.forEach(function(value, name) {
+      items.push([name, value]);
+    });
+    return iteratorFor(items)
+  };
+
+  if (support.iterable) {
+    Headers.prototype[Symbol.iterator] = Headers.prototype.entries;
+  }
+
+  function consumed(body) {
+    if (body._noBody) return
+    if (body.bodyUsed) {
+      return Promise.reject(new TypeError('Already read'))
+    }
+    body.bodyUsed = true;
+  }
+
+  function fileReaderReady(reader) {
+    return new Promise(function(resolve, reject) {
+      reader.onload = function() {
+        resolve(reader.result);
+      };
+      reader.onerror = function() {
+        reject(reader.error);
+      };
+    })
+  }
+
+  function readBlobAsArrayBuffer(blob) {
+    var reader = new FileReader();
+    var promise = fileReaderReady(reader);
+    reader.readAsArrayBuffer(blob);
+    return promise
+  }
+
+  function readBlobAsText(blob) {
+    var reader = new FileReader();
+    var promise = fileReaderReady(reader);
+    var match = /charset=([A-Za-z0-9_-]+)/.exec(blob.type);
+    var encoding = match ? match[1] : 'utf-8';
+    reader.readAsText(blob, encoding);
+    return promise
+  }
+
+  function readArrayBufferAsText(buf) {
+    var view = new Uint8Array(buf);
+    var chars = new Array(view.length);
+
+    for (var i = 0; i < view.length; i++) {
+      chars[i] = String.fromCharCode(view[i]);
+    }
+    return chars.join('')
+  }
+
+  function bufferClone(buf) {
+    if (buf.slice) {
+      return buf.slice(0)
+    } else {
+      var view = new Uint8Array(buf.byteLength);
+      view.set(new Uint8Array(buf));
+      return view.buffer
+    }
+  }
+
+  function Body() {
+    this.bodyUsed = false;
+
+    this._initBody = function(body) {
+      /*
+        fetch-mock wraps the Response object in an ES6 Proxy to
+        provide useful test harness features such as flush. However, on
+        ES5 browsers without fetch or Proxy support pollyfills must be used;
+        the proxy-pollyfill is unable to proxy an attribute unless it exists
+        on the object before the Proxy is created. This change ensures
+        Response.bodyUsed exists on the instance, while maintaining the
+        semantic of setting Request.bodyUsed in the constructor before
+        _initBody is called.
+      */
+      // eslint-disable-next-line no-self-assign
+      this.bodyUsed = this.bodyUsed;
+      this._bodyInit = body;
+      if (!body) {
+        this._noBody = true;
+        this._bodyText = '';
+      } else if (typeof body === 'string') {
+        this._bodyText = body;
+      } else if (support.blob && Blob.prototype.isPrototypeOf(body)) {
+        this._bodyBlob = body;
+      } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+        this._bodyFormData = body;
+      } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+        this._bodyText = body.toString();
+      } else if (support.arrayBuffer && support.blob && isDataView(body)) {
+        this._bodyArrayBuffer = bufferClone(body.buffer);
+        // IE 10-11 can't handle a DataView body.
+        this._bodyInit = new Blob([this._bodyArrayBuffer]);
+      } else if (support.arrayBuffer && (ArrayBuffer.prototype.isPrototypeOf(body) || isArrayBufferView(body))) {
+        this._bodyArrayBuffer = bufferClone(body);
+      } else {
+        this._bodyText = body = Object.prototype.toString.call(body);
+      }
+
+      if (!this.headers.get('content-type')) {
+        if (typeof body === 'string') {
+          this.headers.set('content-type', 'text/plain;charset=UTF-8');
+        } else if (this._bodyBlob && this._bodyBlob.type) {
+          this.headers.set('content-type', this._bodyBlob.type);
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+          this.headers.set('content-type', 'application/x-www-form-urlencoded;charset=UTF-8');
+        }
+      }
+    };
+
+    if (support.blob) {
+      this.blob = function() {
+        var rejected = consumed(this);
+        if (rejected) {
+          return rejected
+        }
+
+        if (this._bodyBlob) {
+          return Promise.resolve(this._bodyBlob)
+        } else if (this._bodyArrayBuffer) {
+          return Promise.resolve(new Blob([this._bodyArrayBuffer]))
+        } else if (this._bodyFormData) {
+          throw new Error('could not read FormData body as blob')
+        } else {
+          return Promise.resolve(new Blob([this._bodyText]))
+        }
+      };
+    }
+
+    this.arrayBuffer = function() {
+      if (this._bodyArrayBuffer) {
+        var isConsumed = consumed(this);
+        if (isConsumed) {
+          return isConsumed
+        } else if (ArrayBuffer.isView(this._bodyArrayBuffer)) {
+          return Promise.resolve(
+            this._bodyArrayBuffer.buffer.slice(
+              this._bodyArrayBuffer.byteOffset,
+              this._bodyArrayBuffer.byteOffset + this._bodyArrayBuffer.byteLength
+            )
+          )
+        } else {
+          return Promise.resolve(this._bodyArrayBuffer)
+        }
+      } else if (support.blob) {
+        return this.blob().then(readBlobAsArrayBuffer)
+      } else {
+        throw new Error('could not read as ArrayBuffer')
+      }
+    };
+
+    this.text = function() {
+      var rejected = consumed(this);
+      if (rejected) {
+        return rejected
+      }
+
+      if (this._bodyBlob) {
+        return readBlobAsText(this._bodyBlob)
+      } else if (this._bodyArrayBuffer) {
+        return Promise.resolve(readArrayBufferAsText(this._bodyArrayBuffer))
+      } else if (this._bodyFormData) {
+        throw new Error('could not read FormData body as text')
+      } else {
+        return Promise.resolve(this._bodyText)
+      }
+    };
+
+    if (support.formData) {
+      this.formData = function() {
+        return this.text().then(decode)
+      };
+    }
+
+    this.json = function() {
+      return this.text().then(JSON.parse)
+    };
+
+    return this
+  }
+
+  // HTTP methods whose capitalization should be normalized
+  var methods = ['CONNECT', 'DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT', 'TRACE'];
+
+  function normalizeMethod(method) {
+    var upcased = method.toUpperCase();
+    return methods.indexOf(upcased) > -1 ? upcased : method
+  }
+
+  function Request(input, options) {
+    if (!(this instanceof Request)) {
+      throw new TypeError('Please use the "new" operator, this DOM object constructor cannot be called as a function.')
+    }
+
+    options = options || {};
+    var body = options.body;
+
+    if (input instanceof Request) {
+      if (input.bodyUsed) {
+        throw new TypeError('Already read')
+      }
+      this.url = input.url;
+      this.credentials = input.credentials;
+      if (!options.headers) {
+        this.headers = new Headers(input.headers);
+      }
+      this.method = input.method;
+      this.mode = input.mode;
+      this.signal = input.signal;
+      if (!body && input._bodyInit != null) {
+        body = input._bodyInit;
+        input.bodyUsed = true;
+      }
+    } else {
+      this.url = String(input);
+    }
+
+    this.credentials = options.credentials || this.credentials || 'same-origin';
+    if (options.headers || !this.headers) {
+      this.headers = new Headers(options.headers);
+    }
+    this.method = normalizeMethod(options.method || this.method || 'GET');
+    this.mode = options.mode || this.mode || null;
+    this.signal = options.signal || this.signal || (function () {
+      if ('AbortController' in g) {
+        var ctrl = new AbortController();
+        return ctrl.signal;
+      }
+    }());
+    this.referrer = null;
+
+    if ((this.method === 'GET' || this.method === 'HEAD') && body) {
+      throw new TypeError('Body not allowed for GET or HEAD requests')
+    }
+    this._initBody(body);
+
+    if (this.method === 'GET' || this.method === 'HEAD') {
+      if (options.cache === 'no-store' || options.cache === 'no-cache') {
+        // Search for a '_' parameter in the query string
+        var reParamSearch = /([?&])_=[^&]*/;
+        if (reParamSearch.test(this.url)) {
+          // If it already exists then set the value with the current time
+          this.url = this.url.replace(reParamSearch, '$1_=' + new Date().getTime());
+        } else {
+          // Otherwise add a new '_' parameter to the end with the current time
+          var reQueryString = /\?/;
+          this.url += (reQueryString.test(this.url) ? '&' : '?') + '_=' + new Date().getTime();
+        }
+      }
+    }
+  }
+
+  Request.prototype.clone = function() {
+    return new Request(this, {body: this._bodyInit})
+  };
+
+  function decode(body) {
+    var form = new FormData();
+    body
+      .trim()
+      .split('&')
+      .forEach(function(bytes) {
+        if (bytes) {
+          var split = bytes.split('=');
+          var name = split.shift().replace(/\+/g, ' ');
+          var value = split.join('=').replace(/\+/g, ' ');
+          form.append(decodeURIComponent(name), decodeURIComponent(value));
+        }
+      });
+    return form
+  }
+
+  function parseHeaders(rawHeaders) {
+    var headers = new Headers();
+    // Replace instances of \r\n and \n followed by at least one space or horizontal tab with a space
+    // https://tools.ietf.org/html/rfc7230#section-3.2
+    var preProcessedHeaders = rawHeaders.replace(/\r?\n[\t ]+/g, ' ');
+    // Avoiding split via regex to work around a common IE11 bug with the core-js 3.6.0 regex polyfill
+    // https://github.com/github/fetch/issues/748
+    // https://github.com/zloirock/core-js/issues/751
+    preProcessedHeaders
+      .split('\r')
+      .map(function(header) {
+        return header.indexOf('\n') === 0 ? header.substr(1, header.length) : header
+      })
+      .forEach(function(line) {
+        var parts = line.split(':');
+        var key = parts.shift().trim();
+        if (key) {
+          var value = parts.join(':').trim();
+          try {
+            headers.append(key, value);
+          } catch (error) {
+            console.warn('Response ' + error.message);
+          }
+        }
+      });
+    return headers
+  }
+
+  Body.call(Request.prototype);
+
+  function Response(bodyInit, options) {
+    if (!(this instanceof Response)) {
+      throw new TypeError('Please use the "new" operator, this DOM object constructor cannot be called as a function.')
+    }
+    if (!options) {
+      options = {};
+    }
+
+    this.type = 'default';
+    this.status = options.status === undefined ? 200 : options.status;
+    if (this.status < 200 || this.status > 599) {
+      throw new RangeError("Failed to construct 'Response': The status provided (0) is outside the range [200, 599].")
+    }
+    this.ok = this.status >= 200 && this.status < 300;
+    this.statusText = options.statusText === undefined ? '' : '' + options.statusText;
+    this.headers = new Headers(options.headers);
+    this.url = options.url || '';
+    this._initBody(bodyInit);
+  }
+
+  Body.call(Response.prototype);
+
+  Response.prototype.clone = function() {
+    return new Response(this._bodyInit, {
+      status: this.status,
+      statusText: this.statusText,
+      headers: new Headers(this.headers),
+      url: this.url
+    })
+  };
+
+  Response.error = function() {
+    var response = new Response(null, {status: 200, statusText: ''});
+    response.ok = false;
+    response.status = 0;
+    response.type = 'error';
+    return response
+  };
+
+  var redirectStatuses = [301, 302, 303, 307, 308];
+
+  Response.redirect = function(url, status) {
+    if (redirectStatuses.indexOf(status) === -1) {
+      throw new RangeError('Invalid status code')
+    }
+
+    return new Response(null, {status: status, headers: {location: url}})
+  };
+
+  exports.DOMException = g.DOMException;
+  try {
+    new exports.DOMException();
+  } catch (err) {
+    exports.DOMException = function(message, name) {
+      this.message = message;
+      this.name = name;
+      var error = Error(message);
+      this.stack = error.stack;
+    };
+    exports.DOMException.prototype = Object.create(Error.prototype);
+    exports.DOMException.prototype.constructor = exports.DOMException;
+  }
+
+  function fetch(input, init) {
+    return new Promise(function(resolve, reject) {
+      var request = new Request(input, init);
+
+      if (request.signal && request.signal.aborted) {
+        return reject(new exports.DOMException('Aborted', 'AbortError'))
+      }
+
+      var xhr = new XMLHttpRequest();
+
+      function abortXhr() {
+        xhr.abort();
+      }
+
+      xhr.onload = function() {
+        var options = {
+          statusText: xhr.statusText,
+          headers: parseHeaders(xhr.getAllResponseHeaders() || '')
+        };
+        // This check if specifically for when a user fetches a file locally from the file system
+        // Only if the status is out of a normal range
+        if (request.url.indexOf('file://') === 0 && (xhr.status < 200 || xhr.status > 599)) {
+          options.status = 200;
+        } else {
+          options.status = xhr.status;
+        }
+        options.url = 'responseURL' in xhr ? xhr.responseURL : options.headers.get('X-Request-URL');
+        var body = 'response' in xhr ? xhr.response : xhr.responseText;
+        setTimeout(function() {
+          resolve(new Response(body, options));
+        }, 0);
+      };
+
+      xhr.onerror = function() {
+        setTimeout(function() {
+          reject(new TypeError('Network request failed'));
+        }, 0);
+      };
+
+      xhr.ontimeout = function() {
+        setTimeout(function() {
+          reject(new TypeError('Network request timed out'));
+        }, 0);
+      };
+
+      xhr.onabort = function() {
+        setTimeout(function() {
+          reject(new exports.DOMException('Aborted', 'AbortError'));
+        }, 0);
+      };
+
+      function fixUrl(url) {
+        try {
+          return url === '' && g.location.href ? g.location.href : url
+        } catch (e) {
+          return url
+        }
+      }
+
+      xhr.open(request.method, fixUrl(request.url), true);
+
+      if (request.credentials === 'include') {
+        xhr.withCredentials = true;
+      } else if (request.credentials === 'omit') {
+        xhr.withCredentials = false;
+      }
+
+      if ('responseType' in xhr) {
+        if (support.blob) {
+          xhr.responseType = 'blob';
+        } else if (
+          support.arrayBuffer
+        ) {
+          xhr.responseType = 'arraybuffer';
+        }
+      }
+
+      if (init && typeof init.headers === 'object' && !(init.headers instanceof Headers || (g.Headers && init.headers instanceof g.Headers))) {
+        var names = [];
+        Object.getOwnPropertyNames(init.headers).forEach(function(name) {
+          names.push(normalizeName(name));
+          xhr.setRequestHeader(name, normalizeValue(init.headers[name]));
+        });
+        request.headers.forEach(function(value, name) {
+          if (names.indexOf(name) === -1) {
+            xhr.setRequestHeader(name, value);
+          }
+        });
+      } else {
+        request.headers.forEach(function(value, name) {
+          xhr.setRequestHeader(name, value);
+        });
+      }
+
+      if (request.signal) {
+        request.signal.addEventListener('abort', abortXhr);
+
+        xhr.onreadystatechange = function() {
+          // DONE (success or failure)
+          if (xhr.readyState === 4) {
+            request.signal.removeEventListener('abort', abortXhr);
+          }
+        };
+      }
+
+      xhr.send(typeof request._bodyInit === 'undefined' ? null : request._bodyInit);
+    })
+  }
+
+  fetch.polyfill = true;
+
+  if (!g.fetch) {
+    g.fetch = fetch;
+    g.Headers = Headers;
+    g.Request = Request;
+    g.Response = Response;
+  }
+
+  exports.Headers = Headers;
+  exports.Request = Request;
+  exports.Response = Response;
+  exports.fetch = fetch;
+
+  Object.defineProperty(exports, '__esModule', { value: true });
+
+})));
+
+/**
+ * Copyright (c) 2014-present, Facebook, Inc.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+var runtime = (function (exports) {
+  "use strict";
+
+  var Op = Object.prototype;
+  var hasOwn = Op.hasOwnProperty;
+  var defineProperty = Object.defineProperty || function (obj, key, desc) { obj[key] = desc.value; };
+  var undefined; // More compressible than void 0.
+  var $Symbol = typeof Symbol === "function" ? Symbol : {};
+  var iteratorSymbol = $Symbol.iterator || "@@iterator";
+  var asyncIteratorSymbol = $Symbol.asyncIterator || "@@asyncIterator";
+  var toStringTagSymbol = $Symbol.toStringTag || "@@toStringTag";
+
+  function define(obj, key, value) {
+    Object.defineProperty(obj, key, {
+      value: value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    });
+    return obj[key];
+  }
+  try {
+    // IE 8 has a broken Object.defineProperty that only works on DOM objects.
+    define({}, "");
+  } catch (err) {
+    define = function(obj, key, value) {
+      return obj[key] = value;
+    };
+  }
+
+  function wrap(innerFn, outerFn, self, tryLocsList) {
+    // If outerFn provided and outerFn.prototype is a Generator, then outerFn.prototype instanceof Generator.
+    var protoGenerator = outerFn && outerFn.prototype instanceof Generator ? outerFn : Generator;
+    var generator = Object.create(protoGenerator.prototype);
+    var context = new Context(tryLocsList || []);
+
+    // The ._invoke method unifies the implementations of the .next,
+    // .throw, and .return methods.
+    defineProperty(generator, "_invoke", { value: makeInvokeMethod(innerFn, self, context) });
+
+    return generator;
+  }
+  exports.wrap = wrap;
+
+  // Try/catch helper to minimize deoptimizations. Returns a completion
+  // record like context.tryEntries[i].completion. This interface could
+  // have been (and was previously) designed to take a closure to be
+  // invoked without arguments, but in all the cases we care about we
+  // already have an existing method we want to call, so there's no need
+  // to create a new function object. We can even get away with assuming
+  // the method takes exactly one argument, since that happens to be true
+  // in every case, so we don't have to touch the arguments object. The
+  // only additional allocation required is the completion record, which
+  // has a stable shape and so hopefully should be cheap to allocate.
+  function tryCatch(fn, obj, arg) {
+    try {
+      return { type: "normal", arg: fn.call(obj, arg) };
+    } catch (err) {
+      return { type: "throw", arg: err };
+    }
+  }
+
+  var GenStateSuspendedStart = "suspendedStart";
+  var GenStateSuspendedYield = "suspendedYield";
+  var GenStateExecuting = "executing";
+  var GenStateCompleted = "completed";
+
+  // Returning this object from the innerFn has the same effect as
+  // breaking out of the dispatch switch statement.
+  var ContinueSentinel = {};
+
+  // Dummy constructor functions that we use as the .constructor and
+  // .constructor.prototype properties for functions that return Generator
+  // objects. For full spec compliance, you may wish to configure your
+  // minifier not to mangle the names of these two functions.
+  function Generator() {}
+  function GeneratorFunction() {}
+  function GeneratorFunctionPrototype() {}
+
+  // This is a polyfill for %IteratorPrototype% for environments that
+  // don't natively support it.
+  var IteratorPrototype = {};
+  define(IteratorPrototype, iteratorSymbol, function () {
+    return this;
+  });
+
+  var getProto = Object.getPrototypeOf;
+  var NativeIteratorPrototype = getProto && getProto(getProto(values([])));
+  if (NativeIteratorPrototype &&
+      NativeIteratorPrototype !== Op &&
+      hasOwn.call(NativeIteratorPrototype, iteratorSymbol)) {
+    // This environment has a native %IteratorPrototype%; use it instead
+    // of the polyfill.
+    IteratorPrototype = NativeIteratorPrototype;
+  }
+
+  var Gp = GeneratorFunctionPrototype.prototype =
+    Generator.prototype = Object.create(IteratorPrototype);
+  GeneratorFunction.prototype = GeneratorFunctionPrototype;
+  defineProperty(Gp, "constructor", { value: GeneratorFunctionPrototype, configurable: true });
+  defineProperty(
+    GeneratorFunctionPrototype,
+    "constructor",
+    { value: GeneratorFunction, configurable: true }
+  );
+  GeneratorFunction.displayName = define(
+    GeneratorFunctionPrototype,
+    toStringTagSymbol,
+    "GeneratorFunction"
+  );
+
+  // Helper for defining the .next, .throw, and .return methods of the
+  // Iterator interface in terms of a single ._invoke method.
+  function defineIteratorMethods(prototype) {
+    ["next", "throw", "return"].forEach(function(method) {
+      define(prototype, method, function(arg) {
+        return this._invoke(method, arg);
+      });
+    });
+  }
+
+  exports.isGeneratorFunction = function(genFun) {
+    var ctor = typeof genFun === "function" && genFun.constructor;
+    return ctor
+      ? ctor === GeneratorFunction ||
+        // For the native GeneratorFunction constructor, the best we can
+        // do is to check its .name property.
+        (ctor.displayName || ctor.name) === "GeneratorFunction"
+      : false;
+  };
+
+  exports.mark = function(genFun) {
+    if (Object.setPrototypeOf) {
+      Object.setPrototypeOf(genFun, GeneratorFunctionPrototype);
+    } else {
+      genFun.__proto__ = GeneratorFunctionPrototype;
+      define(genFun, toStringTagSymbol, "GeneratorFunction");
+    }
+    genFun.prototype = Object.create(Gp);
+    return genFun;
+  };
+
+  // Within the body of any async function, `await x` is transformed to
+  // `yield regeneratorRuntime.awrap(x)`, so that the runtime can test
+  // `hasOwn.call(value, "__await")` to determine if the yielded value is
+  // meant to be awaited.
+  exports.awrap = function(arg) {
+    return { __await: arg };
+  };
+
+  function AsyncIterator(generator, PromiseImpl) {
+    function invoke(method, arg, resolve, reject) {
+      var record = tryCatch(generator[method], generator, arg);
+      if (record.type === "throw") {
+        reject(record.arg);
+      } else {
+        var result = record.arg;
+        var value = result.value;
+        if (value &&
+            typeof value === "object" &&
+            hasOwn.call(value, "__await")) {
+          return PromiseImpl.resolve(value.__await).then(function(value) {
+            invoke("next", value, resolve, reject);
+          }, function(err) {
+            invoke("throw", err, resolve, reject);
+          });
+        }
+
+        return PromiseImpl.resolve(value).then(function(unwrapped) {
+          // When a yielded Promise is resolved, its final value becomes
+          // the .value of the Promise<{value,done}> result for the
+          // current iteration.
+          result.value = unwrapped;
+          resolve(result);
+        }, function(error) {
+          // If a rejected Promise was yielded, throw the rejection back
+          // into the async generator function so it can be handled there.
+          return invoke("throw", error, resolve, reject);
+        });
+      }
+    }
+
+    var previousPromise;
+
+    function enqueue(method, arg) {
+      function callInvokeWithMethodAndArg() {
+        return new PromiseImpl(function(resolve, reject) {
+          invoke(method, arg, resolve, reject);
+        });
+      }
+
+      return previousPromise =
+        // If enqueue has been called before, then we want to wait until
+        // all previous Promises have been resolved before calling invoke,
+        // so that results are always delivered in the correct order. If
+        // enqueue has not been called before, then it is important to
+        // call invoke immediately, without waiting on a callback to fire,
+        // so that the async generator function has the opportunity to do
+        // any necessary setup in a predictable way. This predictability
+        // is why the Promise constructor synchronously invokes its
+        // executor callback, and why async functions synchronously
+        // execute code before the first await. Since we implement simple
+        // async functions in terms of async generators, it is especially
+        // important to get this right, even though it requires care.
+        previousPromise ? previousPromise.then(
+          callInvokeWithMethodAndArg,
+          // Avoid propagating failures to Promises returned by later
+          // invocations of the iterator.
+          callInvokeWithMethodAndArg
+        ) : callInvokeWithMethodAndArg();
+    }
+
+    // Define the unified helper method that is used to implement .next,
+    // .throw, and .return (see defineIteratorMethods).
+    defineProperty(this, "_invoke", { value: enqueue });
+  }
+
+  defineIteratorMethods(AsyncIterator.prototype);
+  define(AsyncIterator.prototype, asyncIteratorSymbol, function () {
+    return this;
+  });
+  exports.AsyncIterator = AsyncIterator;
+
+  // Note that simple async functions are implemented on top of
+  // AsyncIterator objects; they just return a Promise for the value of
+  // the final result produced by the iterator.
+  exports.async = function(innerFn, outerFn, self, tryLocsList, PromiseImpl) {
+    if (PromiseImpl === void 0) PromiseImpl = Promise;
+
+    var iter = new AsyncIterator(
+      wrap(innerFn, outerFn, self, tryLocsList),
+      PromiseImpl
+    );
+
+    return exports.isGeneratorFunction(outerFn)
+      ? iter // If outerFn is a generator, return the full iterator.
+      : iter.next().then(function(result) {
+          return result.done ? result.value : iter.next();
+        });
+  };
+
+  function makeInvokeMethod(innerFn, self, context) {
+    var state = GenStateSuspendedStart;
+
+    return function invoke(method, arg) {
+      if (state === GenStateExecuting) {
+        throw new Error("Generator is already running");
+      }
+
+      if (state === GenStateCompleted) {
+        if (method === "throw") {
+          throw arg;
+        }
+
+        // Be forgiving, per GeneratorResume behavior specified since ES2015:
+        // ES2015 spec, step 3: https://262.ecma-international.org/6.0/#sec-generatorresume
+        // Latest spec, step 2: https://tc39.es/ecma262/#sec-generatorresume
+        return doneResult();
+      }
+
+      context.method = method;
+      context.arg = arg;
+
+      while (true) {
+        var delegate = context.delegate;
+        if (delegate) {
+          var delegateResult = maybeInvokeDelegate(delegate, context);
+          if (delegateResult) {
+            if (delegateResult === ContinueSentinel) continue;
+            return delegateResult;
+          }
+        }
+
+        if (context.method === "next") {
+          // Setting context._sent for legacy support of Babel's
+          // function.sent implementation.
+          context.sent = context._sent = context.arg;
+
+        } else if (context.method === "throw") {
+          if (state === GenStateSuspendedStart) {
+            state = GenStateCompleted;
+            throw context.arg;
+          }
+
+          context.dispatchException(context.arg);
+
+        } else if (context.method === "return") {
+          context.abrupt("return", context.arg);
+        }
+
+        state = GenStateExecuting;
+
+        var record = tryCatch(innerFn, self, context);
+        if (record.type === "normal") {
+          // If an exception is thrown from innerFn, we leave state ===
+          // GenStateExecuting and loop back for another invocation.
+          state = context.done
+            ? GenStateCompleted
+            : GenStateSuspendedYield;
+
+          if (record.arg === ContinueSentinel) {
+            continue;
+          }
+
+          return {
+            value: record.arg,
+            done: context.done
+          };
+
+        } else if (record.type === "throw") {
+          state = GenStateCompleted;
+          // Dispatch the exception by looping back around to the
+          // context.dispatchException(context.arg) call above.
+          context.method = "throw";
+          context.arg = record.arg;
+        }
+      }
+    };
+  }
+
+  // Call delegate.iterator[context.method](context.arg) and handle the
+  // result, either by returning a { value, done } result from the
+  // delegate iterator, or by modifying context.method and context.arg,
+  // setting context.delegate to null, and returning the ContinueSentinel.
+  function maybeInvokeDelegate(delegate, context) {
+    var methodName = context.method;
+    var method = delegate.iterator[methodName];
+    if (method === undefined) {
+      // A .throw or .return when the delegate iterator has no .throw
+      // method, or a missing .next method, always terminate the
+      // yield* loop.
+      context.delegate = null;
+
+      // Note: ["return"] must be used for ES3 parsing compatibility.
+      if (methodName === "throw" && delegate.iterator["return"]) {
+        // If the delegate iterator has a return method, give it a
+        // chance to clean up.
+        context.method = "return";
+        context.arg = undefined;
+        maybeInvokeDelegate(delegate, context);
+
+        if (context.method === "throw") {
+          // If maybeInvokeDelegate(context) changed context.method from
+          // "return" to "throw", let that override the TypeError below.
+          return ContinueSentinel;
+        }
+      }
+      if (methodName !== "return") {
+        context.method = "throw";
+        context.arg = new TypeError(
+          "The iterator does not provide a '" + methodName + "' method");
+      }
+
+      return ContinueSentinel;
+    }
+
+    var record = tryCatch(method, delegate.iterator, context.arg);
+
+    if (record.type === "throw") {
+      context.method = "throw";
+      context.arg = record.arg;
+      context.delegate = null;
+      return ContinueSentinel;
+    }
+
+    var info = record.arg;
+
+    if (! info) {
+      context.method = "throw";
+      context.arg = new TypeError("iterator result is not an object");
+      context.delegate = null;
+      return ContinueSentinel;
+    }
+
+    if (info.done) {
+      // Assign the result of the finished delegate to the temporary
+      // variable specified by delegate.resultName (see delegateYield).
+      context[delegate.resultName] = info.value;
+
+      // Resume execution at the desired location (see delegateYield).
+      context.next = delegate.nextLoc;
+
+      // If context.method was "throw" but the delegate handled the
+      // exception, let the outer generator proceed normally. If
+      // context.method was "next", forget context.arg since it has been
+      // "consumed" by the delegate iterator. If context.method was
+      // "return", allow the original .return call to continue in the
+      // outer generator.
+      if (context.method !== "return") {
+        context.method = "next";
+        context.arg = undefined;
+      }
+
+    } else {
+      // Re-yield the result returned by the delegate method.
+      return info;
+    }
+
+    // The delegate iterator is finished, so forget it and continue with
+    // the outer generator.
+    context.delegate = null;
+    return ContinueSentinel;
+  }
+
+  // Define Generator.prototype.{next,throw,return} in terms of the
+  // unified ._invoke helper method.
+  defineIteratorMethods(Gp);
+
+  define(Gp, toStringTagSymbol, "Generator");
+
+  // A Generator should always return itself as the iterator object when the
+  // @@iterator function is called on it. Some browsers' implementations of the
+  // iterator prototype chain incorrectly implement this, causing the Generator
+  // object to not be returned from this call. This ensures that doesn't happen.
+  // See https://github.com/facebook/regenerator/issues/274 for more details.
+  define(Gp, iteratorSymbol, function() {
+    return this;
+  });
+
+  define(Gp, "toString", function() {
+    return "[object Generator]";
+  });
+
+  function pushTryEntry(locs) {
+    var entry = { tryLoc: locs[0] };
+
+    if (1 in locs) {
+      entry.catchLoc = locs[1];
+    }
+
+    if (2 in locs) {
+      entry.finallyLoc = locs[2];
+      entry.afterLoc = locs[3];
+    }
+
+    this.tryEntries.push(entry);
+  }
+
+  function resetTryEntry(entry) {
+    var record = entry.completion || {};
+    record.type = "normal";
+    delete record.arg;
+    entry.completion = record;
+  }
+
+  function Context(tryLocsList) {
+    // The root entry object (effectively a try statement without a catch
+    // or a finally block) gives us a place to store values thrown from
+    // locations where there is no enclosing try statement.
+    this.tryEntries = [{ tryLoc: "root" }];
+    tryLocsList.forEach(pushTryEntry, this);
+    this.reset(true);
+  }
+
+  exports.keys = function(val) {
+    var object = Object(val);
+    var keys = [];
+    for (var key in object) {
+      keys.push(key);
+    }
+    keys.reverse();
+
+    // Rather than returning an object with a next method, we keep
+    // things simple and return the next function itself.
+    return function next() {
+      while (keys.length) {
+        var key = keys.pop();
+        if (key in object) {
+          next.value = key;
+          next.done = false;
+          return next;
+        }
+      }
+
+      // To avoid creating an additional object, we just hang the .value
+      // and .done properties off the next function object itself. This
+      // also ensures that the minifier will not anonymize the function.
+      next.done = true;
+      return next;
+    };
+  };
+
+  function values(iterable) {
+    if (iterable != null) {
+      var iteratorMethod = iterable[iteratorSymbol];
+      if (iteratorMethod) {
+        return iteratorMethod.call(iterable);
+      }
+
+      if (typeof iterable.next === "function") {
+        return iterable;
+      }
+
+      if (!isNaN(iterable.length)) {
+        var i = -1, next = function next() {
+          while (++i < iterable.length) {
+            if (hasOwn.call(iterable, i)) {
+              next.value = iterable[i];
+              next.done = false;
+              return next;
+            }
+          }
+
+          next.value = undefined;
+          next.done = true;
+
+          return next;
+        };
+
+        return next.next = next;
+      }
+    }
+
+    throw new TypeError(typeof iterable + " is not iterable");
+  }
+  exports.values = values;
+
+  function doneResult() {
+    return { value: undefined, done: true };
+  }
+
+  Context.prototype = {
+    constructor: Context,
+
+    reset: function(skipTempReset) {
+      this.prev = 0;
+      this.next = 0;
+      // Resetting context._sent for legacy support of Babel's
+      // function.sent implementation.
+      this.sent = this._sent = undefined;
+      this.done = false;
+      this.delegate = null;
+
+      this.method = "next";
+      this.arg = undefined;
+
+      this.tryEntries.forEach(resetTryEntry);
+
+      if (!skipTempReset) {
+        for (var name in this) {
+          // Not sure about the optimal order of these conditions:
+          if (name.charAt(0) === "t" &&
+              hasOwn.call(this, name) &&
+              !isNaN(+name.slice(1))) {
+            this[name] = undefined;
+          }
+        }
+      }
+    },
+
+    stop: function() {
+      this.done = true;
+
+      var rootEntry = this.tryEntries[0];
+      var rootRecord = rootEntry.completion;
+      if (rootRecord.type === "throw") {
+        throw rootRecord.arg;
+      }
+
+      return this.rval;
+    },
+
+    dispatchException: function(exception) {
+      if (this.done) {
+        throw exception;
+      }
+
+      var context = this;
+      function handle(loc, caught) {
+        record.type = "throw";
+        record.arg = exception;
+        context.next = loc;
+
+        if (caught) {
+          // If the dispatched exception was caught by a catch block,
+          // then let that catch block handle the exception normally.
+          context.method = "next";
+          context.arg = undefined;
+        }
+
+        return !! caught;
+      }
+
+      for (var i = this.tryEntries.length - 1; i >= 0; --i) {
+        var entry = this.tryEntries[i];
+        var record = entry.completion;
+
+        if (entry.tryLoc === "root") {
+          // Exception thrown outside of any try block that could handle
+          // it, so set the completion value of the entire function to
+          // throw the exception.
+          return handle("end");
+        }
+
+        if (entry.tryLoc <= this.prev) {
+          var hasCatch = hasOwn.call(entry, "catchLoc");
+          var hasFinally = hasOwn.call(entry, "finallyLoc");
+
+          if (hasCatch && hasFinally) {
+            if (this.prev < entry.catchLoc) {
+              return handle(entry.catchLoc, true);
+            } else if (this.prev < entry.finallyLoc) {
+              return handle(entry.finallyLoc);
+            }
+
+          } else if (hasCatch) {
+            if (this.prev < entry.catchLoc) {
+              return handle(entry.catchLoc, true);
+            }
+
+          } else if (hasFinally) {
+            if (this.prev < entry.finallyLoc) {
+              return handle(entry.finallyLoc);
+            }
+
+          } else {
+            throw new Error("try statement without catch or finally");
+          }
+        }
+      }
+    },
+
+    abrupt: function(type, arg) {
+      for (var i = this.tryEntries.length - 1; i >= 0; --i) {
+        var entry = this.tryEntries[i];
+        if (entry.tryLoc <= this.prev &&
+            hasOwn.call(entry, "finallyLoc") &&
+            this.prev < entry.finallyLoc) {
+          var finallyEntry = entry;
+          break;
+        }
+      }
+
+      if (finallyEntry &&
+          (type === "break" ||
+           type === "continue") &&
+          finallyEntry.tryLoc <= arg &&
+          arg <= finallyEntry.finallyLoc) {
+        // Ignore the finally entry if control is not jumping to a
+        // location outside the try/catch block.
+        finallyEntry = null;
+      }
+
+      var record = finallyEntry ? finallyEntry.completion : {};
+      record.type = type;
+      record.arg = arg;
+
+      if (finallyEntry) {
+        this.method = "next";
+        this.next = finallyEntry.finallyLoc;
+        return ContinueSentinel;
+      }
+
+      return this.complete(record);
+    },
+
+    complete: function(record, afterLoc) {
+      if (record.type === "throw") {
+        throw record.arg;
+      }
+
+      if (record.type === "break" ||
+          record.type === "continue") {
+        this.next = record.arg;
+      } else if (record.type === "return") {
+        this.rval = this.arg = record.arg;
+        this.method = "return";
+        this.next = "end";
+      } else if (record.type === "normal" && afterLoc) {
+        this.next = afterLoc;
+      }
+
+      return ContinueSentinel;
+    },
+
+    finish: function(finallyLoc) {
+      for (var i = this.tryEntries.length - 1; i >= 0; --i) {
+        var entry = this.tryEntries[i];
+        if (entry.finallyLoc === finallyLoc) {
+          this.complete(entry.completion, entry.afterLoc);
+          resetTryEntry(entry);
+          return ContinueSentinel;
+        }
+      }
+    },
+
+    "catch": function(tryLoc) {
+      for (var i = this.tryEntries.length - 1; i >= 0; --i) {
+        var entry = this.tryEntries[i];
+        if (entry.tryLoc === tryLoc) {
+          var record = entry.completion;
+          if (record.type === "throw") {
+            var thrown = record.arg;
+            resetTryEntry(entry);
+          }
+          return thrown;
+        }
+      }
+
+      // The context.catch method must only be called with a location
+      // argument that corresponds to a known catch block.
+      throw new Error("illegal catch attempt");
+    },
+
+    delegateYield: function(iterable, resultName, nextLoc) {
+      this.delegate = {
+        iterator: values(iterable),
+        resultName: resultName,
+        nextLoc: nextLoc
+      };
+
+      if (this.method === "next") {
+        // Deliberately forget the last sent value so that we don't
+        // accidentally pass it on to the delegate.
+        this.arg = undefined;
+      }
+
+      return ContinueSentinel;
+    }
+  };
+
+  // Regardless of whether this script is executing as a CommonJS module
+  // or not, return the runtime object so that we can declare the variable
+  // regeneratorRuntime in the outer scope, which allows this module to be
+  // injected easily by `bin/regenerator --include-runtime script.js`.
+  return exports;
+
+}(
+  // If this script is executing as a CommonJS module, use module.exports
+  // as the regeneratorRuntime namespace. Otherwise create a new empty
+  // object. Either way, the resulting object will be used to initialize
+  // the regeneratorRuntime variable at the top of this file.
+  typeof module === "object" ? module.exports : {}
+));
+
+try {
+  regeneratorRuntime = runtime;
+} catch (accidentalStrictMode) {
+  // This module should not be running in strict mode, so the above
+  // assignment should always work unless something is misconfigured. Just
+  // in case runtime.js accidentally runs in strict mode, in modern engines
+  // we can explicitly access globalThis. In older engines we can escape
+  // strict mode using a global Function call. This could conceivably fail
+  // if a Content Security Policy forbids using Function, but in that case
+  // the proper solution is to fix the accidental strict mode problem. If
+  // you've misconfigured your bundler to force strict mode and applied a
+  // CSP to forbid Function, and you're not willing to fix either of those
+  // problems, please detail your unique predicament in a GitHub issue.
+  if (typeof globalThis === "object") {
+    globalThis.regeneratorRuntime = runtime;
+  } else {
+    Function("r", "regeneratorRuntime = r")(runtime);
+  }
+}
+</script>
+</head>
+<body>
+<div class="app">
+  <!-- 顶部白底 -->
+  <header class="site-header">
+    <div class="hd-inner">
+      <div class="logo" id="logoBox">
+        <div class="logo-badge">班</div>
+        <div class="logo-txt">
+          <div class="logo-main">2025级三班</div>
+        </div>
+      </div>
+      <div class="hd-account">
+        <div id="guestActions" class="fastlg">
+          <input type="text" id="loginName" maxlength="20" placeholder="帐号" autocomplete="off">
+          <input type="password" id="loginPwd" maxlength="40" placeholder="密码" autocomplete="current-password">
+          <button class="login-btn" id="loginSubmit">登录</button>
+          <span class="sep-v"></span>
+          <span class="reg-link" id="openRegister">注册[Register]</span>
+          <span class="fastlg-err" id="loginErr"></span>
+        </div>
+        <div id="userActions" hidden>
+          <span class="welcome" id="whoBox"><span class="avatar" id="whoAvatar">?</span>欢迎，<b id="whoName">同学</b></span>
+          <span class="sep-v"></span>
+          <button class="login-btn" id="doLogout">退出</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 蓝色渐变导航栏 -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <div class="nav-tabs">
+        <button class="nav-tab active" id="navHome">网站</button>
+        <span class="nav-sep"></span>
+        <button class="nav-tab" id="navAbout">关于</button>
+        <button class="nav-tab" id="navAccounts" hidden>账号列表</button>
+      </div>
+      <button class="nav-post-btn" id="openCompose">＋ 发表帖子</button>
+    </div>
+  </nav>
+
+  <div class="content">
+    <div class="toolbar">
+      <h2>大家的帖子</h2>
+      <span class="count" id="postCount">加载中…</span>
+    </div>
+    <div class="list" id="postList"><div class="state"><div class="big">⏳</div>正在加载帖子…</div></div>
+    <button class="loadmore" id="btnMore" hidden>加载更多</button>
+  </div>
+  <div class="foot">
+    <div id="footStat">当前时间: GMT+8</div>
+    <div>Powered by <b>2025级三班</b> 班级小论坛 · 仅供班级内部交流</div>
+  </div>
+</div>
+
+<!-- 注册 -->
+<div class="mask" id="registerModal" hidden>
+  <div class="modal">
+    <h3>注册账号</h3><p class="desc">只需要昵称和密码，两步搞定。</p>
+    <div class="field"><label>昵称</label><input id="regName" type="text" maxlength="20" placeholder="同学们怎么称呼你？" autocomplete="off"></div>
+    <div class="field"><label>密码</label><input id="regPwd" type="password" maxlength="40" placeholder="设置一个密码" autocomplete="new-password"></div>
+    <div class="field"><label>确认密码</label><input id="regPwd2" type="password" maxlength="40" placeholder="再输入一次密码" autocomplete="new-password"></div>
+    <div class="err" id="regErr"></div>
+    <div class="actions"><button id="regCancel">取消</button><button class="btn-primary" id="regSubmit">注册</button></div>
+    <p class="reg-warn">⚠ 警告：不要用你在其他网站上用的密码！</p>
+  </div>
+</div>
+
+<!-- 发帖 -->
+<div class="mask" id="composeModal" hidden>
+  <div class="modal wide">
+    <h3>发个帖子</h3><p class="desc">写点什么，或者加上图片。至少填一样哦。</p>
+    <div class="field"><label>内容</label><textarea id="postText" maxlength="2000" placeholder="今天想和大家分享什么？"></textarea></div>
+    <div class="field"><label>图片（可选，最多 6 张）</label>
+      <div class="pick" id="pickZone">点击这里选择图片 📷</div>
+      <input type="file" id="postFiles" accept="image/*" multiple hidden>
+      <div class="prev" id="postPrev"></div>
+    </div>
+    <div class="err" id="postErr"></div>
+    <div class="actions"><button id="postCancel">取消</button><button class="btn-primary" id="postSubmit">发布</button></div>
+  </div>
+</div>
+
+<!-- 改昵称 -->
+<div class="mask" id="renameModal" hidden>
+  <div class="modal">
+    <h3>修改昵称</h3><p class="desc">换一个新的名字吧。</p>
+    <div class="field"><label>新昵称</label><input id="newName" type="text" maxlength="20" autocomplete="off"></div>
+    <div class="err" id="renameErr"></div>
+    <div class="actions"><button id="renameCancel">取消</button><button class="btn-primary" id="renameSubmit">保存</button></div>
+  </div>
+</div>
+
+<!-- 改密码 -->
+<div class="mask" id="passModal" hidden>
+  <div class="modal">
+    <h3>修改密码</h3><p class="desc">输入当前密码，再设置新密码。</p>
+    <div class="field"><label>当前密码</label><input id="oldPwd" type="password" maxlength="40" autocomplete="current-password"></div>
+    <div class="field"><label>新密码</label><input id="newPwd" type="password" maxlength="40" autocomplete="new-password"></div>
+    <div class="field"><label>确认新密码</label><input id="newPwd2" type="password" maxlength="40" autocomplete="new-password"></div>
+    <div class="err" id="passErr"></div>
+    <div class="actions"><button id="passCancel">取消</button><button class="btn-primary" id="passSubmit">保存</button></div>
+  </div>
+</div>
+
+<!-- 设置签名 -->
+<div class="mask" id="signModal" hidden>
+  <div class="modal">
+    <h3>设置签名</h3><p class="desc">别人点进你的主页就能看到。</p>
+    <div class="field"><label>个性签名</label><textarea id="signText" maxlength="100" placeholder="写一句话介绍自己吧～" style="min-height:80px"></textarea></div>
+    <div class="err" id="signErr"></div>
+    <div class="actions"><button id="signCancel">取消</button><button class="btn-primary" id="signSubmit">保存</button></div>
+  </div>
+</div>
+
+<!-- 关于 -->
+<div class="mask" id="helpModal" hidden>
+  <div class="modal">
+    <h3>关于</h3>
+    <div class="help-list">
+      <div id="aboutText" style="text-align:center;border:none;font-size:18px;color:#333;white-space:pre-wrap;word-break:break-word;">加载中…</div>
+    </div>
+    <div id="aboutEditWrap" hidden style="padding:0 14px 10px;">
+      <textarea id="aboutInput" maxlength="500" placeholder="输入关于文字（最多500字）" style="width:100%;min-height:90px;border:1px solid #999;border-radius:0;padding:7px 8px;font-size:13px;resize:vertical;box-sizing:border-box;"></textarea>
+      <div style="text-align:right;margin-top:6px;">
+        <button class="btn-ghost btn-sm" id="aboutCancel">取消</button>
+        <button class="btn-primary btn-sm" id="aboutSave">保存</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn-ghost btn-sm" id="aboutEdit" hidden>修改文字</button>
+      <button class="btn-primary" id="helpClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 详情 -->
+<div class="mask" id="detailModal" hidden>
+  <div class="modal wide detail">
+    <div class="head">
+      <div class="author" id="dtAuthor">
+        <div class="avatar" id="dtAvatar">?</div>
+        <div style="min-width:0"><div class="n" id="dtName" style="font-weight:600"></div><div class="d" id="dtDate" style="font-size:12px;color:#666"></div></div>
+      </div>
+      <div class="spacer"></div><button class="btn-sm" id="dtClose">关闭</button>
+    </div>
+    <div class="content" id="dtContent"></div>
+    <div class="imgs" id="dtImgs"></div>
+    <div class="detailbar">
+      <button class="mini" id="dtLike">赞 (<span id="dtLikes">0</span>)</button>
+      <button class="mini btn-ghost" id="dtFocusComment">评论</button>
+      <button class="mini btn-danger" id="dtDelete" hidden>删除</button>
+    </div>
+    <div class="comments">
+      <h4>评论 (<span id="cmtCount">0</span>)</h4>
+      <div id="commentList"></div>
+      <div class="commentbox">
+        <input id="commentInput" type="text" maxlength="300" placeholder="说点什么…" autocomplete="off">
+        <button class="btn-primary" id="commentSend">发送</button>
+      </div>
+      <div class="err" id="commentErr"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 个人主页 -->
+<div class="mask" id="profileModal" hidden>
+  <div class="modal wide">
+    <div class="profile-top">
+      <div class="avatar" id="pfAvatar">?</div>
+      <div>
+        <div class="pname" id="pfName"></div>
+        <div style="font-size:12px;color:#666;margin-top:3px" id="pfCount"></div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn-sm" id="pfClose">关闭</button>
+    </div>
+    <div class="profile-actions" id="pfActions" hidden>
+      <button class="btn-ghost btn-sm" id="openAvatar">修改头像</button>
+      <button class="btn-ghost btn-sm" id="openSign">设置签名</button>
+      <button class="btn-ghost btn-sm" id="openRename">改昵称</button>
+      <button class="btn-ghost btn-sm" id="openPass">改密码</button>
+    </div>
+    <div class="profile-actions" id="adminBox" hidden>
+      <button class="btn-danger btn-sm" id="adminToggle">设为管理员</button>
+    </div>
+    <input type="file" id="avatarFile" accept="image/*" hidden>
+    <div class="profile-sign">
+      <div class="lbl">个性签名</div>
+      <div id="pfSign">这个人很懒，什么都没写～</div>
+    </div>
+    <div class="profile-posts">
+      <h4 id="pfPostsTitle">TA 的帖子</h4>
+      <div id="pfPosts"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认 -->
+<div class="mask confirm" id="confirmModal" hidden>
+  <div class="modal">
+    <h3>删除这条帖子？</h3>
+    <p>删除后无法恢复，确定要删除吗？</p>
+    <div class="actions">
+      <button id="confirmCancel">取消</button>
+      <button class="btn-danger" id="confirmDelete">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 账号列表（仅管理员可见） -->
+<div class="mask" id="accountsModal" hidden>
+  <div class="modal">
+    <h3>账号列表</h3>
+    <p class="desc">所有注册账号，管理操作需要二次确认。</p>
+    <div id="accList" style="padding:6px 14px 0"></div>
+    <div class="actions"><button id="accClose">关闭</button><button class="btn-ghost" id="orphanBtn">清理孤儿图片</button></div>
+  </div>
+</div>
+
+<!-- 账号操作二次确认 -->
+<div class="mask confirm" id="accConfirmModal" hidden>
+  <div class="modal">
+    <h3 id="accConfirmTitle">确认操作？</h3>
+    <p id="accConfirmText"></p>
+    <div class="actions">
+      <button id="accConfirmCancel">取消</button>
+      <button class="btn-danger" id="accConfirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden><img id="lightboxImg" alt="图片预览"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+function _regenerator() { /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */ var r, e, o = "function" == typeof Symbol ? Symbol : {}, n = o.iterator || "@@iterator", a = o.toStringTag || "@@toStringTag"; function i(o, n, a, i) { var u = n && n.prototype instanceof Generator ? n : Generator, f = Object.create(u.prototype); return _regeneratorDefine2(f, "_invoke", function (t, o, n) { var a, i, u, f = 0, p = n || [], y = !1, G = { p: 0, n: 0, v: r, a: l, f: l.bind(r, 4), d: function d(t, e) { return a = t, i = 0, u = r, G.n = e, c; } }; function l(t, o) { for (i = t, u = o, e = 0; !y && f && !n && e < p.length; e++) { var n, a = p[e], l = G.p, F = a[2]; t > 3 ? (n = F === o) && (u = a[(i = a[4]) ? 5 : (i = 3, 3)], a[4] = a[5] = r) : a[0] <= l && ((n = t < 2 && l < a[1]) ? (i = 0, G.v = o, G.n = a[1]) : l < F && (n = t < 3 || a[0] > o || o > F) && (a[4] = t, a[5] = o, G.n = F, i = 0)); } if (n || t > 1) return c; throw y = !0, o; } return function (n, p, F) { if (f > 1) throw TypeError("Generator is already running"); for (y && 1 === p && l(p, F), i = p, u = F; (e = i < 2 ? r : u) || !y;) { a || (i ? (i > 1 && (G.n = i < 3 ? -1 : u), l(i, u)) : G.v = u); try { if (f = 2, a) { if (i || (n = "next"), e = a[n]) { if (!(e = e.call(a, u))) throw TypeError("iterator result is not an object"); if (!e.done) return e; u = e.value, i < 2 && (i = 0); } else 1 === i && (e = a.return) && e.call(a), i < 2 && (u = TypeError("The iterator does not provide a '" + n + "' method"), i = 1); a = r; } else if ((e = (y = G.n < 0) ? u : t.call(o, G)) !== c) break; } catch (t) { a = r, i = 1, u = t; } finally { f = 1; } } return { value: e, done: y }; }; }(o, a, i), !0), f; } var c = {}; function Generator() {} function GeneratorFunction() {} function GeneratorFunctionPrototype() {} e = Object.getPrototypeOf; var u = [][n] ? e(e([][n]())) : (_regeneratorDefine2(e = {}, n, function () { return this; }), e), f = GeneratorFunctionPrototype.prototype = Generator.prototype = Object.create(u); function p(r) { return Object.setPrototypeOf ? Object.setPrototypeOf(r, GeneratorFunctionPrototype) : (r.__proto__ = GeneratorFunctionPrototype, _regeneratorDefine2(r, a, "GeneratorFunction")), r.prototype = Object.create(f), r; } return GeneratorFunction.prototype = GeneratorFunctionPrototype, _regeneratorDefine2(f, "constructor", GeneratorFunctionPrototype), _regeneratorDefine2(GeneratorFunctionPrototype, "constructor", GeneratorFunction), GeneratorFunction.displayName = "GeneratorFunction", _regeneratorDefine2(GeneratorFunctionPrototype, a, "GeneratorFunction"), _regeneratorDefine2(f), _regeneratorDefine2(f, a, "Generator"), _regeneratorDefine2(f, n, function () { return this; }), _regeneratorDefine2(f, "toString", function () { return "[object Generator]"; }), (_regenerator = function _regenerator() { return { w: i, m: p }; })(); }
+function _regeneratorDefine2(e, r, n, t) { var i = Object.defineProperty; try { i({}, "", {}); } catch (e) { i = 0; } _regeneratorDefine2 = function _regeneratorDefine(e, r, n, t) { function o(r, n) { _regeneratorDefine2(e, r, function (e) { return this._invoke(r, n, e); }); } r ? i ? i(e, r, { value: n, enumerable: !t, configurable: !t, writable: !t }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2)); }, _regeneratorDefine2(e, r, n, t); }
+function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
+function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
+(function () {
+  'use strict';
+
+  var DEFAULT = {
+    url: 'https://bxpqhpwzixoorkuhjqdx.supabase.co',
+    key: 'sb_publishable_MjcSgeBElRgwqh1zmvwoKg_igV4awC9',
+    bucket: 'post-images'
+  };
+  var KEY_USER = 'cg3z_forum_user',
+    KEY_DRAFT = 'cg3z_forum_draft',
+    KEY_LIKED = 'cg3z_forum_liked';
+  var cfg = null,
+    current = null;
+  var allPosts = [],
+    offset = 0,
+    PAGE = 30,
+    hasMore = false,
+    selectedFiles = [];
+  var toastTimer = null,
+    pollTimer = null,
+    detailIdx = -1,
+    pendingDeleteId = null;
+  var adminMap = {},
+    avatarMap = {};
+  function $(id) {
+    return document.getElementById(id);
+  }
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      t.hidden = true;
+    }, 2600);
+  }
+  function loadCfg() {
+    if (DEFAULT.url && DEFAULT.key) cfg = {
+      url: DEFAULT.url,
+      key: DEFAULT.key,
+      bucket: DEFAULT.bucket
+    };else cfg = null;
+    return !!cfg;
+  }
+  function ready() {
+    return !!cfg && !!cfg.url && !!cfg.key;
+  }
+  function fmtTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    function p(n) {
+      return n < 10 ? '0' + n : '' + n;
+    }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  // 纯 JS SHA-256：不依赖浏览器 crypto.subtle，所有设备算出的哈希完全一致
+  function sha256js(str) {
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var bytes = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 128) bytes.push(c);
+      else if (c < 2048) { bytes.push(192 | (c >> 6), 128 | (c & 63)); }
+      else { bytes.push(224 | (c >> 12), 128 | ((c >> 6) & 63), 128 | (c & 63)); }
+    }
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var w = new Array(64);
+    for (var j = 0; j < bytes.length; j += 64) {
+      for (var t = 0; t < 16; t++) w[t] = (bytes[j+t*4]<<24)|(bytes[j+t*4+1]<<16)|(bytes[j+t*4+2]<<8)|bytes[j+t*4+3];
+      for (t = 16; t < 64; t++) {
+        var s0 = rotr(w[t-15],7)^rotr(w[t-15],18)^(w[t-15]>>>3);
+        var s1 = rotr(w[t-2],17)^rotr(w[t-2],19)^(w[t-2]>>>10);
+        w[t] = (w[t-16]+s0+w[t-7]+s1)|0;
+      }
+      var a=H[0],b=H[1],c2=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = rotr(e,6)^rotr(e,11)^rotr(e,25);
+        var ch = (e&f)^(~e&g);
+        var t1 = (h+S1+ch+K[t]+w[t])|0;
+        var S0 = rotr(a,2)^rotr(a,13)^rotr(a,22);
+        var maj = (a&b)^(a&c2)^(b&c2);
+        var t2 = (S0+maj)|0;
+        h=g;g=f;f=e;e=(d+t1)|0;d=c2;c2=b;b=a;a=(t1+t2)|0;
+      }
+      H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+c2)|0;H[3]=(H[3]+d)|0;
+      H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0;
+    }
+    return H.map(function(x){ return ('00000000'+(x>>>0).toString(16)).slice(-8); }).join('');
+  }
+  function hashPwd(s) {
+    try { return Promise.resolve(sha256js(String(s))); }
+    catch (e) { return Promise.reject(e); }
+  } // ============ Supabase REST ============
+  function api(_x2, _x3) {
+    return _api.apply(this, arguments);
+  }
+  function _api() {
+    _api = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2(path, opts) {
+      var headers, res, t, txt;
+      return _regenerator().w(function (_context2) {
+        while (1) switch (_context2.n) {
+          case 0:
+            if (ready()) {
+              _context2.n = 1;
+              break;
+            }
+            throw new Error('数据库未配置');
+          case 1:
+            opts = opts || {};
+            headers = {
+              'apikey': cfg.key,
+              'Authorization': 'Bearer ' + cfg.key,
+              'Accept': 'application/json'
+            };
+            if (opts.body) headers['Content-Type'] = 'application/json';
+            if (opts.method === 'POST' || opts.method === 'PATCH') headers['Prefer'] = 'return=representation';
+            _context2.n = 2;
+            return fetch(cfg.url.replace(/\/$/, '') + path, {
+              method: opts.method || 'GET',
+              headers: headers,
+              body: opts.body || undefined
+            });
+          case 2:
+            res = _context2.v;
+            if (res.ok) {
+              _context2.n = 4;
+              break;
+            }
+            _context2.n = 3;
+            return res.text().catch(function () {
+              return '';
+            });
+          case 3:
+            t = _context2.v;
+            throw new Error('请求失败(' + res.status + '): ' + t.slice(0, 120));
+          case 4:
+            _context2.n = 5;
+            return res.text();
+          case 5:
+            txt = _context2.v;
+            return _context2.a(2, txt ? JSON.parse(txt) : []);
+        }
+      }, _callee2);
+    }));
+    return _api.apply(this, arguments);
+  }
+  function findUser(_x4) {
+    return _findUser.apply(this, arguments);
+  }
+  function _findUser() {
+    _findUser = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3(name) {
+      var rows;
+      return _regenerator().w(function (_context3) {
+        while (1) switch (_context3.n) {
+          case 0:
+            _context3.n = 1;
+            return api('/rest/v1/users?select=*&nickname=eq.' + encodeURIComponent(name) + '&limit=1');
+          case 1:
+            rows = _context3.v;
+            return _context3.a(2, rows[0] || null);
+        }
+      }, _callee3);
+    }));
+    return _findUser.apply(this, arguments);
+  }
+  function uploadImage(_x5) {
+    return _uploadImage.apply(this, arguments);
+  }
+  function _uploadImage() {
+    _uploadImage = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee4(file) {
+      var ext, path, url, res, t;
+      return _regenerator().w(function (_context4) {
+        while (1) switch (_context4.n) {
+          case 0:
+            if (!(file.size > 10 * 1024 * 1024)) {
+              _context4.n = 1;
+              break;
+            }
+            throw new Error('单张图片不能超过10MB');
+          case 1:
+            var nm = (file && typeof file.name === 'string') ? file.name : '';
+            ext = ((nm.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'jpg');
+            path = Date.now() + '_' + Math.floor(Math.random() * 1e6) + '.' + ext;
+            url = cfg.url.replace(/\/$/, '') + '/storage/v1/object/' + cfg.bucket + '/' + path;
+            _context4.n = 2;
+            return fetch(url, {
+              method: 'POST',
+              headers: {
+                'apikey': cfg.key,
+                'Authorization': 'Bearer ' + cfg.key,
+                'Content-Type': file.type || 'image/jpeg'
+              },
+              body: file
+            });
+          case 2:
+            res = _context4.v;
+            if (res.ok) {
+              _context4.n = 4;
+              break;
+            }
+            _context4.n = 3;
+            return res.text().catch(function () {
+              return '';
+            });
+          case 3:
+            t = _context4.v;
+            throw new Error('图片上传失败: ' + t.slice(0, 100));
+          case 4:
+            return _context4.a(2, cfg.url.replace(/\/$/, '') + '/storage/v1/object/public/' + cfg.bucket + '/' + path);
+        }
+      }, _callee4);
+    }));
+    return _uploadImage.apply(this, arguments);
+  } // ============ 登录态 ============
+  function loadCurrent() {
+    try {
+      current = JSON.parse(localStorage.getItem(KEY_USER) || 'null');
+    } catch (e) {
+      current = null;
+    }
+    renderAccount();
+  }
+  function saveCurrent() {
+    if (current) localStorage.setItem(KEY_USER, JSON.stringify(current));else localStorage.removeItem(KEY_USER);
+    renderAccount();
+  }
+  function renderAccount() {
+    var logged = !!current;
+    $('guestActions').hidden = logged;
+    $('userActions').hidden = !logged;
+    if (logged) {
+      var wn = $('whoName');
+      wn.textContent = current.name;
+      addTitleTag(wn, current.name);
+      setAvatar($('whoAvatar'), current.name);
+      $('navAccounts').hidden = current.name !== '钱';
+    }
+  } // ============ 管理员 ============
+  function loadAdmins() {
+    return api('/rest/v1/users?select=nickname,is_admin').then(function (rows) {
+      adminMap = {};
+      (rows || []).forEach(function (u) {
+        if (u && u.nickname) adminMap[u.nickname] = !!u.is_admin;
+      });
+      usersLoaded = true;
+      if (current && !(current.name in adminMap)) kickDead();
+    }).catch(function () {});
+  }
+  function isAdmin(name) {
+    return !!(name && adminMap[name]);
+  }
+  function adminTitle(name) {
+    if (!name) return null;
+    if (name === '钱') return '[傻瓜]';
+    if (adminMap[name]) return '[管理员]';
+    return null;
+  }
+  function addTitleTag(el, name) {
+    if (!el) return;
+    var t = adminTitle(name);
+    if (t) {
+      var tg = document.createElement('span');
+      tg.className = 'adm-tag';
+      tg.textContent = t;
+      el.appendChild(tg);
+    }
+  }
+  function toggleAdmin(name, val) {
+    if (!current || current.name !== '钱') { toast('只有「钱」能分配管理员'); return; }
+    api('/rest/v1/users?nickname=eq.' + encodeURIComponent(name), { method: 'PATCH', body: JSON.stringify({ is_admin: val }) })
+      .then(function () {
+        adminMap[name] = val;
+        toast(val ? '已设 ' + name + ' 为管理员' : '已撤销 ' + name + ' 的管理员');
+        openProfile(name);
+      })
+      .catch(function (e) { toast('操作失败：' + ((e && e.message) || '请稍后重试')); });
+  } // ============ 头像（强制压缩） ============
+  function setAvatar(el, name) {
+    if (!el) return;
+    var url = avatarMap[name];
+    if (url) {
+      el.textContent = '';
+      el.style.backgroundImage = 'url("' + url + '")';
+    } else {
+      el.style.backgroundImage = '';
+      el.textContent = String(name || '?').charAt(0).toUpperCase();
+    }
+  }
+  function loadAvatars() {
+    return api('/rest/v1/users?select=nickname,avatar').then(function (rows) {
+      avatarMap = {};
+      (rows || []).forEach(function (u) {
+        if (u && u.nickname && u.avatar) avatarMap[u.nickname] = u.avatar;
+      });
+    }).catch(function () {});
+  }
+  function compressImage(file, maxSide, quality) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('读取图片失败')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('图片解析失败')); };
+        img.onload = function () {
+          var w = img.width, h = img.height;
+          // 小图免压：体积小于300KB 且 尺寸不超过限制的原样上传，避免二次压缩导致看不清
+          if (file.size < 300 * 1024 && w <= maxSide && h <= maxSide) {
+            resolve(file);
+            return;
+          }
+          if (w > maxSide || h > maxSide) {
+            var r = Math.min(maxSide / w, maxSide / h);
+            w = Math.round(w * r);
+            h = Math.round(h * r);
+          }
+          var cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          cv.toBlob(function (blob) {
+            if (blob) resolve(blob); else reject(new Error('压缩失败'));
+          }, 'image/jpeg', quality || 0.8);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function doAvatar() {
+    if (!current) { toast('请先登录'); return; }
+    var file = $('avatarFile').files && $('avatarFile').files[0];
+    if (!file) { toast('请先选择一张图片'); return; }
+    if (!/^image\//.test(file.type || '')) { toast('只能选图片文件'); return; }
+    var btn = $('openAvatar');
+    btn.disabled = true;
+    toast('正在压缩头像…');
+    compressImage(file, 200, 0.8).then(function (small) {
+      var path = 'avatar_' + Date.now() + '_' + Math.floor(Math.random() * 1000000) + '.jpg';
+      var url = cfg.url.replace(/\/$/, '') + '/storage/v1/object/' + cfg.bucket + '/' + path;
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key, 'Content-Type': 'image/jpeg' },
+        body: small
+      }).then(function (res) {
+        if (!res.ok) throw new Error('上传失败');
+        return cfg.url.replace(/\/$/, '') + '/storage/v1/object/public/' + cfg.bucket + '/' + path;
+      });
+    }).then(function (publicUrl) {
+      return api('/rest/v1/users?nickname=eq.' + encodeURIComponent(current.name), { method: 'PATCH', body: JSON.stringify({ avatar: publicUrl }) })
+        .then(function () { return publicUrl; });
+    }).then(function (publicUrl) {
+      avatarMap[current.name] = publicUrl;
+      setAvatar($('whoAvatar'), current.name);
+      setAvatar($('pfAvatar'), current.name);
+      renderPosts();
+      $('avatarFile').value = '';
+      toast('头像已更新');
+    }).catch(function (e) {
+      toast('上传头像失败：' + ((e && e.message) || '请稍后重试'));
+    }).then(function () { btn.disabled = false; });
+  } // ============ 账号列表（仅钱可见） ============
+  function loadAccounts() {
+    var box = $('accList');
+    box.innerHTML = '<div class="no-comment">加载中…</div>';
+    return api('/rest/v1/users?select=nickname,is_admin&order=nickname.asc').then(function (rows) {
+      var list = rows || [];
+      box.innerHTML = '';
+      if (!list.length) {
+        box.innerHTML = '<div class="no-comment">还没有账号</div>';
+        return;
+      }
+      list.forEach(function (u) {
+        var row = document.createElement('div');
+        row.className = 'acc-row';
+        var av = document.createElement('div');
+        av.className = 'avatar';
+        setAvatar(av, u.nickname);
+        var nm = document.createElement('div');
+        nm.className = 'an';
+        nm.textContent = u.nickname;
+        addTitleTag(nm, u.nickname);
+        if (!adminTitle(u.nickname) && u.is_admin) {
+          var t = document.createElement('span');
+          t.className = 'adm-tag';
+          t.textContent = '[管理员]';
+          nm.appendChild(t);
+        }
+        var b1 = document.createElement('button');
+        b1.className = 'btn-ghost btn-sm';
+        b1.textContent = u.is_admin ? '撤销管理员' : '设为管理员';
+        b1.onclick = function () { askAcc('admin', u.nickname); };
+        var b2 = document.createElement('button');
+        b2.className = 'btn-danger btn-sm';
+        b2.textContent = '删除';
+        b2.onclick = function () { askAcc('del', u.nickname); };
+        row.appendChild(av);
+        row.appendChild(nm);
+        row.appendChild(b1);
+        row.appendChild(b2);
+        box.appendChild(row);
+      });
+    }).catch(function () {
+      box.innerHTML = '<div class="no-comment">加载失败，请稍后重试</div>';
+    });
+  }
+  var pendingAcc = null;
+  function askAcc(type, name) {
+    if (!current || current.name !== '钱') { toast('只有「钱」能操作'); return; }
+    pendingAcc = { type: type, name: name };
+    if (type === 'admin') {
+      $('accConfirmTitle').textContent = adminMap[name] ? '撤销管理员' : '设为管理员';
+      $('accConfirmText').textContent = adminMap[name]
+        ? '确定要撤销「' + name + '」的管理员权限吗？'
+        : '确定要把「' + name + '」设为管理员吗？';
+      $('accConfirmOk').textContent = '确定';
+    } else {
+      if (name === '钱') { toast('不能删除自己的账号'); return; }
+      $('accConfirmTitle').textContent = '删除账号';
+      $('accConfirmText').textContent = '确定要删除账号「' + name + '」吗？删除后无法恢复，TA 发的所有帖子也会一并删除。';
+      $('accConfirmOk').textContent = '删除';
+    }
+    $('accConfirmModal').hidden = false;
+  }
+  function doAcc() {
+    if (!pendingAcc) return;
+    var type = pendingAcc.type,
+      name = pendingAcc.name;
+    $('accConfirmModal').hidden = true;
+    pendingAcc = null;
+    if (type === 'admin') {
+      var val = !adminMap[name];
+      api('/rest/v1/users?nickname=eq.' + encodeURIComponent(name), { method: 'PATCH', body: JSON.stringify({ is_admin: val }) })
+        .then(function () {
+          adminMap[name] = val;
+          toast(val ? '已设「' + name + '」为管理员' : '已撤销「' + name + '」的管理员');
+          renderAccount();
+          return loadAccounts();
+        })
+        .catch(function (e) { toast('操作失败：' + ((e && e.message) || '请稍后重试')); });
+    } else {
+      api('/rest/v1/posts?author=eq.' + encodeURIComponent(name) + '&select=images')
+        .then(function (rows) {
+          var imgs = [];
+          (rows || []).forEach(function (r) {
+            if (r && r.images && r.images.length) imgs = imgs.concat(r.images);
+          });
+          return api('/rest/v1/posts?author=eq.' + encodeURIComponent(name), { method: 'DELETE' }).then(function () {
+            return imgs;
+          });
+        })
+        .then(function (imgs) {
+          deleteStorageFiles(imgs);
+          return api('/rest/v1/users?select=avatar&nickname=eq.' + encodeURIComponent(name));
+        })
+        .then(function (urows) {
+          if (urows && urows[0] && urows[0].avatar) deleteStorageFiles([urows[0].avatar]);
+          return api('/rest/v1/users?nickname=eq.' + encodeURIComponent(name), { method: 'DELETE' });
+        })
+        .then(function () {
+          delete adminMap[name];
+          delete avatarMap[name];
+          toast('账号「' + name + '」及其所有帖子和图片已删除');
+          loadPosts(true);
+          return loadAccounts();
+        })
+        .catch(function (e) { toast('删除失败：' + ((e && e.message) || '请稍后重试')); });
+    }
+  }
+  function requireReady() {
+    if (!ready()) {
+      toast('数据库未配置');
+      return false;
+    }
+    return true;
+  }
+  // 账号存活校验（零流量方案）：
+  // loadAdmins 本来就会在每次打开网页时拉取全部账号名单，
+  // 直接复用这份名单判断当前登录账号是否已被删除——不发任何额外请求
+  var usersLoaded = false;
+  function kickDead() {
+    current = null;
+    try {
+      localStorage.removeItem(KEY_USER);
+    } catch (e) {}
+    renderAccount();
+    showLoginWall();
+    toast('你的账号已被管理员删除，已退出登录');
+  }
+  function ensureAlive(cb) {
+    if (!current) {
+      cb(false);
+      return;
+    }
+    if (usersLoaded && !(current.name in adminMap)) {
+      kickDead();
+      cb(false);
+      return;
+    }
+    cb(true);
+  }
+
+  // ============ 点赞 ============
+  function getLiked() {
+    try {
+      return JSON.parse(localStorage.getItem(KEY_LIKED) || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+  function isLiked(id) {
+    return getLiked().indexOf(String(id)) >= 0;
+  }
+  function doLike(_x6) {
+    var _args = arguments;
+    ensureAlive(function (ok) {
+      if (ok) _doLike.apply(null, _args);
+    });
+  }
+  function _doLike() {
+    _doLike = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee5(id) {
+      var row, newLikes, liked, _t2;
+      return _regenerator().w(function (_context5) {
+        while (1) switch (_context5.p = _context5.n) {
+          case 0:
+            if (requireReady()) {
+              _context5.n = 1;
+              break;
+            }
+            return _context5.a(2);
+          case 1:
+            if (!isLiked(id)) {
+              _context5.n = 2;
+              break;
+            }
+            toast('你已经点过赞啦');
+            return _context5.a(2);
+          case 2:
+            row = allPosts.filter(function (p) {
+              return String(p.id) === String(id);
+            })[0];
+            if (row) {
+              _context5.n = 3;
+              break;
+            }
+            return _context5.a(2);
+          case 3:
+            newLikes = (Number(row.likes) || 0) + 1;
+            _context5.p = 4;
+            _context5.n = 5;
+            return api('/rest/v1/posts?id=eq.' + encodeURIComponent(id), {
+              method: 'PATCH',
+              body: JSON.stringify({
+                likes: newLikes
+              })
+            });
+          case 5:
+            liked = getLiked();
+            liked.push(String(id));
+            localStorage.setItem(KEY_LIKED, JSON.stringify(liked));
+            row.likes = newLikes;
+            renderPosts();
+            if (detailIdx >= 0 && allPosts[detailIdx] && String(allPosts[detailIdx].id) === String(id)) renderDetail(detailIdx);
+            toast('点赞成功！');
+            _context5.n = 7;
+            break;
+          case 6:
+            _context5.p = 6;
+            _t2 = _context5.v;
+            toast('点赞失败：' + (_t2.message || '请稍后重试'));
+          case 7:
+            return _context5.a(2);
+        }
+      }, _callee5, null, [[4, 6]]);
+    }));
+    return _doLike.apply(this, arguments);
+  } // ============ 评论 ============
+  function doComment() {
+    var _args = arguments;
+    ensureAlive(function (ok) {
+      if (ok) _doComment.apply(null, _args);
+    });
+  }
+  function _doComment() {
+    _doComment = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee6() {
+      var row, text, btn, list, _t3;
+      return _regenerator().w(function (_context6) {
+        while (1) switch (_context6.p = _context6.n) {
+          case 0:
+            if (requireReady()) {
+              _context6.n = 1;
+              break;
+            }
+            return _context6.a(2);
+          case 1:
+            if (current) {
+              _context6.n = 2;
+              break;
+            }
+            $('commentErr').textContent = '请先登录再评论';
+            return _context6.a(2);
+          case 2:
+            if (!(detailIdx < 0)) {
+              _context6.n = 3;
+              break;
+            }
+            return _context6.a(2);
+          case 3:
+            row = allPosts[detailIdx];
+            if (row) {
+              _context6.n = 4;
+              break;
+            }
+            return _context6.a(2);
+          case 4:
+            text = $('commentInput').value.trim();
+            $('commentErr').textContent = '';
+            if (text) {
+              _context6.n = 5;
+              break;
+            }
+            $('commentErr').textContent = '写点什么再发送吧';
+            return _context6.a(2);
+          case 5:
+            btn = $('commentSend');
+            btn.disabled = true;
+            _context6.p = 6;
+            list = (row.comments || []).slice();
+            list.push({
+              name: current.name,
+              text: text,
+              time: new Date().toISOString()
+            });
+            _context6.n = 7;
+            return api('/rest/v1/posts?id=eq.' + encodeURIComponent(row.id), {
+              method: 'PATCH',
+              body: JSON.stringify({
+                comments: list
+              })
+            });
+          case 7:
+            row.comments = list;
+            $('commentInput').value = '';
+            renderDetail(detailIdx);
+            renderPosts();
+            toast('评论成功！');
+            _context6.n = 9;
+            break;
+          case 8:
+            _context6.p = 8;
+            _t3 = _context6.v;
+            $('commentErr').textContent = '评论失败：' + (_t3.message || '请稍后重试');
+          case 9:
+            _context6.p = 9;
+            btn.disabled = false;
+            return _context6.f(9);
+          case 10:
+            return _context6.a(2);
+        }
+      }, _callee6, null, [[6, 8, 9, 10]]);
+    }));
+    return _doComment.apply(this, arguments);
+  } // ============ 列表内直接评论（ES5） ============
+  function sendInline(row, inp, btn) {
+    ensureAlive(function (ok) {
+      if (!ok) return;
+      if (!current) {
+        toast('请先登录');
+        return;
+      }
+      var text = (inp.value || '').trim();
+      if (!text) {
+        toast('写点什么再发送吧');
+        return;
+      }
+      btn.disabled = true;
+      var list = (row.comments || []).slice();
+      list.push({ name: current.name, text: text, time: new Date().toISOString() });
+      api('/rest/v1/posts?id=eq.' + encodeURIComponent(row.id), { method: 'PATCH', body: JSON.stringify({ comments: list }) }).then(function () {
+        row.comments = list;
+        row._cformOpen = true;
+        inp.value = '';
+        renderPosts();
+        toast('评论成功！');
+      }).catch(function (e) {
+        toast('评论失败：' + ((e && e.message) || '请稍后重试'));
+      }).then(function () {
+        btn.disabled = false;
+      });
+    });
+  } // ============ 删除 ============
+  function askDelete(id) {
+    if (!current) {
+      toast('请先登录');
+      return;
+    }
+    var row = allPosts.filter(function (p) {
+      return String(p.id) === String(id);
+    })[0];
+    if (!row) return;
+    if (row.author !== current.name && !isAdmin(current.name)) {
+      toast('只能删除自己发的帖子');
+      return;
+    }
+    pendingDeleteId = id;
+    $('confirmModal').hidden = false;
+  }
+  // 删除存储桶里的图片文件（删帖/删账号时连图清理，失败静默不影响主流程）
+  function deleteStorageFiles(urls) {
+    if (!ready() || !urls || !urls.length) return;
+    urls.forEach(function (u) {
+      if (!u || typeof u !== 'string' || u.indexOf('/' + cfg.bucket + '/') < 0) return;
+      var path = u.split('/' + cfg.bucket + '/')[1];
+      if (!path) return;
+      fetch(cfg.url.replace(/\/$/, '') + '/storage/v1/object/' + cfg.bucket + '/' + decodeURIComponent(path), {
+        method: 'DELETE',
+        headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key }
+      }).catch(function () {});
+    });
+  }
+
+  function doDelete() {
+    if (pendingDeleteId) {
+      var _row = allPosts.filter(function (p) {
+        return String(p.id) === String(pendingDeleteId);
+      })[0];
+      if (_row && _row.images && _row.images.length) deleteStorageFiles(_row.images);
+    }
+    return _doDelete.apply(this, arguments);
+  }
+  function _doDelete() {
+    _doDelete = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee7() {
+      var id, _t4;
+      return _regenerator().w(function (_context7) {
+        while (1) switch (_context7.p = _context7.n) {
+          case 0:
+            if (pendingDeleteId) {
+              _context7.n = 1;
+              break;
+            }
+            return _context7.a(2);
+          case 1:
+            id = pendingDeleteId;
+            $('confirmModal').hidden = true;
+            pendingDeleteId = null;
+            _context7.p = 2;
+            _context7.n = 3;
+            return api('/rest/v1/posts?id=eq.' + encodeURIComponent(id), {
+              method: 'DELETE'
+            });
+          case 3:
+            allPosts = allPosts.filter(function (p) {
+              return String(p.id) !== String(id);
+            });
+            if (detailIdx >= 0 && allPosts[detailIdx] && String(allPosts[detailIdx].id) === String(id)) {
+              closeModal('detailModal');
+              detailIdx = -1;
+            }
+            renderPosts();
+            toast('已删除');
+            _context7.n = 5;
+            break;
+          case 4:
+            _context7.p = 4;
+            _t4 = _context7.v;
+            toast('删除失败：' + (_t4.message || '请稍后重试'));
+          case 5:
+            return _context7.a(2);
+        }
+      }, _callee7, null, [[2, 4]]);
+    }));
+    return _doDelete.apply(this, arguments);
+  } // ============ 个人主页 ============
+  function openProfile(_x7, _x8) {
+    return _openProfile.apply(this, arguments);
+  }
+  function _openProfile() {
+    _openProfile = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8(name, userId) {
+      var sign, u, isMe, mine, box, np, _t5;
+      return _regenerator().w(function (_context8) {
+        while (1) switch (_context8.p = _context8.n) {
+          case 0:
+            if (name) {
+              _context8.n = 1;
+              break;
+            }
+            return _context8.a(2);
+          case 1:
+            sign = '';
+            _context8.p = 2;
+            _context8.n = 3;
+            return findUser(name);
+          case 3:
+            u = _context8.v;
+            if (u && u.signature) sign = u.signature;
+            _context8.n = 5;
+            break;
+          case 4:
+            _context8.p = 4;
+            _t5 = _context8.v;
+          case 5:
+            isMe = current && current.name === name;
+            $('pfActions').hidden = !isMe;
+            $('pfAvatar').textContent = '';
+            setAvatar($('pfAvatar'), name);
+            var pn = $('pfName');
+            pn.textContent = name + (isMe ? '（我）' : '');
+            addTitleTag(pn, name);
+            var ab = $('adminBox'),
+              abtn = $('adminToggle');
+            if (current && !isMe && current.name === '钱') {
+              ab.hidden = false;
+              abtn.textContent = isAdmin(name) ? '撤销 TA 的管理员' : '设 TA 为管理员';
+              abtn.onclick = function () {
+                toggleAdmin(name, !isAdmin(name));
+              };
+            } else {
+              ab.hidden = true;
+            }
+            $('pfSign').textContent = sign || '这个人很懒，什么都没写～';
+            $('pfPostsTitle').textContent = isMe ? '我发的帖子' : 'TA 的帖子';
+            mine = allPosts.filter(function (p) {
+              return p.author === name;
+            });
+            $('pfCount').textContent = '共 ' + mine.length + ' 条帖子';
+            box = $('pfPosts');
+            box.innerHTML = '';
+            if (!mine.length) {
+              np = document.createElement('div');
+              np.className = 'no-comment';
+              np.textContent = '还没有发过帖子';
+              box.appendChild(np);
+            }
+            mine.forEach(function (p) {
+              var item = document.createElement('div');
+              item.className = 'p-post';
+              var t = document.createElement('div');
+              t.className = 't';
+              t.textContent = (p.content || '（图片帖）').slice(0, 120);
+              var d = document.createElement('div');
+              d.className = 'd';
+              d.textContent = '发表于 ' + fmtTime(p.created_at);
+              item.appendChild(t);
+              item.appendChild(d);
+              item.addEventListener('click', function () {
+                closeModal('profileModal');
+                var idx = allPosts.indexOf(p);
+                if (idx >= 0) showDetail(idx);
+              });
+              box.appendChild(item);
+            });
+            openModal('profileModal');
+          case 6:
+            return _context8.a(2);
+        }
+      }, _callee8, null, [[2, 4]]);
+    }));
+    return _openProfile.apply(this, arguments);
+  } // ============ 账号操作 ============
+  function doRegister() {
+    return _doRegister.apply(this, arguments);
+  }
+  function _doRegister() {
+    _doRegister = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee9() {
+      var name, p1, p2, btn, exist, hash, rows, _t6;
+      return _regenerator().w(function (_context9) {
+        while (1) switch (_context9.p = _context9.n) {
+          case 0:
+            if (requireReady()) {
+              _context9.n = 1;
+              break;
+            }
+            return _context9.a(2);
+          case 1:
+            name = $('regName').value.trim(), p1 = $('regPwd').value, p2 = $('regPwd2').value;
+            $('regErr').textContent = '';
+            if (name) {
+              _context9.n = 2;
+              break;
+            }
+            $('regErr').textContent = '请填写昵称';
+            return _context9.a(2);
+          case 2:
+            if (name.length > 13) {
+              $('regErr').textContent = '昵称最多 13 个字';
+              return _context9.a(2);
+            }
+            if (!(p1.length < 2)) {
+              _context9.n = 3;
+              break;
+            }
+            $('regErr').textContent = '密码至少 2 位';
+            return _context9.a(2);
+          case 3:
+            if (!(p1 !== p2)) {
+              _context9.n = 4;
+              break;
+            }
+            $('regErr').textContent = '两次密码不一致';
+            return _context9.a(2);
+          case 4:
+            btn = $('regSubmit');
+            btn.disabled = true;
+            _context9.p = 5;
+            _context9.n = 6;
+            return findUser(name);
+          case 6:
+            exist = _context9.v;
+            if (!exist) {
+              _context9.n = 7;
+              break;
+            }
+            $('regErr').textContent = '这个昵称已经有人用了，换一个吧';
+            return _context9.a(2);
+          case 7:
+            _context9.n = 8;
+            return hashPwd(p1);
+          case 8:
+            hash = _context9.v;
+            _context9.n = 9;
+            return api('/rest/v1/users', {
+              method: 'POST',
+              body: JSON.stringify({
+                nickname: name,
+                password_hash: hash,
+                signature: '',
+                created_at: new Date().toISOString()
+              })
+            });
+          case 9:
+            rows = _context9.v;
+            current = {
+              name: name,
+              hash: hash,
+              id: rows && rows[0] && rows[0].id
+            };
+            adminMap[name] = false;
+            saveCurrent();
+            closeModal('registerModal');
+            $('regName').value = '';
+            $('regPwd').value = '';
+            $('regPwd2').value = '';
+            toast('注册成功，欢迎你，' + name + '！');
+            loadPosts(true);
+            _context9.n = 11;
+            break;
+          case 10:
+            _context9.p = 10;
+            _t6 = _context9.v;
+            $('regErr').textContent = '注册失败：' + (_t6.message || '请稍后重试');
+          case 11:
+            _context9.p = 11;
+            btn.disabled = false;
+            return _context9.f(11);
+          case 12:
+            return _context9.a(2);
+        }
+      }, _callee9, null, [[5, 10, 11, 12]]);
+    }));
+    return _doRegister.apply(this, arguments);
+  }
+  function doLogin() {
+    return _doLogin.apply(this, arguments);
+  }
+  function _doLogin() {
+    _doLogin = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee0() {
+      var name, pwd, btn, u, hash, _t7;
+      return _regenerator().w(function (_context0) {
+        while (1) switch (_context0.p = _context0.n) {
+          case 0:
+            if (requireReady()) {
+              _context0.n = 1;
+              break;
+            }
+            return _context0.a(2);
+          case 1:
+            name = $('loginName').value.trim(), pwd = $('loginPwd').value;
+            $('loginErr').textContent = '';
+            if (!(!name || !pwd)) {
+              _context0.n = 2;
+              break;
+            }
+            $('loginErr').textContent = '请填写昵称和密码';
+            return _context0.a(2);
+          case 2:
+            btn = $('loginSubmit');
+            btn.disabled = true;
+            _context0.p = 3;
+            _context0.n = 4;
+            return findUser(name);
+          case 4:
+            u = _context0.v;
+            if (u) {
+              _context0.n = 5;
+              break;
+            }
+            $('loginErr').textContent = '没有找到这个账号，请先注册';
+            return _context0.a(2);
+          case 5:
+            _context0.n = 6;
+            return hashPwd(pwd);
+          case 6:
+            hash = _context0.v;
+            if (!(u.password_hash !== hash)) {
+              _context0.n = 7;
+              break;
+            }
+            // 兼容老浏览器注册的 djb2 哈希账号
+            var dh = 5381;
+            for (var di = 0; di < pwd.length; di++) dh = (dh << 5) + dh + pwd.charCodeAt(di) | 0;
+            dh = (dh >>> 0).toString(16);
+            if (u.password_hash === dh) {
+              hash = dh;
+              _context0.n = 7;
+              break;
+            }
+            $('loginErr').textContent = '密码不对，再试一次';
+            return _context0.a(2);
+          case 7:
+            current = {
+              name: name,
+              hash: hash,
+              id: u.id
+            };
+            adminMap[name] = adminMap[name] || false;
+            saveCurrent();
+            $('loginPwd').value = '';
+            $('loginName').value = '';
+            toast('欢迎回来，' + name + '！');
+            loadPosts(true);
+            _context0.n = 9;
+            break;
+          case 8:
+            _context0.p = 8;
+            _t7 = _context0.v;
+            $('loginErr').textContent = '登录失败：' + (_t7.message || '请稍后重试');
+          case 9:
+            _context0.p = 9;
+            btn.disabled = false;
+            return _context0.f(9);
+          case 10:
+            return _context0.a(2);
+        }
+      }, _callee0, null, [[3, 8, 9, 10]]);
+    }));
+    return _doLogin.apply(this, arguments);
+  }
+  function doRename() {
+    return _doRename.apply(this, arguments);
+  }
+  function _doRename() {
+    _doRename = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee1() {
+      var nn, btn, exist, _t8;
+      return _regenerator().w(function (_context1) {
+        while (1) switch (_context1.p = _context1.n) {
+          case 0:
+            if (current) {
+              _context1.n = 1;
+              break;
+            }
+            toast('请先登录');
+            return _context1.a(2);
+          case 1:
+            nn = $('newName').value.trim();
+            $('renameErr').textContent = '';
+            if (nn) {
+              _context1.n = 2;
+              break;
+            }
+            $('renameErr').textContent = '请填写新昵称';
+            return _context1.a(2);
+          case 2:
+            if (!(nn === current.name)) {
+              _context1.n = 3;
+              break;
+            }
+            $('renameErr').textContent = '和现在的昵称一样';
+            return _context1.a(2);
+          case 3:
+            if (nn.length > 13) {
+              $('renameErr').textContent = '昵称最多 13 个字';
+              return _context1.a(2);
+            }
+            btn = $('renameSubmit');
+            btn.disabled = true;
+            _context1.p = 4;
+            _context1.n = 5;
+            return findUser(nn);
+          case 5:
+            exist = _context1.v;
+            if (!exist) {
+              _context1.n = 6;
+              break;
+            }
+            $('renameErr').textContent = '这个昵称已经有人用了';
+            return _context1.a(2);
+          case 6:
+            if (!current.id) {
+              _context1.n = 7;
+              break;
+            }
+            _context1.n = 7;
+            return api('/rest/v1/users?id=eq.' + encodeURIComponent(current.id), {
+              method: 'PATCH',
+              body: JSON.stringify({
+                nickname: nn
+              })
+            });
+          case 7:
+            var _oldName = current.name;
+            current.name = nn;
+            adminMap[nn] = adminMap[_oldName] || false;
+            delete adminMap[_oldName];
+            if (avatarMap[_oldName]) { avatarMap[nn] = avatarMap[_oldName]; delete avatarMap[_oldName]; }
+            saveCurrent();
+            closeModal('renameModal');
+            toast('昵称已修改为 ' + nn);
+            _context1.n = 9;
+            break;
+          case 8:
+            _context1.p = 8;
+            _t8 = _context1.v;
+            $('renameErr').textContent = '修改失败：' + (_t8.message || '请稍后重试');
+          case 9:
+            _context1.p = 9;
+            btn.disabled = false;
+            return _context1.f(9);
+          case 10:
+            return _context1.a(2);
+        }
+      }, _callee1, null, [[4, 8, 9, 10]]);
+    }));
+    return _doRename.apply(this, arguments);
+  }
+  function doPass() {
+    return _doPass.apply(this, arguments);
+  }
+  function _doPass() {
+    _doPass = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee10() {
+      var op, np, np2, oh, btn, nh, _t9;
+      return _regenerator().w(function (_context10) {
+        while (1) switch (_context10.p = _context10.n) {
+          case 0:
+            if (current) {
+              _context10.n = 1;
+              break;
+            }
+            toast('请先登录');
+            return _context10.a(2);
+          case 1:
+            op = $('oldPwd').value, np = $('newPwd').value, np2 = $('newPwd2').value;
+            $('passErr').textContent = '';
+            _context10.n = 2;
+            return hashPwd(op);
+          case 2:
+            oh = _context10.v;
+            if (!(oh !== current.hash)) {
+              _context10.n = 3;
+              break;
+            }
+            $('passErr').textContent = '当前密码不正确';
+            return _context10.a(2);
+          case 3:
+            if (!(np.length < 2)) {
+              _context10.n = 4;
+              break;
+            }
+            $('passErr').textContent = '新密码至少 2 位';
+            return _context10.a(2);
+          case 4:
+            if (!(np !== np2)) {
+              _context10.n = 5;
+              break;
+            }
+            $('passErr').textContent = '两次新密码不一致';
+            return _context10.a(2);
+          case 5:
+            btn = $('passSubmit');
+            btn.disabled = true;
+            _context10.p = 6;
+            _context10.n = 7;
+            return hashPwd(np);
+          case 7:
+            nh = _context10.v;
+            if (!current.id) {
+              _context10.n = 8;
+              break;
+            }
+            _context10.n = 8;
+            return api('/rest/v1/users?id=eq.' + encodeURIComponent(current.id), {
+              method: 'PATCH',
+              body: JSON.stringify({
+                password_hash: nh
+              })
+            });
+          case 8:
+            current.hash = nh;
+            saveCurrent();
+            closeModal('passModal');
+            $('oldPwd').value = '';
+            $('newPwd').value = '';
+            $('newPwd2').value = '';
+            toast('密码已修改');
+            _context10.n = 10;
+            break;
+          case 9:
+            _context10.p = 9;
+            _t9 = _context10.v;
+            $('passErr').textContent = '修改失败：' + (_t9.message || '请稍后重试');
+          case 10:
+            _context10.p = 10;
+            btn.disabled = false;
+            return _context10.f(10);
+          case 11:
+            return _context10.a(2);
+        }
+      }, _callee10, null, [[6, 9, 10, 11]]);
+    }));
+    return _doPass.apply(this, arguments);
+  }
+  function doSign() {
+    return _doSign.apply(this, arguments);
+  }
+  function _doSign() {
+    _doSign = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee11() {
+      var sign, btn, _t0;
+      return _regenerator().w(function (_context11) {
+        while (1) switch (_context11.p = _context11.n) {
+          case 0:
+            if (current) {
+              _context11.n = 1;
+              break;
+            }
+            toast('请先登录');
+            return _context11.a(2);
+          case 1:
+            if (requireReady()) {
+              _context11.n = 2;
+              break;
+            }
+            return _context11.a(2);
+          case 2:
+            sign = $('signText').value.trim();
+            $('signErr').textContent = '';
+            btn = $('signSubmit');
+            btn.disabled = true;
+            _context11.p = 3;
+            if (!current.id) {
+              _context11.n = 4;
+              break;
+            }
+            _context11.n = 4;
+            return api('/rest/v1/users?id=eq.' + encodeURIComponent(current.id), {
+              method: 'PATCH',
+              body: JSON.stringify({
+                signature: sign
+              })
+            });
+          case 4:
+            closeModal('signModal');
+            toast('签名已保存');
+            _context11.n = 6;
+            break;
+          case 5:
+            _context11.p = 5;
+            _t0 = _context11.v;
+            $('signErr').textContent = '保存失败：' + (_t0.message || '请稍后重试');
+          case 6:
+            _context11.p = 6;
+            btn.disabled = false;
+            return _context11.f(6);
+          case 7:
+            return _context11.a(2);
+        }
+      }, _callee11, null, [[3, 5, 6, 7]]);
+    }));
+    return _doSign.apply(this, arguments);
+  } // ============ 帖子 ============
+  function doPost() {
+    var _args = arguments;
+    ensureAlive(function (ok) {
+      if (ok) _doPost.apply(null, _args);
+    });
+  }
+  function _doPost() {
+    _doPost = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee12() {
+      var text, btn, urls, i, _t1, _t10, _t11;
+      return _regenerator().w(function (_context12) {
+        while (1) switch (_context12.p = _context12.n) {
+          case 0:
+            if (requireReady()) {
+              _context12.n = 1;
+              break;
+            }
+            return _context12.a(2);
+          case 1:
+            if (current) {
+              _context12.n = 2;
+              break;
+            }
+            $('postErr').textContent = '请先登录';
+            return _context12.a(2);
+          case 2:
+            text = $('postText').value.trim();
+            if (!(!text && !selectedFiles.length)) {
+              _context12.n = 3;
+              break;
+            }
+            $('postErr').textContent = '写点内容或选一张图片吧';
+            return _context12.a(2);
+          case 3:
+            btn = $('postSubmit');
+            btn.disabled = true;
+            btn.textContent = '发布中…';
+            $('postErr').textContent = '';
+            _context12.p = 4;
+            urls = [];
+            i = 0;
+          case 5:
+            if (!(i < selectedFiles.length)) {
+              _context12.n = 8;
+              break;
+            }
+            _t1 = urls;
+            _t10 = _t1.push;
+            _context12.n = 6;
+            return compressImage(selectedFiles[i], 1280, 0.8).then(function (small) {
+              return uploadImage(small);
+            });
+          case 6:
+            _t10.call(_t1, _context12.v);
+          case 7:
+            i++;
+            _context12.n = 5;
+            break;
+          case 8:
+            _context12.n = 9;
+            return api('/rest/v1/posts', {
+              method: 'POST',
+              body: JSON.stringify({
+                author: current.name,
+                content: text,
+                images: urls,
+                likes: 0,
+                comments: [],
+                created_at: new Date().toISOString()
+              })
+            });
+          case 9:
+            localStorage.removeItem(KEY_DRAFT);
+            $('postText').value = '';
+            selectedFiles = [];
+            $('postPrev').innerHTML = '';
+            $('postFiles').value = '';
+            closeModal('composeModal');
+            toast('发布成功！');
+            _context12.n = 10;
+            return loadPosts(true);
+          case 10:
+            _context12.n = 12;
+            break;
+          case 11:
+            _context12.p = 11;
+            _t11 = _context12.v;
+            $('postErr').textContent = '发布失败：' + (_t11.message || '请稍后重试');
+          case 12:
+            _context12.p = 12;
+            btn.disabled = false;
+            btn.textContent = '发布';
+            return _context12.f(12);
+          case 13:
+            return _context12.a(2);
+        }
+      }, _callee12, null, [[4, 11, 12, 13]]);
+    }));
+    return _doPost.apply(this, arguments);
+  }
+  function emptyState(icon, msg) {
+    var st = document.createElement('div');
+    st.className = 'state';
+    var a = document.createElement('div');
+    a.className = 'big';
+    a.textContent = icon;
+    var b = document.createElement('div');
+    b.textContent = msg;
+    st.appendChild(a);
+    st.appendChild(b);
+    return st;
+  }
+  function showLoginWall() {
+    allPosts = [];
+    offset = 0;
+    hasMore = false;
+    var list = $('postList');
+    list.innerHTML = '';
+    var st = document.createElement('div');
+    st.className = 'state';
+    st.textContent = '请登录后再看帖哦！';
+    list.appendChild(st);
+    $('postCount').textContent = '登录后可见';
+    $('btnMore').hidden = true;
+  }
+  function loadPosts(_x9) {
+    return _loadPosts.apply(this, arguments);
+  }
+  function _loadPosts() {
+    _loadPosts = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee13(reset) {
+      var list, rows, _t12;
+      return _regenerator().w(function (_context13) {
+        while (1) switch (_context13.p = _context13.n) {
+          case 0:
+            if (ready()) {
+              if (!current) {
+                showLoginWall();
+                return _context13.a(2);
+              }
+              _context13.n = 1;
+              break;
+            }
+            $('postList').innerHTML = '';
+            $('postList').appendChild(emptyState('⚙️', '数据库未配置'));
+            $('postCount').textContent = '未配置';
+            return _context13.a(2);
+          case 1:
+            if (reset) {
+              allPosts = [];
+              offset = 0;
+              hasMore = false;
+            }
+            list = $('postList');
+            if (reset) {
+              list.innerHTML = '';
+              list.appendChild(emptyState('⏳', '正在加载帖子…'));
+            }
+            _context13.p = 2;
+            _context13.n = 3;
+            return api('/rest/v1/posts?select=*&order=created_at.desc&limit=' + PAGE + '&offset=' + offset + '&author=neq.__ABOUT__');
+          case 3:
+            rows = _context13.v;
+            allPosts = allPosts.concat(rows || []);
+            offset += rows.length;
+            hasMore = rows.length === PAGE;
+            renderPosts();
+            _context13.n = 5;
+            break;
+          case 4:
+            _context13.p = 4;
+            _t12 = _context13.v;
+            list.innerHTML = '';
+            list.appendChild(emptyState('⚠️', '加载失败：' + (_t12.message || '请稍后重试')));
+            $('postCount').textContent = '加载失败';
+          case 5:
+            return _context13.a(2);
+        }
+      }, _callee13, null, [[2, 4]]);
+    }));
+    return _loadPosts.apply(this, arguments);
+  }
+  function renderPosts() {
+    if (!current) { showLoginWall(); return; }
+    var list = $('postList');
+    $('postCount').textContent = '共 ' + allPosts.length + ' 条' + (hasMore ? '（可加载更多）' : '');
+    if (!allPosts.length) {
+      list.innerHTML = '';
+      list.appendChild(emptyState('📭', '还没有帖子，登录后来发第一条吧！'));
+      $('btnMore').hidden = true;
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    allPosts.forEach(function (row, idx) {
+      var name = row.author || '同学',
+        date = fmtTime(row.created_at),
+        text = row.content || '',
+        urls = row.images || [];
+      var likes = Number(row.likes) || 0,
+        cmts = (row.comments || []).length;
+      var card = document.createElement('div');
+      card.className = 'post';
+      var head = document.createElement('div');
+      head.className = 'head';
+      var author = document.createElement('div');
+      author.className = 'author';
+      var av = document.createElement('div');
+      av.className = 'avatar';
+      setAvatar(av, name);
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = name;
+      addTitleTag(n, name);
+      var d = document.createElement('div');
+      d.className = 'd';
+      d.textContent = date;
+      meta.appendChild(n);
+      meta.appendChild(d);
+      author.appendChild(av);
+      author.appendChild(meta);
+      author.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openProfile(name, row.author_id);
+      });
+      head.appendChild(author);
+      card.appendChild(head);
+      if (text) {
+        var body = document.createElement('div');
+        body.className = 'body';
+        body.textContent = text.length > 140 ? text.slice(0, 140) + '…' : text;
+        card.appendChild(body);
+      }
+      if (urls.length) {
+        var th = document.createElement('div');
+        th.className = 'thumbs';
+        urls.slice(0, 3).forEach(function (u, i) {
+          var im = document.createElement('img');
+          im.src = u;
+          im.alt = '帖子图片';
+          im.loading = i > 1 ? 'lazy' : 'eager';
+          th.appendChild(im);
+        });
+        card.appendChild(th);
+      }
+      var bar = document.createElement('div');
+      bar.className = 'postbar';
+      var lb = document.createElement('button');
+      lb.className = 'mini' + (isLiked(row.id) ? ' liked' : '');
+      lb.textContent = '赞 ' + likes;
+      lb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        doLike(row.id);
+      });
+      var cb = document.createElement('button');
+      cb.className = 'mini';
+      cb.textContent = '评论 ' + cmts;
+      cb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (!current) { toast('请先登录'); return; }
+        row._cformOpen = !row._cformOpen;
+        renderPosts();
+      });
+      bar.appendChild(lb);
+      bar.appendChild(cb);
+      if (current && (current.name === name || isAdmin(current.name))) {
+        var db = document.createElement('button');
+        db.className = 'mini-del';
+        db.textContent = '删除';
+        db.addEventListener('click', function (e) {
+          e.stopPropagation();
+          askDelete(row.id);
+        });
+        bar.appendChild(db);
+      }
+      card.appendChild(bar);
+      var cbox = document.createElement('div');
+      cbox.className = 'inline-cmts';
+      (row.comments || []).forEach(function (c) {
+        var line = document.createElement('div');
+        line.className = 'icmt';
+        var cn = document.createElement('span');
+        cn.className = 'cn';
+        cn.textContent = c.name || '同学';
+        cn.addEventListener('click', function (e) { e.stopPropagation(); openProfile(c.name); });
+        var ct = document.createElement('span');
+        ct.className = 'ct';
+        ct.textContent = '：' + (c.text || '');
+        var cd = document.createElement('span');
+        cd.className = 'cd';
+        cd.textContent = fmtTime(c.time);
+        line.appendChild(cn);
+        addTitleTag(line, c.name);
+        line.appendChild(ct);
+        line.appendChild(cd);
+        cbox.appendChild(line);
+      });
+      var icf = document.createElement('div');
+      icf.className = 'inline-form';
+      if (!row._cformOpen) icf.style.display = 'none';
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.maxLength = 300;
+      inp.placeholder = '说点什么…';
+      inp.addEventListener('click', function (e) { e.stopPropagation(); });
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.stopPropagation(); sendInline(row, inp, sb); }
+      });
+      var sb = document.createElement('button');
+      sb.className = 'btn-primary';
+      sb.textContent = '发送';
+      sb.addEventListener('click', function (e) { e.stopPropagation(); sendInline(row, inp, sb); });
+      icf.appendChild(inp);
+      icf.appendChild(sb);
+      cbox.appendChild(icf);
+      card.appendChild(cbox);
+      card.addEventListener('click', function () {
+        showDetail(idx);
+      });
+      frag.appendChild(card);
+    });
+    list.innerHTML = '';
+    list.appendChild(frag);
+    $('btnMore').hidden = !hasMore;
+  }
+  function showDetail(idx) {
+    var row = allPosts[idx];
+    if (!row) return;
+    renderDetail(idx);
+    openModal('detailModal');
+  }
+  function renderDetail(idx) {
+    detailIdx = idx;
+    var row = allPosts[idx];
+    if (!row) return;
+    var name = row.author || '同学',
+      urls = row.images || [];
+    $('dtAvatar').textContent = '';
+    setAvatar($('dtAvatar'), name);
+    var dtn = $('dtName');
+    dtn.textContent = name;
+    addTitleTag(dtn, name);
+    $('dtDate').textContent = fmtTime(row.created_at);
+    $('dtContent').textContent = row.content || '（这条帖子只有图片）';
+    var likes = Number(row.likes) || 0;
+    $('dtLikes').textContent = String(likes);
+    var lb = $('dtLike');
+    lb.className = 'mini' + (isLiked(row.id) ? ' liked' : '');
+    $('dtDelete').hidden = !(current && (current.name === row.author || isAdmin(current.name)));
+    var box = $('dtImgs');
+    box.innerHTML = '';
+    urls.forEach(function (u) {
+      var im = document.createElement('img');
+      im.src = u;
+      im.alt = '帖子图片';
+      im.loading = 'lazy';
+      im.addEventListener('click', function () {
+        $('lightboxImg').src = u;
+        $('lightbox').hidden = false;
+      });
+      box.appendChild(im);
+    });
+    var cmts = row.comments || [];
+    $('cmtCount').textContent = String(cmts.length);
+    var cbox = $('commentList');
+    cbox.innerHTML = '';
+    if (!cmts.length) {
+      var np = document.createElement('div');
+      np.className = 'no-comment';
+      np.textContent = '还没有评论，来抢沙发吧！';
+      cbox.appendChild(np);
+    } else {
+      cmts.forEach(function (c) {
+        var item = document.createElement('div');
+        item.className = 'comment';
+        var cn = document.createElement('div');
+        cn.className = 'cn';
+        cn.textContent = c.name || '同学';
+        cn.addEventListener('click', function () {
+          openProfile(c.name);
+        });
+        var ct = document.createElement('div');
+        ct.className = 'ct';
+        ct.textContent = c.text || '';
+        var cd = document.createElement('div');
+        cd.className = 'cd';
+        cd.textContent = fmtTime(c.time);
+        item.appendChild(cn);
+        item.appendChild(ct);
+        item.appendChild(cd);
+        cbox.appendChild(item);
+      });
+    }
+    $('commentErr').textContent = '';
+  }
+  function renderPreview() {
+    var box = $('postPrev');
+    box.innerHTML = '';
+    selectedFiles.forEach(function (f) {
+      var im = document.createElement('img');
+      im.src = URL.createObjectURL(f);
+      im.alt = '预览';
+      box.appendChild(im);
+    });
+  }
+  function saveDraft() {
+    try {
+      localStorage.setItem(KEY_DRAFT, $('postText').value);
+    } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      var v = localStorage.getItem(KEY_DRAFT);
+      if (v) $('postText').value = v;
+    } catch (e) {}
+  }
+  function openModal(id) {
+    $(id).hidden = false;
+  }
+  function closeModal(id) {
+    $(id).hidden = true;
+  }
+  // ============ 关于文字（仅「钱」可改，存于 posts 表 __ABOUT__ 记录） ============
+  var aboutRecord = null;
+  function loadAbout() {
+    var txt = $('aboutText');
+    txt.textContent = '加载中…';
+    $('aboutEdit').hidden = true;
+    return api('/rest/v1/posts?select=id,content&author=eq.__ABOUT__&limit=1').then(function (rows) {
+      aboutRecord = (rows && rows[0]) || null;
+      txt.textContent = aboutRecord ? (aboutRecord.content || '') : 'qlxnb';
+      if (current && current.name === '钱') $('aboutEdit').hidden = false;
+    }).catch(function () {
+      txt.textContent = 'qlxnb';
+      if (current && current.name === '钱') $('aboutEdit').hidden = false;
+    });
+  }
+  function saveAbout() {
+    if (!current || current.name !== '钱') { toast('只有「钱」能修改关于文字'); return; }
+    var val = $('aboutInput').value;
+    var btn = $('aboutSave');
+    btn.disabled = true;
+    var done = function () {
+      $('aboutEditWrap').hidden = true;
+      $('aboutText').textContent = val;
+      btn.disabled = false;
+      toast('关于文字已保存');
+    };
+    if (aboutRecord) {
+      api('/rest/v1/posts?id=eq.' + encodeURIComponent(aboutRecord.id), {
+        method: 'PATCH', body: JSON.stringify({ content: val })
+      }).then(done).catch(function (e) {
+        btn.disabled = false;
+        toast('保存失败：' + ((e && e.message) || '请稍后重试'));
+      });
+    } else {
+      api('/rest/v1/posts', {
+        method: 'POST',
+        body: JSON.stringify({
+          author: '__ABOUT__', content: val, images: [], likes: 0,
+          comments: [], created_at: new Date().toISOString()
+        })
+      }).then(function (rows) {
+        aboutRecord = (rows && rows[0]) || null;
+        done();
+      }).catch(function (e) {
+        btn.disabled = false;
+        toast('保存失败：' + ((e && e.message) || '请稍后重试'));
+      });
+    }
+  }
+
+  // ============ 事件绑定 ============
+  $('logoBox').onclick = function () {
+    if (current) openProfile(current.name);
+  };
+  $('navHome').onclick = function () {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  };
+  $('navAbout').onclick = function () {
+    openModal('helpModal');
+    $('aboutEditWrap').hidden = true;
+    loadAbout();
+  };
+  $('aboutEdit').onclick = function () {
+    $('aboutInput').value = $('aboutText').textContent;
+    $('aboutEditWrap').hidden = false;
+    $('aboutInput').focus();
+  };
+  $('aboutCancel').onclick = function () {
+    $('aboutEditWrap').hidden = true;
+  };
+  $('aboutSave').onclick = saveAbout;
+  $('navAccounts').onclick = function () {
+    if (!current || current.name !== '钱') { toast('只有「钱」能看账号列表'); return; }
+    openModal('accountsModal');
+    loadAccounts();
+  };
+  $('accClose').onclick = function () { closeModal('accountsModal'); };
+  // 清理孤儿图片：图床里有、但没有任何帖子或头像引用的文件
+  $('orphanBtn').onclick = function () {
+    if (!current || current.name !== '钱') { toast('只有「钱」能操作'); return; }
+    if (!ready()) { toast('数据库未配置'); return; }
+    $('orphanBtn').disabled = true;
+    Promise.all([
+      api('/rest/v1/posts?select=images'),
+      api('/rest/v1/users?select=avatar')
+    ]).then(function (res) {
+      var keep = {};
+      (res[0] || []).forEach(function (p) {
+        (p.images || []).forEach(function (u) {
+          if (u && typeof u === 'string' && u.indexOf('/' + cfg.bucket + '/') >= 0) keep[u.split('/' + cfg.bucket + '/')[1]] = 1;
+        });
+      });
+      (res[1] || []).forEach(function (u) {
+        if (u && u.avatar && u.avatar.indexOf('/' + cfg.bucket + '/') >= 0) keep[u.avatar.split('/' + cfg.bucket + '/')[1]] = 1;
+      });
+      return fetch(cfg.url.replace(/\/$/, '') + '/storage/v1/object/list/' + cfg.bucket + '?limit=1000', {
+        headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key }
+      }).then(function (r) { return r.json(); }).then(function (files) {
+        var orphans = [];
+        (Array.isArray(files) ? files : []).forEach(function (f) {
+          if (f && f.name && !keep[f.name]) orphans.push(f.name);
+        });
+        if (!orphans.length) {
+          toast('图床很干净，没有孤儿图片');
+          return null;
+        }
+        if (!window.confirm('发现 ' + orphans.length + ' 张无主图片（帖子已删但图还在），确定全部删除吗？')) return null;
+        return Promise.all(orphans.map(function (n) {
+          return fetch(cfg.url.replace(/\/$/, '') + '/storage/v1/object/' + cfg.bucket + '/' + n, {
+            method: 'DELETE',
+            headers: { 'apikey': cfg.key, 'Authorization': 'Bearer ' + cfg.key }
+          }).catch(function () {});
+        })).then(function () {
+          toast('已清理 ' + orphans.length + ' 张孤儿图片');
+        });
+      });
+    }).catch(function (e) {
+      toast('清理失败：' + ((e && e.message) || '请稍后重试'));
+    }).then(function () {
+      $('orphanBtn').disabled = false;
+    });
+  };
+  $('accConfirmCancel').onclick = function () { $('accConfirmModal').hidden = true; pendingAcc = null; };
+  $('accConfirmOk').onclick = doAcc;
+  $('helpClose').onclick = function () {
+    closeModal('helpModal');
+  };
+  $('openRegister').onclick = function () {
+    if (!requireReady()) return;
+    $('regErr').textContent = '';
+    openModal('registerModal');
+  };
+  $('regCancel').onclick = function () {
+    closeModal('registerModal');
+  };
+  $('regSubmit').onclick = doRegister;
+  $('loginSubmit').onclick = doLogin;
+  $('loginName').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doLogin();
+    }
+  });
+  $('loginPwd').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doLogin();
+    }
+  });
+  $('doLogout').onclick = function () {
+    current = null;
+    saveCurrent();
+    showLoginWall();
+    toast('已退出登录');
+  };
+  $('openRename').onclick = function () {
+    $('renameErr').textContent = '';
+    $('newName').value = '';
+    openModal('renameModal');
+  };
+  $('renameCancel').onclick = function () {
+    closeModal('renameModal');
+  };
+  $('renameSubmit').onclick = doRename;
+  $('openPass').onclick = function () {
+    $('passErr').textContent = '';
+    $('oldPwd').value = '';
+    $('newPwd').value = '';
+    $('newPwd2').value = '';
+    openModal('passModal');
+  };
+  $('passCancel').onclick = function () {
+    closeModal('passModal');
+  };
+  $('passSubmit').onclick = doPass;
+  $('openAvatar').onclick = function () {
+    if (!current) { toast('请先登录'); return; }
+    $('avatarFile').value = '';
+    $('avatarFile').click();
+  };
+  $('avatarFile').onchange = doAvatar;
+  $('openSign').onclick = function () {
+    if (!current) {
+      toast('请先登录');
+      return;
+    }
+    $('signErr').textContent = '';
+    $('signText').value = '';
+    openModal('signModal');
+  };
+  $('signCancel').onclick = function () {
+    closeModal('signModal');
+  };
+  $('signSubmit').onclick = doSign;
+  $('openCompose').onclick = function () {
+    if (!current) {
+      toast('请先登录');
+      return;
+    }
+    $('postErr').textContent = '';
+    loadDraft();
+    openModal('composeModal');
+  };
+  $('postCancel').onclick = function () {
+    saveDraft();
+    closeModal('composeModal');
+  };
+  $('postSubmit').onclick = doPost;
+  $('pickZone').onclick = function () {
+    $('postFiles').click();
+  };
+  $('postFiles').onchange = function (e) {
+    var f = Array.prototype.slice.call(e.target.files || []);
+    selectedFiles = f.filter(function (x) {
+      return String(x.type).indexOf('image/') === 0;
+    }).slice(0, 6);
+    renderPreview();
+  };
+  $('postText').addEventListener('input', saveDraft);
+  $('btnMore').onclick = function () {
+    loadPosts(false);
+  };
+  $('dtClose').onclick = function () {
+    closeModal('detailModal');
+    detailIdx = -1;
+  };
+  $('dtAuthor').onclick = function (e) {
+    e.stopPropagation();
+    if (detailIdx >= 0) {
+      var r = allPosts[detailIdx];
+      if (r) openProfile(r.author);
+    }
+  };
+  $('dtLike').onclick = function () {
+    if (detailIdx >= 0) doLike(allPosts[detailIdx].id);
+  };
+  $('dtFocusComment').onclick = function () {
+    $('commentInput').focus();
+  };
+  $('dtDelete').onclick = function () {
+    if (detailIdx >= 0) askDelete(allPosts[detailIdx].id);
+  };
+  $('commentSend').onclick = doComment;
+  $('commentInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doComment();
+    }
+  });
+  $('pfClose').onclick = function () {
+    closeModal('profileModal');
+  };
+  $('confirmCancel').onclick = function () {
+    $('confirmModal').hidden = true;
+    pendingDeleteId = null;
+  };
+  $('confirmDelete').onclick = doDelete;
+  $('lightbox').onclick = function () {
+    $('lightbox').hidden = true;
+  };
+  ['registerModal', 'composeModal', 'renameModal', 'passModal', 'signModal', 'helpModal', 'accountsModal'].forEach(function (id) {
+    $(id).addEventListener('click', function (e) {
+      if (e.target === this) this.hidden = true;
+    });
+  });
+  $('detailModal').addEventListener('click', function (e) {
+    if (e.target === this) {
+      this.hidden = true;
+      detailIdx = -1;
+    }
+  });
+  $('profileModal').addEventListener('click', function (e) {
+    if (e.target === this) this.hidden = true;
+  });
+  $('confirmModal').addEventListener('click', function (e) {
+    if (e.target === this) {
+      this.hidden = true;
+      pendingDeleteId = null;
+    }
+  });
+
+  // ============ 实时推送（Supabase Realtime，免费额度内） ============
+  var rtWs = null,
+    rtRef = 0,
+    rtTimer = null,
+    rtRetry = null,
+    rtDebounce = null;
+
+  function rtSend(obj) {
+    if (rtWs && rtWs.readyState === 1) {
+      obj.ref = String(++rtRef);
+      try {
+        rtWs.send(JSON.stringify(obj));
+      } catch (e) {}
+    }
+  }
+
+  function rtRefresh() {
+    if (!current) return; // 未登录不拉帖子，省流量
+    // 短时间内多条消息只刷新一次，避免刷屏
+    if (rtDebounce) clearTimeout(rtDebounce);
+    rtDebounce = setTimeout(function () {
+      loadPosts(true);
+    }, 1500);
+  }
+
+  function initRealtime() {
+    if (!ready() || typeof WebSocket === 'undefined') return;
+    if (rtWs && (rtWs.readyState === 0 || rtWs.readyState === 1)) return;
+    try {
+      rtWs = new WebSocket(cfg.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(cfg.key));
+    } catch (e) {
+      return;
+    }
+    rtWs.onopen = function () {
+      rtSend({
+        topic: 'realtime:public:posts',
+        event: 'phx_join',
+        payload: {
+          config: {
+            postgres_changes: [{
+              event: '*',
+              schema: 'public',
+              table: 'posts'
+            }]
+          }
+        }
+      });
+      if (rtTimer) clearInterval(rtTimer);
+      rtTimer = setInterval(function () {
+        rtSend({
+          topic: 'phoenix',
+          event: 'heartbeat',
+          payload: {}
+        });
+      }, 25000);
+    };
+    rtWs.onmessage = function (e) {
+      try {
+        var msg = JSON.parse(e.data);
+        if (msg.topic === 'realtime:public:posts' && msg.event === 'postgres_changes') rtRefresh();
+      } catch (err) {}
+    };
+    rtWs.onclose = function () {
+      if (rtTimer) {
+        clearInterval(rtTimer);
+        rtTimer = null;
+      }
+      if (rtRetry) clearTimeout(rtRetry);
+      rtRetry = setTimeout(initRealtime, 15000);
+    };
+    rtWs.onerror = function () {};
+  }
+
+  // ============ 启动 ============
+  loadCfg();
+  loadCurrent();
+  if (current) ensureAlive(function () {});
+  initRealtime();
+  loadAdmins().then(renderAccount);
+  loadAvatars().then(function () {
+    renderAccount();
+    renderPosts();
+  });
+  loadPosts(true);
+  setInterval(function () {
+    var d = new Date();
+    $('footStat').textContent = '当前时间: ' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + '  (GMT+8)';
+  }, 1000);
+})();</script>
+</body>
+</html>
