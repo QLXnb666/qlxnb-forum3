@@ -111,9 +111,8 @@
   var KEY='sb_publishable_MjcSgeBElRgwqh1zmvwoKg_igV4awC9';
   var KEY_USER='cg3z_forum_user';
   var IMG_BUCKET=SUPA+'/storage/v1/object/post-images/';
-  // 私聊 API 候选地址：依次尝试，哪个通用哪个
-  var APIS=['https://sanban-chat-api.nb67891.workers.dev','https://chat.cgzx.eu.org'];
-  var apiBase=null; // 成功后缓存
+  var SB=SUPA+'/rest/v1/';
+  var SBH={'apikey':KEY,'Authorization':'Bearer '+KEY,'Accept':'application/json'};
 
   var titles={chat:'消息',contacts:'通讯录',me:'我的'};
   var curPeer=null, pollTimer=null;
@@ -132,29 +131,43 @@
     $('goLogin').onclick=function(){switchTab('moments');};
   }
 
-  // ---- API 层：依次尝试候选地址，验一次可用就记住 ----
-  function apiCall(path, opts){
+  // ---- Supabase REST 数据层：私聊消息存 messages 表，与论坛同源 ----
+  function eq(v){return 'eq.'+encodeURIComponent(v==null?'':v);}
+  function sb(path,opts){
     opts=opts||{};
-    var list=apiBase?[apiBase]:APIS;
-    var i=0;
-    function attempt(){
-      if(i>=list.length) return Promise.reject(new Error('所有私聊服务器都不可用'));
-      var base=list[i++];
-      var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
-      var timer=ctl?setTimeout(function(){ctl.abort();},8000):null;
-      var fetchOpts=Object.assign({},opts);
-      if(ctl)fetchOpts.signal=ctl.signal;
-      return fetch(base+path, fetchOpts).then(function(r){
-        return r.json().then(function(d){if(timer)clearTimeout(timer);return {d:d,status:r.status};});
-      }).then(function(res){
-        if(res.status===404 || (res.d && res.d.error && /未找到接口/.test(res.d.error))){return attempt();}
-        apiBase=base; // 记住可用地址
-        return res.d;
-      }).catch(function(e){return attempt();});
-    }
-    return attempt();
+    var headers=Object.assign({},SBH,opts.headers||{});
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var timer=ctl?setTimeout(function(){ctl.abort();},10000):null;
+    var o=Object.assign({},opts,{headers:headers});
+    if(ctl)o.signal=ctl.signal;
+    return fetch(SB+path,o).then(function(r){
+      if(timer)clearTimeout(timer);
+      if(!r.ok)throw new Error('HTTP '+r.status+'（首次使用需先在 Supabase 建 messages 表）');
+      if(r.status===204)return null;
+      return r.json();
+    });
   }
-  function authParams(u){return 'user='+encodeURIComponent(u.name)+'&hash='+encodeURIComponent(u.hash||'');}
+  // 拉取与某用户相关的全部消息，前端聚合成会话
+  function fetchAllFor(u){
+    return Promise.all([
+      sb('messages?sender='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000'),
+      sb('messages?receiver='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000')
+    ]).then(function(a){return (a[0]||[]).concat(a[1]||[]);});
+  }
+  function buildConversations(all,u){
+    var map={};
+    all.forEach(function(m){
+      var peer=(m.sender===u.name)?m.receiver:m.sender;
+      if(!peer)return;
+      if(!map[peer])map[peer]={peer:peer,last:null,unread:0};
+      var c=map[peer];
+      if(!c.last||(m.created_at||0)>(c.last.created_at||0))c.last=m;
+      if(m.receiver===u.name&&!m.read)c.unread++;
+    });
+    return Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){
+      var ta=(b.last&&b.last.created_at)||0,tb=(a.last&&a.last.created_at)||0;return ta-tb;
+    });
+  }
 
   // ---- 会话列表 ----
   function loadChatList(){
@@ -162,19 +175,20 @@
     var u=readUser();
     if(!u){loginWall(box,'消息');return;}
     box.innerHTML='<div class="page-hd">最近消息 · 加载中…</div><div class="list"><div class="state">加载中…</div></div>';
-    apiCall('/conversations?'+authParams(u)).then(function(d){
-      if(!d||!d.ok){throw new Error((d&&d.error)||'加载失败');}
-      var rows=d.data||[];
+    fetchAllFor(u).then(function(all){
+      var rows=buildConversations(all,u);
       if(!rows.length){
         box.innerHTML='<div class="page-hd">最近消息</div><div class="state"><div class="big">💬</div>还没有私聊<br>去「通讯录」找同学聊天吧</div>';
         return;
       }
       var total=0;
       rows.forEach(function(r){total+=(r.unread||0);});
+
       setBadge(total);
       box.innerHTML='<div class="page-hd">最近消息 · '+rows.length+' 个会话</div><div class="list">'+
         rows.map(function(r){
-          var last=r.image_url?'[图片]':(r.content||'');
+          var lm=r.last||{};
+          var last=lm.image_url?'[图片]':(lm.content||'');
           var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
           return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,null,false)+
             '<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
@@ -202,16 +216,20 @@
     $('backBtn').hidden=false;
     showPanel('room');
     loadMessages(true);
-    // 标记已读
-    apiCall('/read',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:u.name,hash:u.hash||'',peer:peer})}).catch(function(){});
+    // 标记已读：把对方发来的、未读的消息置为已读
+    sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{
+      method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},
+      body:JSON.stringify({read:true})
+    }).catch(function(){});
     if(pollTimer)clearInterval(pollTimer);
     pollTimer=setInterval(function(){if(curPeer)loadMessages(false);},3000);
   }
   function loadMessages(scrollBottom){
     var u=readUser(); if(!u||!curPeer)return;
-    apiCall('/messages?'+authParams(u)+'&with='+encodeURIComponent(curPeer)).then(function(d){
-      if(!d||!d.ok)return;
-      var msgs=d.data||[];
+    var a='messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&select=*&order=created_at.asc&limit=1000';
+    var b='messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&select=*&order=created_at.asc&limit=1000';
+    Promise.all([sb(a),sb(b)]).then(function(r){
+      var msgs=(r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
       var html='';
       if(!msgs.length) html='<div class="room-empty">还没有消息，打个招呼吧 👋</div>';
       msgs.forEach(function(m){
@@ -234,11 +252,10 @@
   }
   function sendMessage(content,imageUrl){
     var u=readUser(); if(!u||!curPeer)return;
-    apiCall('/messages',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({from:u.name,hash:u.hash||'',to:curPeer,content:content||'',image_url:imageUrl||null})
-    }).then(function(d){
-      if(d&&d.ok){$('msgInput').value='';loadMessages(true);loadChatList();}
-      else{alert('发送失败：'+((d&&d.error)||'未知错误'));}
+    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},
+      body:JSON.stringify({sender:u.name,receiver:curPeer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})
+    }).then(function(){
+      $('msgInput').value='';loadMessages(true);loadChatList();
     }).catch(function(e){alert('发送失败：'+e.message);});
   }
 
