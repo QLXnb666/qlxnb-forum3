@@ -97,7 +97,7 @@
   /* 聊天室 */
   #p-chat,#p-room,#p-contacts,#p-me{overflow:auto;}
   .badge{display:inline-block;background:#e5453f;color:#fff;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;padding:0 5px;}
-  .msgs{padding:12px;}
+  .msgs{padding:12px 12px 72px;}
   .bubble-row{display:flex;margin-bottom:14px;align-items:flex-start;}
   .bubble-row.mine{flex-direction:row-reverse;}
   .bubble-row .avatar{margin-right:8px;flex:none;}
@@ -108,7 +108,11 @@
   .bubble-row.mine .bubble{background:#dbeafe;}
   .bubble-row.mine .bubble[data-mid]{cursor:pointer;}
   .recall{text-align:center;color:#aaa;font-size:12px;margin:6px 0 14px;}
-  .bubble img{max-width:100%;border-radius:4px;}
+  .bubble.imgonly{padding:0;background:transparent;}
+  .bubble.imgonly.mine{background:transparent;}
+  .bimg{width:170px;height:170px;border-radius:6px;overflow:hidden;background:#e8e8e8;cursor:pointer;}
+  .bimg img{width:170px;height:170px;object-fit:cover;display:block;border-radius:6px;-webkit-user-drag:none;user-select:none;}
+  .bubble[data-mid]{touch-action:pan-y;transition:transform .18s ease;}
   .bubble-time{font-size:11px;color:#aaa;margin-top:3px;}
   .bubble-row.mine .bubble-time{text-align:right;}
   .room-empty{text-align:center;color:#aaa;padding:40px 10px;font-size:14px;}
@@ -145,6 +149,9 @@
   .cmp-imgs .ci span{position:absolute;top:1px;right:1px;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:17px;height:17px;line-height:17px;text-align:center;font-size:12px;cursor:pointer;}
   .cmp-add{width:64px;height:64px;border:1px dashed #bbb;border-radius:5px;background:#fafafa;color:#999;font-size:24px;cursor:pointer;}
   .sheet .err{color:#c00;font-size:13px;min-height:18px;}
+  .sheet .ask-row{display:flex;}
+  .sheet .ask-row .ok,.sheet .ask-row .cancel{flex:1;width:auto;margin-top:0;}
+  .sheet .ask-row .cancel{margin-right:10px;}
   .sheet .ok{width:100%;background:#2b5c8f;color:#fff;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:4px;}
   .sheet .cancel{width:100%;background:#f0f0f0;color:#555;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:8px;}
   .acc-row{display:flex;align-items:center;padding:10px 2px;border-bottom:1px solid #e2e2e2;}
@@ -567,36 +574,90 @@
           html+='<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
           return;
         }
-        var body=m.image_url?('<img src="'+esc(m.image_url)+'" onclick="window.open(this.src)">'):esc(m.content||'');
+        var isImg=!!m.image_url;
+        var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>'):esc(m.content||'');
         var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
         var showName=(curPeer===RECV_GROUP&&!mine);
         html+='<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
           '<div class="bwrap">'+
             (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
-            '<div class="bubble'+(mine?' mine':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
+            '<div class="bubble'+(mine?' mine':'')+(isImg?' imgonly':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
             '<div class="bubble-time">'+ts+'</div>'+
           '</div></div>';
       });
       var box=$('msgsBox');
       box.innerHTML=html;
       if(scrollBottom)box.scrollTop=box.scrollHeight;
+      Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
+        el.onclick=function(){var u2=el.getAttribute('data-full');if(u2){$('lightboxImg').src=u2;$('lightbox').hidden=false;}};
+      });
       Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
-        el.onclick=function(){askRecall(el.getAttribute('data-mid'));};
+        bindSwipeRecall(el);
       });
     }).catch(function(){});
   }
+  function bindSwipeRecall(el){
+    var sx=0,sy=0,dx=0,active=false,horizontal=false;
+    function reset(){
+      active=false;horizontal=false;dx=0;
+      el.style.transition='transform .18s ease';
+      el.style.transform='';
+      document.removeEventListener('mousemove',onMM,false);
+      document.removeEventListener('mouseup',onMU,false);
+      document.removeEventListener('touchmove',onTM,false);
+      document.removeEventListener('touchend',onTE,false);
+      document.removeEventListener('touchcancel',onTE,false);
+    }
+    function start(x,y){
+      sx=x;sy=y;dx=0;active=true;horizontal=false;
+      el.style.transition='none';
+    }
+    function move(x,y){
+      if(!active)return;
+      dx=x-sx;var dy=y-sy;
+      if(!horizontal){
+        if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy))horizontal=true;
+        else if(Math.abs(dy)>12){reset();return;}
+      }
+      if(horizontal&&dx<0)el.style.transform='translateX('+Math.max(dx,-80)+'px)';
+    }
+    function end(){
+      if(!active)return;
+      var hit=(horizontal&&dx<-55);
+      reset();
+      if(hit)askRecall(el.getAttribute('data-mid'));
+    }
+    function onMM(e){move(e.clientX,e.clientY);}
+    function onMU(){end();}
+    function onTM(e){if(e.touches.length===1)move(e.touches[0].clientX,e.touches[0].clientY);}
+    function onTE(){end();}
+
+    el.addEventListener('mousedown',function(e){
+      if(e.button!==0)return;
+      e.preventDefault();                 // 阻止图片原生拖拽打断手势
+      start(e.clientX,e.clientY);
+      document.addEventListener('mousemove',onMM,false);
+      document.addEventListener('mouseup',onMU,false);
+    });
+    el.addEventListener('touchstart',function(e){
+      if(e.touches.length!==1)return;
+      start(e.touches[0].clientX,e.touches[0].clientY);
+      document.addEventListener('touchmove',onTM,false);
+      document.addEventListener('touchend',onTE,false);
+      document.addEventListener('touchcancel',onTE,false);
+    },{passive:true});
+  }
   function askRecall(id){
     var u=readUser();if(!u)return;
-    openSheet('<h3>消息操作</h3>'+
-      '<div style="text-align:center;color:#888;font-size:13px;margin:-4px 0 14px;line-height:1.6">撤回后对方会看到<br>「撤回了一条消息」</div>'+
-      '<button class="ok" id="rcOk">撤回这条消息</button><button class="cancel" id="rcCancel">取消</button>');
+    openSheet('<h3>是否撤回</h3>'+
+      '<div class="ask-row"><button class="cancel" id="rcCancel">取消</button><button class="ok" id="rcOk">撤回</button></div>');
     $('rcCancel').onclick=closeSheet;
     $('rcOk').onclick=function(){
       var b=$('rcOk');b.disabled=true;b.textContent='撤回中…';
       sb('messages?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},
         body:JSON.stringify({deleted:true,content:null,image_url:null})})
       .then(function(){closeSheet();toast('已撤回');loadMessages(false);loadChatList();})
-      .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回这条消息';});
+      .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回';});
     };
   }
   function closeRoom(){curPeer=null;if(pollTimer){clearInterval(pollTimer);pollTimer=null;}$('backBtn').hidden=true;switchTab('chat');}
@@ -606,24 +667,58 @@
       .then(function(){$('msgInput').value='';loadMessages(true);loadChatList();}).catch(function(e){toast('发送失败：'+e.message);});
   }
   function uploadBlob(blob,fname){
-    return fetch(IMG_BUCKET+encodeURIComponent(fname),{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'image/jpeg'},body:blob})
+    var ct=(blob&&blob.type)||'image/jpeg';
+    return fetch(IMG_BUCKET+encodeURIComponent(fname),{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':ct},body:blob})
       .then(function(r){if(!r.ok)throw new Error('上传失败 '+r.status);return SUPA+'/storage/v1/object/public/post-images/'+fname;});
   }
+  function dataURLtoBlob(d){
+    var parts=String(d).split(','),mime=(parts[0].match(/:(.*?);/)||[0,'image/jpeg'])[1];
+    var b64=atob(parts[1]),n=b64.length,u8=new Uint8Array(n);
+    while(n--)u8[n]=b64.charCodeAt(n);
+    return new Blob([u8],{type:mime});
+  }
+  // 一定真正压缩：canvas 重绘 -> jpeg。toBlob 不可用时降级 toDataURL，再失败才用原图
   function compressTo(file,max,quality){
     return new Promise(function(resolve){
-      if(file.size<=300*1024&&max>=1280){resolve(file);return;}
+      if(!file){resolve(file);return;}
+      if(file.size<=100*1024&&/^image\/jpe?g$/i.test(file.type||'')){resolve(file);return;}
+      function done(b){resolve(b||file);}
       var reader=new FileReader();
-      reader.onload=function(e){var img=new Image();img.onload=function(){
-        var w=img.width,h=img.height;if(w>max||h>max){var s=max/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}
-        var cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);
-        cv.toBlob(function(b){resolve(b||file);},'image/jpeg',quality);};img.onerror=function(){resolve(file);};img.src=e.target.result;};
-      reader.onerror=function(){resolve(file);};reader.readAsDataURL(file);
+      reader.onload=function(e){
+        var img=new Image();
+        img.onload=function(){
+          try{
+            var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+            if(!w||!h){done(file);return;}
+            var sc=Math.min(1,max/Math.max(w,h));
+            var tw=Math.max(1,Math.round(w*sc)),th=Math.max(1,Math.round(h*sc));
+            var cv=document.createElement('canvas');cv.width=tw;cv.height=th;
+            var ctx=cv.getContext('2d');
+            ctx.fillStyle='#ffffff';ctx.fillRect(0,0,tw,th);
+            ctx.drawImage(img,0,0,tw,th);
+            if(cv.toBlob){
+              cv.toBlob(function(b){done(b);},'image/jpeg',quality);
+            }else{
+              done(dataURLtoBlob(cv.toDataURL('image/jpeg',quality)));
+            }
+          }catch(err){done(file);}
+        };
+        img.onerror=function(){done(file);};
+        img.src=e.target.result;
+      };
+      reader.onerror=function(){done(file);};
+      reader.readAsDataURL(file);
     });
   }
   function sendImage(file){
+    if(!curPeer)return;
+    toast('正在压缩…');
     compressTo(file,1280,0.8).then(function(blob){
-      return uploadBlob(blob,'chat_'+Date.now()+'_'+Math.floor(Math.random()*1000)+'.jpg');
-    }).then(function(url){sendMessage('',url);}).catch(function(e){alert('图片发送失败：'+e.message);});
+      var kb=Math.round((blob&&blob.size||0)/1024);
+      toast('已压缩到 '+kb+'KB，上传中…');
+      return uploadBlob(blob,'chat_'+Date.now()+'_'+Math.floor(Math.random()*100000)+'.jpg');
+    }).then(function(url){sendMessage('',url);})
+      .catch(function(e){toast('图片发送失败：'+e.message);});
   }
 
   // ---------- 通讯录 ----------
