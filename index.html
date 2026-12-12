@@ -27,7 +27,6 @@
   .m-actbar>*+*{margin-left:16px;}
   .m-cmt .cc-top>*+*{margin-left:7px;}
   .m-cform>*+*{margin-left:6px;}
-  .bubble-row>*+*{margin-left:8px;}
   #composer>*+*{margin-left:8px;}
   .tab>*+*{margin-top:2px;}
   .cmp-imgs>*{margin:6px 0 0 6px;}
@@ -101,12 +100,20 @@
   .msgs{padding:12px;}
   .bubble-row{display:flex;margin-bottom:14px;align-items:flex-start;}
   .bubble-row.mine{flex-direction:row-reverse;}
-  .bubble{max-width:70%;background:#fff;padding:9px 12px;border-radius:6px;font-size:15px;word-break:break-word;}
+  .bubble-row .avatar{margin-right:8px;flex:none;}
+  .bubble-row.mine .avatar{margin-right:0;margin-left:8px;}
+  .bwrap{max-width:70%;min-width:0;}
+  .bwrap>div:last-child{margin-top:3px;}
+  .bubble{max-width:100%;background:#fff;padding:9px 12px;border-radius:6px;font-size:15px;line-height:1.45;overflow-wrap:break-word;word-wrap:break-word;cursor:default;}
   .bubble-row.mine .bubble{background:#dbeafe;}
+  .bubble-row.mine .bubble[data-mid]{cursor:pointer;}
+  .recall{text-align:center;color:#aaa;font-size:12px;margin:6px 0 14px;}
   .bubble img{max-width:100%;border-radius:4px;}
   .bubble-time{font-size:11px;color:#aaa;margin-top:3px;}
   .bubble-row.mine .bubble-time{text-align:right;}
   .room-empty{text-align:center;color:#aaa;padding:40px 10px;font-size:14px;}
+  .avatar.gavatar{background:#2b5c8f;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;}
+  .bname{font-size:12px;color:#888;margin-bottom:3px;}
   #composer{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e2e2;display:flex;align-items:center;padding:8px 10px;min-height:54px;z-index:3;}
   #msgInput{flex:1;border:1px solid #e2e2e2;border-radius:18px;padding:9px 13px;font-size:15px;outline:none;background:#f7f7f7;}
   #msgInput:focus{border-color:#2b5c8f;background:#fff;}
@@ -207,6 +214,8 @@
   var SB=SUPA+'/rest/v1/';
   var SBH={'apikey':KEY,'Authorization':'Bearer '+KEY,'Accept':'application/json'};
   var titles={moments:'朋友圈',chat:'消息',contacts:'通讯录',me:'我的'};
+  var RECV_GROUP='__GROUP__';          // 班群在 messages 表里的 receiver 标识
+  var GROUP_NAME='2025级三班';          // 班群显示名
   var curPeer=null, pollTimer=null, usersMap={};
 
   function $(id){return document.getElementById(id);}
@@ -258,7 +267,10 @@
       if(timer)clearTimeout(timer);
       if(!r.ok)throw new Error('HTTP '+r.status);
       if(r.status===204)return null;
-      return r.json();
+      return r.text().then(function(t){
+        if(!t)return null;              // 201 + return=minimal 时响应体为空，不能直接 r.json()
+        try{return JSON.parse(t);}catch(e){return null;}
+      });
     });
   }
   function avatarHtml(name,size,isAdmin){
@@ -478,6 +490,7 @@
     var map={};
     all.forEach(function(m){
       var peer=(m.sender===u.name)?m.receiver:m.sender;if(!peer)return;
+      if(peer===RECV_GROUP)return;   // 群消息单独置顶展示，不进普通会话
       if(!map[peer])map[peer]={peer:peer,last:null,unread:0};
       var c=map[peer];
       if(!c.last||(m.created_at||0)>(c.last.created_at||0))c.last=m;
@@ -491,14 +504,28 @@
     var box=$('chatListBox');var u=readUser();
     if(!u){loginWall(box,'消息');return;}
     box.innerHTML='<div class="page-hd">最近消息 · 加载中…</div><div class="list"><div class="m-state">加载中…</div></div>';
-    fetchAllFor(u).then(function(all){
+    Promise.all([
+      fetchAllFor(u),
+      sb('messages?receiver=eq.'+RECV_GROUP+'&select=sender,content,image_url,created_at,deleted&order=created_at.desc&limit=1').catch(function(){return [];}),
+      loadUsers().catch(function(){return [];})
+    ]).then(function(res){
+      var all=res[0]||[],gLast=(res[1]&&res[1][0])||null,members=(res[2]||[]).length;
       var rows=buildConversations(all,u);
-      if(!rows.length){box.innerHTML='<div class="page-hd">最近消息</div><div class="state"><svg class="ic-ill" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>还没有私聊<br>去「通讯录」找同学聊天吧</div>';setBadge(0);return;}
       var total=0;rows.forEach(function(r){total+=(r.unread||0);});setBadge(total);
-      box.innerHTML='<div class="page-hd">最近消息 · '+rows.length+' 个会话</div><div class="list">'+
-        rows.map(function(r){var lm=r.last||{};var last=lm.image_url?'[图片]':(lm.content||'');var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
-          return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
-        }).join('')+'</div>';
+      var gsub;
+      if(gLast){
+        gsub=gLast.deleted?'[消息已撤回]':(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(gLast.sender+'：'))+(gLast.content||''));
+      }else gsub=(members||1)+' 位同学';
+      var gRow='<div class="row" data-peer="'+RECV_GROUP+'">'+
+        '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
+        '<div class="row-main"><div class="row-name">'+GROUP_NAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(gsub)+'</div></div>'+
+        '<span class="arrow">›</span></div>';
+      var list=rows.map(function(r){
+        var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.image_url?'[图片]':(lm.content||''));
+        var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
+        return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
+      }).join('');
+      box.innerHTML='<div class="page-hd">最近消息</div><div class="list">'+gRow+list+'</div>';
       var els=box.querySelectorAll('.row[data-peer]');
       for(var i=0;i<els.length;i++){(function(el){el.onclick=function(){openRoom(el.getAttribute('data-peer'));};})(els[i]);}
     }).catch(function(e){box.innerHTML='<div class="state">加载失败：'+esc(e.message)+'<br><button class="btn" id="retryChat">重试</button></div>';$('retryChat').onclick=loadChatList;});
@@ -508,30 +535,72 @@
   // ---------- 聊天室 ----------
   function openRoom(peer){
     var u=readUser();if(!u){loginWall($('msgsBox'),'消息');return;}
-    curPeer=peer;$('topTitle').textContent=peer;$('backBtn').hidden=false;showPanel('room');loadMessages(true);
-    sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({read:true})}).catch(function(){});
+    curPeer=peer;
+    $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
+    $('backBtn').hidden=false;showPanel('room');loadMessages(true);
+    if(peer!==RECV_GROUP){
+      sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({read:true})}).catch(function(){});
+    }
     if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(function(){if(curPeer)loadMessages(false);},3000);
   }
   function loadMessages(scrollBottom){
     var u=readUser();if(!u||!curPeer)return;
-    var a='messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&select=*&order=created_at.asc&limit=1000';
-    var b='messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&select=*&order=created_at.asc&limit=1000';
-    Promise.all([sb(a),sb(b)]).then(function(r){
-      var msgs=(r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
+    var p;
+    if(curPeer===RECV_GROUP){
+      p=sb('messages?receiver=eq.'+RECV_GROUP+'&select=*&order=created_at.asc&limit=500')
+        .then(function(r){return r||[];});
+    }else{
+      var a='messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&select=*&order=created_at.asc&limit=1000';
+      var b='messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&select=*&order=created_at.asc&limit=1000';
+      p=Promise.all([sb(a),sb(b)]).then(function(r){
+        return (r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
+      });
+    }
+    p.then(function(msgs){
       var html='';if(!msgs.length)html='<div class="room-empty">还没有消息，打个招呼吧</div>';
       msgs.forEach(function(m){
-        var mine=m.sender===u.name;var body=m.image_url?('<img src="'+esc(m.image_url)+'" onclick="window.open(this.src)">'):esc(m.content||'');
+        var mine=m.sender===u.name;
+        if(m.deleted){
+          html+='<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
+          return;
+        }
+        var body=m.image_url?('<img src="'+esc(m.image_url)+'" onclick="window.open(this.src)">'):esc(m.content||'');
         var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
-        html+='<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+'<div><div class="bubble'+(mine?' mine':'')+'">'+body+'</div><div class="bubble-time">'+ts+'</div></div></div>';
+        var showName=(curPeer===RECV_GROUP&&!mine);
+        html+='<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
+          '<div class="bwrap">'+
+            (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
+            '<div class="bubble'+(mine?' mine':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
+            '<div class="bubble-time">'+ts+'</div>'+
+          '</div></div>';
       });
-      $('msgsBox').innerHTML=html;if(scrollBottom)$('msgsBox').scrollTop=$('msgsBox').scrollHeight;
+      var box=$('msgsBox');
+      box.innerHTML=html;
+      if(scrollBottom)box.scrollTop=box.scrollHeight;
+      Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
+        el.onclick=function(){askRecall(el.getAttribute('data-mid'));};
+      });
     }).catch(function(){});
+  }
+  function askRecall(id){
+    var u=readUser();if(!u)return;
+    openSheet('<h3>消息操作</h3>'+
+      '<div style="text-align:center;color:#888;font-size:13px;margin:-4px 0 14px;line-height:1.6">撤回后对方会看到<br>「撤回了一条消息」</div>'+
+      '<button class="ok" id="rcOk">撤回这条消息</button><button class="cancel" id="rcCancel">取消</button>');
+    $('rcCancel').onclick=closeSheet;
+    $('rcOk').onclick=function(){
+      var b=$('rcOk');b.disabled=true;b.textContent='撤回中…';
+      sb('messages?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},
+        body:JSON.stringify({deleted:true,content:null,image_url:null})})
+      .then(function(){closeSheet();toast('已撤回');loadMessages(false);loadChatList();})
+      .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回这条消息';});
+    };
   }
   function closeRoom(){curPeer=null;if(pollTimer){clearInterval(pollTimer);pollTimer=null;}$('backBtn').hidden=true;switchTab('chat');}
   function sendMessage(content,imageUrl){
     var u=readUser();if(!u||!curPeer)return;
     sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({sender:u.name,receiver:curPeer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})})
-      .then(function(){$('msgInput').value='';loadMessages(true);loadChatList();}).catch(function(e){alert('发送失败：'+e.message);});
+      .then(function(){$('msgInput').value='';loadMessages(true);loadChatList();}).catch(function(e){toast('发送失败：'+e.message);});
   }
   function uploadBlob(blob,fname){
     return fetch(IMG_BUCKET+encodeURIComponent(fname),{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'image/jpeg'},body:blob})
@@ -711,7 +780,6 @@
         (u.name==='钱'?'<div class="row" id="mAbout"><div class="row-main"><div class="row-name">关于页</div><div class="row-sub">修改班级介绍</div></div><span class="arrow">›</span></div>':'')+
         '</div><div class="page-hd">其他</div><div class="list">'+
         '<div class="row" id="mPosts"><div class="row-main"><div class="row-name">我发过的帖子</div></div><span class="arrow">›</span></div>'+
-        '<a class="row" href="/forum.html" style="text-decoration:none;color:inherit"><div class="row-main"><div class="row-name">注册新账号</div><div class="row-sub">给同学注册用</div></div><span class="arrow">›</span></a>'+
         '<div class="row" id="mLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div></div>';
       $('mAvatar').onclick=openAvatar;$('mRename').onclick=openRename;$('mPass').onclick=openPass;
       if($('mAcc'))$('mAcc').onclick=openAccounts;
