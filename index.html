@@ -138,13 +138,13 @@
   .tab.on{color:#2b5c8f;}
   .tab .dot{position:absolute;top:4px;right:calc(50% - 18px);background:#e5453f;color:#fff;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;border-radius:8px;}
 
-  /* 弹层 */
-  #sheetMask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.4);z-index:40;display:flex;align-items:flex-end;}
+  /* 弹层：所有弹窗都是悬浮在屏幕正中的卡片 */
+  #sheetMask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:center;justify-content:center;padding:18px;}
   #sheetMask[hidden]{display:none;}
-  .sheet{width:100%;background:#fff;border-radius:14px 14px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:82%;overflow:auto;}
-  .sheet h3{margin:2px 0 14px;font-size:17px;text-align:center;}
+  .sheet{width:100%;max-width:360px;background:#fff;border-radius:14px;padding:18px 16px 16px;max-height:80%;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+  .sheet h3{margin:0 0 14px;font-size:17px;text-align:center;}
   .sheet .fld{margin-bottom:12px;}
-  .sheet .fld label{display:block;font-size:13px;color:#888;margin-bottom:5px;}
+  .sheet .fld label{display:block;font-size:13px;color:#888;margin-bottom:5px;padding-left:7px;}
   .sheet input,.sheet textarea{width:100%;border:1px solid #e2e2e2;border-radius:7px;padding:10px 12px;font-size:15px;outline:none;background:#fafafa;font-family:inherit;}
   .sheet input:focus,.sheet textarea:focus{border-color:#2b5c8f;background:#fff;}
   .sheet textarea{min-height:90px;resize:vertical;}
@@ -157,9 +157,8 @@
   .sheet .ask-row{display:flex;}
   .sheet .ask-row .ok,.sheet .ask-row .cancel{flex:1;width:auto;margin-top:0;}
   .sheet .ask-row .cancel{margin-right:10px;}
-  /* 撤回确认：独立浮层，落在屏幕中央稍偏下 */
-  #sheetMask.ask{align-items:center;}
-  .sheet.ask{width:calc(100% - 44px);max-width:320px;margin:0 auto;border-radius:12px;padding:20px 14px 14px;box-shadow:0 10px 34px rgba(0,0,0,.22);position:relative;top:5vh;}
+  /* 撤回确认：同为中心卡片，尺寸略小、更紧凑 */
+  .sheet.ask{max-width:300px;padding:20px 16px 16px;}
   .sheet.ask h3{margin:0 0 16px;font-size:16px;}
   .sheet.ask .ok,.sheet.ask .cancel{padding:10px;}
   .sheet .ok{width:100%;background:#2b5c8f;color:#fff;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:4px;}
@@ -834,6 +833,13 @@
     m.hidden=true;m.className='';s.className='sheet';
   }
   $('sheetMask').addEventListener('click',function(e){if(e.target===this)closeSheet();});
+  // 居中弹窗里点输入框时，键盘弹起会把内容挡住，延时把该行滚到可视区中间
+  $('sheet').addEventListener('focusin',function(e){
+    var t=e.target;if(!t||(t.tagName!=='INPUT'&&t.tagName!=='TEXTAREA'))return;
+    setTimeout(function(){
+      try{t.scrollIntoView({block:'center',behavior:'smooth'});}catch(err){try{t.scrollIntoView(false);}catch(e2){}}
+    },320);
+  });
   $('lbBack').onclick=function(e){e.stopPropagation();$('lightbox').hidden=true;};
   $('lightbox').onclick=function(e){if(e.target===this)this.hidden=true;};
 
