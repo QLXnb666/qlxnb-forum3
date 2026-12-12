@@ -913,7 +913,7 @@
     var ready=box.getAttribute('data-ready')==='1';
     if(ready&&Date.now()-lastContactFetch<60000)return;   // 一分钟内不重复拉
     lastContactFetch=Date.now();
-    if(!ready)box.innerHTML='<div class="page-hd">全部同学 · 加载中…</div><div class="list"><div class="m-state">加载中…</div></div>';
+    if(!ready&&!Object.keys(usersMap).length)box.innerHTML='<div class="page-hd">全部同学 · 加载中…</div><div class="list"><div class="m-state">加载中…</div></div>';
     var panel=$('p-contacts'),keep=panel?panel.scrollTop:0;
     loadUsers().then(function(rows){
       var list=(rows||[]).filter(function(x){return x.nickname!==u.name;});
@@ -1094,7 +1094,7 @@
     var box=$('meBox');var u=readUser();
     if(!u){box.removeAttribute('data-ready');meSig='';meTried=false;loginWall(box,'我的信息');return;}
     // 首次进入才等一次用户资料，之后每次切回来直接复用现有 DOM，不重建
-    if(box.getAttribute('data-ready')!=='1'&&!meTried){
+    if(box.getAttribute('data-ready')!=='1'&&!meTried&&!usersMap[u.name]){
       meTried=true;
       box.innerHTML='<div class="m-state">加载中…</div>';
       loadUsers().then(function(){renderMe();},function(){renderMe();});
