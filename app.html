@@ -18,6 +18,8 @@
   #topbar{position:fixed;top:0;left:0;right:0;height:50px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;z-index:20;font-size:17px;font-weight:600;}
   #topbar .back{position:absolute;left:8px;top:0;height:50px;display:flex;align-items:center;padding:0 10px;font-size:26px;cursor:pointer;}
   #content{position:fixed;top:50px;bottom:56px;left:0;right:0;overflow:hidden;}
+  body.tab-moments #topbar{display:none;}
+  body.tab-moments #content{top:0;}
   .panel{position:absolute;inset:0;overflow:auto;background:var(--bg);}
   .state{padding:60px 20px;text-align:center;color:var(--sub);line-height:2;}
   .state .big{font-size:46px;margin-bottom:10px;}
