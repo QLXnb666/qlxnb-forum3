@@ -157,6 +157,11 @@
   .sheet .ask-row{display:flex;}
   .sheet .ask-row .ok,.sheet .ask-row .cancel{flex:1;width:auto;margin-top:0;}
   .sheet .ask-row .cancel{margin-right:10px;}
+  /* 撤回确认：独立浮层，落在屏幕中央稍偏下 */
+  #sheetMask.ask{align-items:center;}
+  .sheet.ask{width:calc(100% - 44px);max-width:320px;margin:0 auto;border-radius:12px;padding:20px 14px 14px;box-shadow:0 10px 34px rgba(0,0,0,.22);position:relative;top:5vh;}
+  .sheet.ask h3{margin:0 0 16px;font-size:16px;}
+  .sheet.ask .ok,.sheet.ask .cancel{padding:10px;}
   .sheet .ok{width:100%;background:#2b5c8f;color:#fff;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:4px;}
   .sheet .cancel{width:100%;background:#f0f0f0;color:#555;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:8px;}
   .acc-row{display:flex;align-items:center;padding:10px 2px;border-bottom:1px solid #e2e2e2;}
@@ -694,7 +699,7 @@
   function askRecall(id){
     var u=readUser();if(!u)return;
     openSheet('<h3>是否撤回</h3>'+
-      '<div class="ask-row"><button class="cancel" id="rcCancel">取消</button><button class="ok" id="rcOk">撤回</button></div>');
+      '<div class="ask-row"><button class="cancel" id="rcCancel">取消</button><button class="ok" id="rcOk">撤回</button></div>','ask');
     $('rcCancel').onclick=closeSheet;
     $('rcOk').onclick=function(){
       var b=$('rcOk');b.disabled=true;b.textContent='撤回中…';
@@ -818,8 +823,16 @@
   }
 
   // ---------- 弹层 ----------
-  function openSheet(html){$('sheet').innerHTML=html;$('sheetMask').hidden=false;}
-  function closeSheet(){$('sheetMask').hidden=true;}
+  function openSheet(html,cls){
+    var s=$('sheet'),m=$('sheetMask');
+    s.className='sheet'+(cls?(' '+cls):'');
+    m.className=cls||'';
+    s.innerHTML=html;m.hidden=false;
+  }
+  function closeSheet(){
+    var s=$('sheet'),m=$('sheetMask');
+    m.hidden=true;m.className='';s.className='sheet';
+  }
   $('sheetMask').addEventListener('click',function(e){if(e.target===this)closeSheet();});
   $('lbBack').onclick=function(e){e.stopPropagation();$('lightbox').hidden=true;};
   $('lightbox').onclick=function(e){if(e.target===this)this.hidden=true;};
