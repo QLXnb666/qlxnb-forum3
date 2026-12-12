@@ -18,6 +18,7 @@
   #topbar{position:fixed;top:0;left:0;right:0;height:50px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;z-index:20;font-size:17px;font-weight:600;}
   #topbar .back{position:absolute;left:8px;top:0;height:50px;display:flex;align-items:center;padding:0 10px;font-size:26px;cursor:pointer;z-index:2;}
   #topbar .action{position:absolute;right:12px;top:0;height:50px;display:flex;align-items:center;font-size:15px;color:#fff;cursor:pointer;}
+  #topbar [hidden]{display:none!important;}
   #content{position:fixed;top:50px;bottom:56px;left:0;right:0;overflow:hidden;}
   .panel{position:absolute;inset:0;overflow:auto;background:var(--bg);}
   .state{padding:60px 20px;text-align:center;color:var(--sub);line-height:2;}
@@ -45,17 +46,24 @@
   .m-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:9px;max-width:330px;}
   .m-imgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;background:#eee;}
   .m-time{color:#999;font-size:12px;margin-top:9px;}
-  .m-actbar{display:flex;align-items:center;gap:18px;margin-top:9px;padding-top:8px;border-top:1px solid #f0f0f0;}
-  .m-act{font-size:13px;color:#576b95;cursor:pointer;padding:3px 6px;border-radius:4px;user-select:none;}
-  .m-act:active{background:#eef3f8;}
+  .m-actbar{display:flex;align-items:center;gap:16px;margin-top:8px;padding-top:6px;border-top:1px solid #f2f2f2;}
+  .m-act{font-size:13px;color:#576b95;cursor:pointer;padding:6px 4px;border-radius:4px;user-select:none;-webkit-tap-highlight-color:transparent;}
+  .m-act:active{opacity:.55;}
   .m-act.liked{color:#e5453f;}
-  .m-del{margin-left:auto;font-size:12px;color:#c00;cursor:pointer;padding:3px 6px;}
-  .m-cmts{background:#f7f7f7;border-radius:5px;margin-top:8px;padding:7px 9px;font-size:13px;line-height:1.6;word-break:break-word;}
-  .m-cmts .cn{color:#576b95;font-weight:600;}
-  .m-cform{display:flex;gap:6px;margin-top:7px;}
-  .m-cform input{flex:1;border:1px solid var(--line);border-radius:15px;padding:6px 11px;font-size:13px;outline:none;background:#fff;}
+  .m-del{margin-left:auto;font-size:12px;color:#c00;cursor:pointer;padding:6px 4px;}
+  .m-del.arming{background:#c00;color:#fff;border-radius:4px;padding:4px 8px;font-size:12px;}
+  /* 评论区：仿论坛，评论框直接排在动态下方 */
+  .m-cmts{margin-top:6px;}
+  .m-cmts:empty{display:none;}
+  .m-cmt{background:#f7f7f7;border:1px solid #e6e6e6;border-radius:3px;padding:6px 9px;margin-top:6px;font-size:13px;line-height:1.55;}
+  .m-cmt .cc-top{display:flex;align-items:baseline;gap:7px;}
+  .m-cmt .cn{color:#2b5c8f;font-weight:600;font-size:12px;}
+  .m-cmt .cd{color:#aaa;font-size:11px;}
+  .m-cmt .ct{color:#333;margin-top:2px;white-space:pre-wrap;word-break:break-word;}
+  .m-cform{display:flex;gap:6px;margin-top:8px;}
+  .m-cform input{flex:1;min-width:0;border:1px solid #c9c9c9;border-radius:15px;padding:8px 12px;font-size:14px;outline:none;background:#fff;font-family:inherit;}
   .m-cform input:focus{border-color:var(--blue);}
-  .m-cform button{border:0;background:var(--blue);color:#fff;border-radius:14px;padding:5px 13px;font-size:12px;cursor:pointer;}
+  .m-cform button{border:0;background:var(--blue);color:#fff;border-radius:15px;padding:7px 15px;font-size:13px;cursor:pointer;flex:none;}
   .m-state{padding:50px 20px;text-align:center;color:var(--sub);line-height:2;}
 
   .state{padding:60px 20px;text-align:center;color:var(--sub);line-height:2;}
@@ -89,6 +97,8 @@
   #msgInput{flex:1;border:1px solid var(--line);border-radius:18px;padding:9px 13px;font-size:15px;outline:none;background:#f7f7f7;}
   #msgInput:focus{border-color:var(--blue);background:#fff;}
   .iconbtn{width:36px;height:36px;flex:none;border:0;background:#f0f0f0;border-radius:50%;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .iconbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .ic-ill{display:block;margin:0 auto 10px;}
   #sendBtn{background:var(--blue);color:#fff;}
 
   /* 底部 tab */
@@ -121,6 +131,7 @@
   .acc-row button{border:0;border-radius:5px;padding:6px 9px;font-size:12px;cursor:pointer;}
   .btn-ghost{background:#eef3f8;color:var(--blue);}
   .btn-danger{background:#fdecec;color:#c00;}
+  .btn-danger.arming{background:#c00;color:#fff;}
   #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:60;display:flex;align-items:center;justify-content:center;}
   #lightbox[hidden]{display:none;}
   #lightbox img{max-width:100%;max-height:100%;}
@@ -138,9 +149,9 @@
   <section class="panel" id="p-room" hidden>
     <div class="msgs" id="msgsBox"></div>
     <div id="composer">
-      <button class="iconbtn" id="pickImg" title="发图片">🖼</button>
+      <button class="iconbtn" id="pickImg" title="发图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg></button>
       <input id="msgInput" type="text" placeholder="发消息…" autocomplete="off">
-      <button class="iconbtn" id="sendBtn" title="发送">➤</button>
+      <button class="iconbtn" id="sendBtn" title="发送"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6-8-2z"/></svg></button>
     </div>
     <input type="file" id="imgInput" accept="image/*" hidden>
   </section>
@@ -149,13 +160,13 @@
 </div>
 
 <nav id="tabbar">
-  <button class="tab on" data-tab="moments" aria-label="朋友圈">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2"/></svg>
-    <span>朋友圈</span>
-  </button>
-  <button class="tab" data-tab="chat" aria-label="消息">
+  <button class="tab on" data-tab="chat" aria-label="消息">
     <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
     <span>消息</span>
+  </button>
+  <button class="tab" data-tab="moments" aria-label="朋友圈">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2"/></svg>
+    <span>朋友圈</span>
   </button>
   <button class="tab" data-tab="contacts" aria-label="通讯录">
     <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -248,7 +259,7 @@
   }
   function isAdmin(name){return !!(usersMap[name]&&usersMap[name].is_admin);}
   function loginWall(box,what){
-    box.innerHTML='<div class="state"><div class="big">🔒</div>请登录后再查看'+what+'哦！<br><button class="btn" id="goLogin">去登录</button></div>';
+    box.innerHTML='<div class="state"><svg class="ic-ill" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>请登录后再查看'+what+'哦！<br><button class="btn" id="goLogin">去登录</button></div>';
     $('goLogin').onclick=function(){openLogin();};
   }
 
@@ -271,7 +282,7 @@
       return sb('posts?select=id,author,content,images,likes,comments,created_at&author=neq.__ABOUT__&order=created_at.desc&limit=100');
     }).then(function(rows){
       var cover='<div class="mom-cover"></div>';
-      if(!u){box.innerHTML=cover+'<div class="m-state">🔒<br>请登录后再看朋友圈哦！<br><button class="btn" id="mLogin">去登录</button></div>';$('mLogin').onclick=openLogin;return;}
+      if(!u){box.innerHTML=cover+'<div class="m-state"><svg class="ic-ill" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>请登录后再看朋友圈哦！<br><button class="btn" id="mLogin">去登录</button></div>';$('mLogin').onclick=openLogin;return;}
       momPosts=rows||[];
       if(!momPosts.length){box.innerHTML=cover+'<div class="m-state">还没有动态<br>去论坛发第一条吧</div>';return;}
       var html=cover;
@@ -280,7 +291,9 @@
         var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){return '<img src="'+esc(url)+'" data-full="'+esc(url)+'" alt="">';}).join('')+'</div>'):'';
         var likes=Number(r.likes)||0, liked=isLiked(r.id);
         var cmts=r.comments||[];
-        var cmtsHtml=cmts.length?('<div class="m-cmts">'+cmts.map(function(c){return '<div><span class="cn">'+esc(c.name||'同学')+'</span>：'+esc(c.text||'')+'</div>';}).join('')+'</div>'):'';
+        var cmtsHtml=cmts.map(function(c){
+          return '<div class="m-cmt"><div class="cc-top"><span class="cn">'+esc(c.name||'同学')+'</span><span class="cd">'+esc(fmtTime(c.time))+'</span></div><div class="ct">'+esc(c.text||'')+'</div></div>';
+        }).join('');
         var canDel=(r.author===u.name)||isAdmin(u.name);
         html+='<div class="mom" data-id="'+esc(r.id)+'">'+avatarHtml(r.author,42)+'<div class="m-body">'+
           '<div class="m-name">'+esc(r.author)+(isAdmin(r.author)?'<span class="m-tag"> [管理员]</span>':'')+'</div>'+
@@ -288,12 +301,11 @@
           imgsHtml+
           '<div class="m-time">'+esc(fmtTime(r.created_at))+'</div>'+
           '<div class="m-actbar">'+
-            '<span class="m-act'+(liked?' liked':'')+'" data-like="'+esc(r.id)+'">👍 赞'+(likes?(' '+likes):'')+'</span>'+
-            '<span class="m-act" data-cmt="'+esc(r.id)+'">💬 评论'+(cmts.length?(' '+cmts.length):'')+'</span>'+
+            '<span class="m-act'+(liked?' liked':'')+'" data-like="'+esc(r.id)+'">赞'+(likes?(' '+likes):'')+'</span>'+
+            '<span class="m-act" data-cmt="'+esc(r.id)+'">评论'+(cmts.length?(' '+cmts.length):'')+'</span>'+
             (canDel?'<span class="m-del" data-del="'+esc(r.id)+'">删除</span>':'')+
           '</div>'+
-          '<div class="m-cform" data-cform="'+esc(r.id)+'" hidden><input type="text" placeholder="说点什么…" maxlength="200"><button data-send="'+esc(r.id)+'">发送</button></div>'+
-          cmtsHtml+
+          '<div class="m-cmts" data-cmts="'+esc(r.id)+'">'+cmtsHtml+'</div>'+
         '</div></div>';
       });
       box.innerHTML=html;
@@ -302,6 +314,20 @@
       box.innerHTML='<div class="mom-cover"></div><div class="m-state">加载失败：'+esc(e.message)+'<br><button class="btn" id="mRetry">重试</button></div>';
       $('mRetry').onclick=loadMoments;
     });
+  }
+  function upTo(el,cls){
+    while(el&&el!==document){if(el.classList&&el.classList.contains(cls))return el;el=el.parentNode;}
+    return null;
+  }
+  // 两段式删除确认：PWA 全屏下原生 confirm 常被拦，改成就地二次点击
+  function armDelete(btn,run){
+    if(btn.getAttribute('data-armed')==='1'){btn.removeAttribute('data-armed');run();return;}
+    btn.setAttribute('data-armed','1');
+    var old=btn.textContent;
+    btn.textContent='确认删除?';btn.classList.add('arming');
+    setTimeout(function(){
+      if(btn.getAttribute('data-armed')==='1'){btn.removeAttribute('data-armed');btn.textContent=old;btn.classList.remove('arming');}
+    },4000);
   }
   function bindMoments(box,u){
     Array.prototype.forEach.call(box.querySelectorAll('.m-imgs img'),function(el){
@@ -313,15 +339,26 @@
     Array.prototype.forEach.call(box.querySelectorAll('[data-cmt]'),function(el){
       el.onclick=function(){
         var id=el.getAttribute('data-cmt');
-        var f=box.querySelector('.m-cform[data-cform="'+id+'"]');
-        if(f){f.hidden=!f.hidden;if(!f.hidden){var ip=f.querySelector('input');if(ip)ip.focus();}}
+        var mom=upTo(el,'mom');if(!mom)return;
+        var old=mom.querySelector('.m-cform');
+        if(old){old.parentNode.removeChild(old);return;}   // 再点一次收起输入框
+        var f=document.createElement('div');
+        f.className='m-cform';
+        f.innerHTML='<input type="text" maxlength="200" placeholder="说点什么…" autocomplete="off" enterkeyhint="send"><button type="button">发送</button>';
+        var cmts=mom.querySelector('.m-cmts');
+        if(cmts&&cmts.parentNode){cmts.parentNode.insertBefore(f,cmts);}else{mom.appendChild(f);}
+        var ip=f.querySelector('input'),btn=f.querySelector('button');
+        btn.onclick=function(){sendComment(id,ip,btn);};
+        ip.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();sendComment(id,ip,btn);}});
+        ip.focus();                                    // 同一手势内同步聚焦，手机才会弹输入法
+        setTimeout(function(){                         // 兜底：部分内核需要等一帧
+          if(document.activeElement!==ip)ip.focus();
+          try{ip.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}
+        },150);
       };
     });
-    Array.prototype.forEach.call(box.querySelectorAll('[data-send]'),function(el){
-      el.onclick=function(){var f=el.parentNode;sendComment(el.getAttribute('data-send'),f.querySelector('input'),el);};
-    });
     Array.prototype.forEach.call(box.querySelectorAll('[data-del]'),function(el){
-      el.onclick=function(){askDelPost(el.getAttribute('data-del'));};
+      el.onclick=function(){armDelete(el,function(){askDelPost(el.getAttribute('data-del'));});};
     });
   }
   function doLike(id){
@@ -330,7 +367,11 @@
     var row=momPosts.filter(function(p){return String(p.id)===String(id);})[0];if(!row)return;
     var newLikes=(Number(row.likes)||0)+1;
     sb('posts?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({likes:newLikes})}).then(function(){
-      var l=getLiked();l.push(String(id));localStorage.setItem(KEY_LIKED,JSON.stringify(l));row.likes=newLikes;toast('点赞成功！');loadMoments();
+      var l=getLiked();l.push(String(id));localStorage.setItem(KEY_LIKED,JSON.stringify(l));row.likes=newLikes;
+      // 只更新这一条，避免整页刷新把滚动位置顶回顶部
+      var mom=document.querySelector('.mom[data-id="'+id+'"]');
+      if(mom){var b=mom.querySelector('[data-like]');if(b){b.classList.add('liked');b.textContent='赞 '+newLikes;}}
+      toast('点赞成功！');
     }).catch(function(e){toast('点赞失败：'+e.message);});
   }
   function sendComment(id,inp,btn){
@@ -340,16 +381,30 @@
     btn.disabled=true;var list=(row.comments||[]).slice();
     list.push({name:u.name,text:text,time:new Date().toISOString()});
     sb('posts?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({comments:list})}).then(function(){
-      row.comments=list;toast('评论成功！');loadMoments();
+      row.comments=list;
+      var mom=document.querySelector('.mom[data-id="'+id+'"]');
+      if(mom){
+        var cbox=mom.querySelector('.m-cmts');
+        if(cbox){
+          var d=document.createElement('div');d.className='m-cmt';
+          d.innerHTML='<div class="cc-top"><span class="cn">'+esc(u.name)+'</span><span class="cd">刚刚</span></div><div class="ct">'+esc(text)+'</div>';
+          cbox.appendChild(d);
+        }
+        var cb=mom.querySelector('[data-cmt]');if(cb)cb.textContent='评论 '+list.length;
+        var f=mom.querySelector('.m-cform');if(f&&f.parentNode)f.parentNode.removeChild(f);
+      }
+      toast('评论成功！');
     }).catch(function(e){toast('评论失败：'+e.message);btn.disabled=false;});
   }
   function askDelPost(id){
     var u=readUser();if(!u){toast('请先登录');return;}
     var row=momPosts.filter(function(p){return String(p.id)===String(id);})[0];if(!row)return;
     if(row.author!==u.name&&!isAdmin(u.name)){toast('只能删除自己发的帖子');return;}
-    if(!confirm('确定删除这条动态吗？'))return;
     sb('posts?id='+eq(id),{method:'DELETE',headers:{'Prefer':'return=minimal'}}).then(function(){
-      toast('已删除');loadMoments();
+      toast('已删除');
+      var mom=document.querySelector('.mom[data-id="'+id+'"]');
+      if(mom&&mom.parentNode)mom.parentNode.removeChild(mom);
+      momPosts=momPosts.filter(function(p){return String(p.id)!==String(id);});
     }).catch(function(e){toast('删除失败：'+e.message);});
   }
 
@@ -423,7 +478,7 @@
     box.innerHTML='<div class="page-hd">最近消息 · 加载中…</div><div class="list"><div class="m-state">加载中…</div></div>';
     fetchAllFor(u).then(function(all){
       var rows=buildConversations(all,u);
-      if(!rows.length){box.innerHTML='<div class="page-hd">最近消息</div><div class="state"><div class="big">💬</div>还没有私聊<br>去「通讯录」找同学聊天吧</div>';setBadge(0);return;}
+      if(!rows.length){box.innerHTML='<div class="page-hd">最近消息</div><div class="state"><svg class="ic-ill" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>还没有私聊<br>去「通讯录」找同学聊天吧</div>';setBadge(0);return;}
       var total=0;rows.forEach(function(r){total+=(r.unread||0);});setBadge(total);
       box.innerHTML='<div class="page-hd">最近消息 · '+rows.length+' 个会话</div><div class="list">'+
         rows.map(function(r){var lm=r.last||{};var last=lm.image_url?'[图片]':(lm.content||'');var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
@@ -448,7 +503,7 @@
     var b='messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&select=*&order=created_at.asc&limit=1000';
     Promise.all([sb(a),sb(b)]).then(function(r){
       var msgs=(r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
-      var html='';if(!msgs.length)html='<div class="room-empty">还没有消息，打个招呼吧 👋</div>';
+      var html='';if(!msgs.length)html='<div class="room-empty">还没有消息，打个招呼吧</div>';
       msgs.forEach(function(m){
         var mine=m.sender===u.name;var body=m.image_url?('<img src="'+esc(m.image_url)+'" onclick="window.open(this.src)">'):esc(m.content||'');
         var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
@@ -570,7 +625,7 @@
   function openAccounts(){
     var u=readUser();if(!u||u.name!=='钱'){toast('只有「钱」能看账号列表');return;}
     var box;
-    openSheet('<h3>账号列表</h3><div id="accBox">加载中…</div><button class="cancel" id="accClose">关闭</button>');
+    openSheet('<h3>账号列表</h3><div style="font-size:12px;color:#999;text-align:center;margin:-6px 0 10px;line-height:1.5">连点两次「删除」才生效<br>会同时清空该账号的帖子和私聊</div><div id="accBox">加载中…</div><button class="cancel" id="accClose">关闭</button>');
     $('accClose').onclick=closeSheet;box=$('accBox');
     function render(){
       sb('users?select=nickname,avatar,is_admin&order=nickname.asc').then(function(rows){
@@ -584,9 +639,17 @@
         var bs=box.querySelectorAll('button[data-adm]');
         for(var i=0;i<bs.length;i++){(function(b){b.onclick=function(){var name=b.getAttribute('data-adm'),val=b.getAttribute('data-val')==='1';sb('users?nickname='+eq(name),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({is_admin:val})}).then(function(){toast(val?'已设为管理员':'已撤销管理员');render();}).catch(function(e){toast('操作失败：'+e.message);});};})(bs[i]);}
         var ds=box.querySelectorAll('button[data-del]');
-        for(var j=0;j<ds.length;j++){(function(b){b.onclick=function(){var name=b.getAttribute('data-del');if(!confirm('确定删除账号「'+name+'」及其所有帖子吗？不可恢复。'))return;
-          sb('posts?author='+eq(name),{method:'DELETE',headers:{'Prefer':'return=minimal'}}).then(function(){return sb('users?nickname='+eq(name),{method:'DELETE',headers:{'Prefer':'return=minimal'}});})
-          .then(function(){toast('已删除账号「'+name+'」');render();}).catch(function(e){toast('删除失败：'+e.message);});};})(ds[j]);}
+        for(var j=0;j<ds.length;j++){(function(b){b.onclick=function(){
+          var name=b.getAttribute('data-del');
+          armDelete(b,function(){
+            b.disabled=true;b.textContent='删除中…';
+            sb('posts?author='+eq(name),{method:'DELETE',headers:{'Prefer':'return=minimal'}})
+            .then(function(){return sb('messages?or=(sender.eq.'+encodeURIComponent(name)+',receiver.eq.'+encodeURIComponent(name)+')',{method:'DELETE',headers:{'Prefer':'return=minimal'}});})
+            .then(function(){return sb('users?nickname='+eq(name),{method:'DELETE',headers:{'Prefer':'return=minimal'}});})
+            .then(function(){toast('已删除账号「'+name+'」');render();})
+            .catch(function(e){toast('删除失败：'+e.message);b.disabled=false;b.textContent='删除';});
+          });
+        };})(ds[j]);}
       }).catch(function(){box.innerHTML='<div class="room-empty">加载失败</div>';});
     }
     render();
@@ -615,7 +678,12 @@
       $('mAvatar').onclick=openAvatar;$('mRename').onclick=openRename;$('mPass').onclick=openPass;
       if($('mAcc'))$('mAcc').onclick=openAccounts;
       $('mPosts').onclick=function(){switchTab('moments');};
-      $('mLogout').onclick=function(){if(confirm('确定退出登录吗？')){localStorage.removeItem(KEY_USER);toast('已退出登录');renderMe();}};
+      $('mLogout').onclick=function(){
+        var el=$('mLogout'),n=el.querySelector('.row-name');
+        if(el.getAttribute('data-armed')==='1'){localStorage.removeItem(KEY_USER);toast('已退出登录');renderMe();return;}
+        el.setAttribute('data-armed','1');n.textContent='再点一次退出登录';
+        setTimeout(function(){if(el.getAttribute('data-armed')==='1'){el.removeAttribute('data-armed');n.textContent='退出登录';}},4000);
+      };
     });
   }
 
@@ -638,8 +706,7 @@
   $('pickImg').onclick=function(){$('imgInput').click();};
   $('imgInput').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;this.value='';sendImage(f);});
 
-  var _ta0=$('topAction');_ta0.textContent='＋';_ta0.hidden=false;_ta0.onclick=openCompose;
-  loadMoments();
+  switchTab('chat');   // 首页改为「消息」
 })();
 </script>
 </body>
