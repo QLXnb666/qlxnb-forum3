@@ -112,7 +112,7 @@
     if(p1.length<2){$('err').textContent='密码至少 2 位';return;}
     if(p1!==p2){$('err').textContent='两次密码不一致';return;}
     var btn=$('ok');btn.disabled=true;btn.textContent='注册中…';
-    sb('users?select=nickname&'+eq(name)).then(function(rows){
+    sb('users?select=nickname&nickname='+eq(name)).then(function(rows){
       if(rows&&rows.length){$('err').textContent='这个昵称已经有人用了，换一个吧';btn.disabled=false;btn.textContent='注册';return;}
       var hash=sha256js(p1);
       return sb('users',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},
