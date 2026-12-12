@@ -12,56 +12,72 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <title>2025级三班</title>
 <style>
-  :root{ --blue:#2b5c8f; --sub:#888; --line:#e2e2e2; --bg:#f4f5f6; --card:#fff; }
+  :root{ --blue:#2b5c8f; --blue2:#3a76b8; --sub:#888; --line:#e2e2e2; --bg:#f4f5f6; --card:#fff; --mine:#dbeafe; }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Arial,sans-serif;color:#222;background:var(--bg);overscroll-behavior:none;}
-  body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;}
-
-  #topbar{flex:0 0 auto;height:calc(48px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);
-    background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;letter-spacing:1px;}
-  body.tab-moments #topbar{display:none;}
-
-  #content{flex:1 1 auto;position:relative;overflow:hidden;}
-  .panel{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);}
-  .panel[hidden]{display:none;}
+  html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#222;}
+  #topbar{position:fixed;top:0;left:0;right:0;height:50px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;z-index:20;font-size:17px;font-weight:600;}
+  #topbar .back{position:absolute;left:8px;top:0;height:50px;display:flex;align-items:center;padding:0 10px;font-size:26px;cursor:pointer;}
+  #content{position:fixed;top:50px;bottom:56px;left:0;right:0;overflow:hidden;}
+  .panel{position:absolute;inset:0;overflow:auto;background:var(--bg);}
+  .state{padding:60px 20px;text-align:center;color:var(--sub);line-height:2;}
+  .state .big{font-size:46px;margin-bottom:10px;}
+  .btn{display:inline-block;margin-top:12px;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:9px 20px;font-size:14px;cursor:pointer;}
+  #p-moments{overflow:hidden;}
   #p-moments iframe{display:block;width:100%;height:100%;border:0;background:#fff;}
 
-  .page-hd{padding:18px 16px 8px;font-size:13px;color:var(--sub);}
-  .list{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
-  .row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);min-height:60px;cursor:pointer;}
-  .row:last-child{border-bottom:0;}
-  .row:active{background:#f5f5f5;}
-  .avatar{width:44px;height:44px;flex:0 0 auto;border-radius:6px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;overflow:hidden;}
+  .page-hd{padding:8px 14px;color:var(--sub);font-size:13px;}
+  .list{background:#fff;border-top:1px solid var(--line);}
+  .row{display:flex;align-items:center;gap:11px;padding:11px 14px;border-bottom:1px solid #f0f0f0;cursor:pointer;}
+  .row:active{background:#f6f6f6;}
+  .avatar{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none;overflow:hidden;}
   .avatar img{width:100%;height:100%;object-fit:cover;}
-  .avatar.admin{background:#e6a100;}
-  .row-main{flex:1 1 auto;min-width:0;}
-  .row-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .row-sub{font-size:12px;color:var(--sub);margin-top:3px;}
-  .tag{font-size:11px;color:#fff;background:#e6a100;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:1px;}
+  .avatar.admin{background:#e0912f;}
+  .row-main{flex:1;min-width:0;}
+  .row-name{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .row-sub{font-size:12px;color:var(--sub);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tag{display:inline-block;background:#e0912f;color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;margin-left:5px;vertical-align:middle;}
+  .badge{background:#e5453f;color:#fff;font-size:11px;min-width:19px;height:19px;line-height:19px;text-align:center;border-radius:10px;padding:0 5px;flex:none;}
 
-  .state{padding:70px 24px;text-align:center;color:var(--sub);font-size:14px;line-height:1.9;}
-  .state .big{font-size:40px;margin-bottom:10px;opacity:.5;}
-  .btn{display:inline-block;margin-top:14px;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:9px 22px;font-size:14px;cursor:pointer;}
+  /* 聊天窗 */
+  #p-room{background:var(--bg);}
+  .msgs{padding:12px 12px 70px;}
+  .bubble-row{display:flex;margin-bottom:14px;align-items:flex-start;gap:8px;}
+  .bubble-row.mine{flex-direction:row-reverse;}
+  .bubble{max-width:72%;padding:9px 12px;border-radius:10px;background:#fff;font-size:15px;line-height:1.5;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,.05);}
+  .bubble.mine{background:#95ec69;}
+  .bubble img{max-width:100%;border-radius:6px;display:block;}
+  .bubble-time{font-size:11px;color:#aaa;margin-top:3px;text-align:center;}
+  .room-empty{padding:60px 20px;text-align:center;color:var(--sub);}
+  #composer{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:54px;}
+  #msgInput{flex:1;border:1px solid var(--line);border-radius:18px;padding:9px 13px;font-size:15px;outline:none;background:#f7f7f7;}
+  #msgInput:focus{border-color:var(--blue);background:#fff;}
+  .iconbtn{width:36px;height:36px;flex:none;border:0;background:#f0f0f0;border-radius:50%;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  #sendBtn{background:var(--blue);color:#fff;}
 
-  .me-card{background:var(--card);margin-top:12px;padding:22px 16px;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
-  .me-card .avatar{width:60px;height:60px;font-size:24px;}
-  .me-name{font-size:19px;font-weight:700;}
-  .me-id{font-size:12px;color:var(--sub);margin-top:4px;}
-
-  #tabbar{flex:0 0 auto;display:flex;background:#fff;border-top:1px solid var(--line);height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);}
-  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:#999;font-size:11px;cursor:pointer;padding:4px 0;}
+  #tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:20;}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:#999;font-size:11px;cursor:pointer;padding:4px 0;position:relative;}
   .tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
   .tab.on{color:var(--blue);}
+  .tab .dot{position:absolute;top:4px;right:calc(50% - 18px);background:#e5453f;color:#fff;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;border-radius:8px;}
 </style>
 </head>
 <body class="tab-moments">
 
-<div id="topbar"><span id="topTitle">消息</span></div>
+<div id="topbar"><span id="backBtn" class="back" hidden>‹</span><span id="topTitle">消息</span></div>
 
 <div id="content">
   <section class="panel" id="p-moments"><iframe id="forumFrame" src="/index.html" title="朋友圈"></iframe></section>
   <section class="panel" id="p-chat" hidden>
-    <div class="state"><div class="big">💬</div>消息功能正在搭建中<br>私聊通道即将开放，敬请期待～</div>
+    <div id="chatListBox"></div>
+  </section>
+  <section class="panel" id="p-room" hidden>
+    <div class="msgs" id="msgsBox"></div>
+    <div id="composer">
+      <button class="iconbtn" id="pickImg" title="发图片">🖼</button>
+      <input id="msgInput" type="text" placeholder="发消息…" autocomplete="off">
+      <button class="iconbtn" id="sendBtn" title="发送">➤</button>
+    </div>
+    <input type="file" id="imgInput" accept="image/*" hidden>
   </section>
   <section class="panel" id="p-contacts" hidden><div id="contactsBox"></div></section>
   <section class="panel" id="p-me" hidden><div id="meBox"></div></section>
@@ -92,21 +108,168 @@
   var SUPA='https://bxpqhpwzixoorkuhjqdx.supabase.co';
   var KEY='sb_publishable_MjcSgeBElRgwqh1zmvwoKg_igV4awC9';
   var KEY_USER='cg3z_forum_user';
+  var IMG_BUCKET=SUPA+'/storage/v1/object/post-images/';
+  // 私聊 API 候选地址：依次尝试，哪个通用哪个
+  var APIS=['https://sanban-chat-api.nb67891.workers.dev','https://chat.cgzx.eu.org'];
+  var apiBase=null; // 成功后缓存
+
   var titles={chat:'消息',contacts:'通讯录',me:'我的'};
+  var curPeer=null, pollTimer=null;
 
   function $(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function readUser(){try{return JSON.parse(localStorage.getItem(KEY_USER)||'null');}catch(e){return null;}}
-  function avatarHtml(name,url,isAdmin){
+  function avatarHtml(name,url,isAdmin,size){
+    size=size||44;
     var cls='avatar'+(isAdmin?' admin':'');
     var inner=url?('<img src="'+esc(url)+'" alt="">'):esc((name||'?').slice(0,1));
-    return '<div class="'+cls+'">'+inner+'</div>';
+    return '<div class="'+cls+'" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.43)+'px">'+inner+'</div>';
   }
   function loginWall(box,what){
     box.innerHTML='<div class="state"><div class="big">🔒</div>请登录后再查看'+what+'哦！<br><button class="btn" id="goLogin">去朋友圈登录</button></div>';
     $('goLogin').onclick=function(){switchTab('moments');};
   }
 
+  // ---- API 层：依次尝试候选地址，验一次可用就记住 ----
+  function apiCall(path, opts){
+    opts=opts||{};
+    var list=apiBase?[apiBase]:APIS;
+    var i=0;
+    function attempt(){
+      if(i>=list.length) return Promise.reject(new Error('所有私聊服务器都不可用'));
+      var base=list[i++];
+      return fetch(base+path, opts).then(function(r){
+        return r.json().then(function(d){return {d:d,status:r.status};});
+      }).then(function(res){
+        if(res.status===404 || (res.d && res.d.error && /未找到接口/.test(res.d.error))){return attempt();}
+        apiBase=base; // 记住可用地址
+        return res.d;
+      }).catch(function(e){return attempt();});
+    }
+    return attempt();
+  }
+  function authParams(u){return 'user='+encodeURIComponent(u.name)+'&hash='+encodeURIComponent(u.hash||'');}
+
+  // ---- 会话列表 ----
+  function loadChatList(){
+    var box=$('chatListBox');
+    var u=readUser();
+    if(!u){loginWall(box,'消息');return;}
+    box.innerHTML='<div class="page-hd">最近消息 · 加载中…</div><div class="list"><div class="state">加载中…</div></div>';
+    apiCall('/conversations?'+authParams(u)).then(function(d){
+      if(!d||!d.ok){throw new Error((d&&d.error)||'加载失败');}
+      var rows=d.data||[];
+      if(!rows.length){
+        box.innerHTML='<div class="page-hd">最近消息</div><div class="state"><div class="big">💬</div>还没有私聊<br>去「通讯录」找同学聊天吧</div>';
+        return;
+      }
+      var total=0;
+      rows.forEach(function(r){total+=(r.unread||0);});
+      setBadge(total);
+      box.innerHTML='<div class="page-hd">最近消息 · '+rows.length+' 个会话</div><div class="list">'+
+        rows.map(function(r){
+          var last=r.image_url?'[图片]':(r.content||'');
+          var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
+          return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,null,false)+
+            '<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
+        }).join('')+'</div>';
+      var rowsEl=box.querySelectorAll('.row[data-peer]');
+      for(var i=0;i<rowsEl.length;i++){(function(el){el.onclick=function(){openRoom(el.getAttribute('data-peer'));};})(rowsEl[i]);}
+    }).catch(function(e){
+      box.innerHTML='<div class="state">加载失败：'+esc(e.message)+'<br><button class="btn" id="retryChat">重试</button></div>';
+      $('retryChat').onclick=loadChatList;
+    });
+  }
+
+  function setBadge(n){
+    var tab=document.querySelector('.tab[data-tab="chat"]');
+    var old=tab.querySelector('.dot'); if(old)old.remove();
+    if(n>0){var d=document.createElement('span');d.className='dot';d.textContent=n>99?'99+':n;tab.appendChild(d);}
+  }
+
+  // ---- 聊天室 ----
+  function openRoom(peer){
+    var u=readUser();
+    if(!u){loginWall($('msgsBox'),'消息');return;}
+    curPeer=peer;
+    $('topTitle').textContent=peer;
+    $('backBtn').hidden=false;
+    showPanel('room');
+    loadMessages(true);
+    // 标记已读
+    apiCall('/read',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:u.name,hash:u.hash||'',peer:peer})}).catch(function(){});
+    if(pollTimer)clearInterval(pollTimer);
+    pollTimer=setInterval(function(){if(curPeer)loadMessages(false);},3000);
+  }
+  function loadMessages(scrollBottom){
+    var u=readUser(); if(!u||!curPeer)return;
+    apiCall('/messages?'+authParams(u)+'&with='+encodeURIComponent(curPeer)).then(function(d){
+      if(!d||!d.ok)return;
+      var msgs=d.data||[];
+      var html='';
+      if(!msgs.length) html='<div class="room-empty">还没有消息，打个招呼吧 👋</div>';
+      msgs.forEach(function(m){
+        var mine=m.sender===u.name;
+        var body=m.image_url?('<img src="'+esc(m.image_url)+'" onclick="window.open(this.src)">'):esc(m.content||'');
+        var t=new Date(m.created_at);
+        var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
+        html+='<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,null,false,34)+
+          '<div><div class="bubble'+(mine?' mine':'')+'">'+body+'</div><div class="bubble-time">'+ts+'</div></div></div>';
+      });
+      $('msgsBox').innerHTML=html;
+      if(scrollBottom)$('msgsBox').scrollTop=$('msgsBox').scrollHeight;
+    }).catch(function(){});
+  }
+  function closeRoom(){
+    curPeer=null;
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+    $('backBtn').hidden=true;
+    switchTab('chat');
+  }
+  function sendMessage(content,imageUrl){
+    var u=readUser(); if(!u||!curPeer)return;
+    apiCall('/messages',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({from:u.name,hash:u.hash||'',to:curPeer,content:content||'',image_url:imageUrl||null})
+    }).then(function(d){
+      if(d&&d.ok){$('msgInput').value='';loadMessages(true);loadChatList();}
+      else{alert('发送失败：'+((d&&d.error)||'未知错误'));}
+    }).catch(function(e){alert('发送失败：'+e.message);});
+  }
+
+  // ---- 发图：压缩 + 传 Supabase ----
+  function compressAndUpload(file){
+    return new Promise(function(resolve,reject){
+      var done=function(blob){
+        var fname='chat_'+Date.now()+'_'+Math.floor(Math.random()*1000)+'.jpg';
+        fetch(IMG_BUCKET+encodeURIComponent(fname),{
+          method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'image/jpeg'},
+          body:blob
+        }).then(function(r){
+          if(!r.ok)throw new Error('上传失败 '+r.status);
+          return SUPA+'/storage/v1/object/public/post-images/'+fname;
+        }).then(resolve).catch(reject);
+      };
+      // 小图免压
+      if(file.size<=300*1024){done(file);return;}
+      var reader=new FileReader();
+      reader.onload=function(e){
+        var img=new Image();
+        img.onload=function(){
+          var w=img.width,h=img.height,max=1280;
+          if(w>max||h>max){var s=max/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}
+          var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+          cv.getContext('2d').drawImage(img,0,0,w,h);
+          cv.toBlob(function(b){done(b||file);},'image/jpeg',0.8);
+        };
+        img.onerror=function(){done(file);};
+        img.src=e.target.result;
+      };
+      reader.onerror=function(){done(file);};
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ---- 通讯录（点头像进聊天）----
   function loadContacts(){
     var box=$('contactsBox');
     var u=readUser();
@@ -115,16 +278,15 @@
     fetch(SUPA+'/rest/v1/users?select=nickname,avatar,is_admin&order=nickname.asc',{
       headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Accept':'application/json'}
     }).then(function(r){return r.json();}).then(function(rows){
-      if(!Array.isArray(rows)||!rows.length){
-        box.innerHTML='<div class="page-hd">全部同学</div><div class="state">还没有同学注册</div>';return;
-      }
-      box.innerHTML='<div class="page-hd">全部同学 · 共 '+rows.length+' 人</div><div class="list">'+
-        rows.map(function(x){
+      if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="page-hd">全部同学</div><div class="state">还没有同学注册</div>';return;}
+      box.innerHTML='<div class="page-hd">全部同学 · 共 '+rows.length+' 人（点击聊天）</div><div class="list">'+
+        rows.filter(function(x){return x.nickname!==u.name;}).map(function(x){
           var admin=x.is_admin?'<span class="tag">管理</span>':'';
-          var me=(u&&x.nickname===u.name)?'<div class="row-sub">就是你</div>':'';
-          return '<div class="row">'+avatarHtml(x.nickname,x.avatar,x.is_admin)+
-            '<div class="row-main"><div class="row-name">'+esc(x.nickname)+admin+'</div>'+me+'</div></div>';
+          return '<div class="row" data-peer="'+esc(x.nickname)+'">'+avatarHtml(x.nickname,x.avatar,x.is_admin)+
+            '<div class="row-main"><div class="row-name">'+esc(x.nickname)+admin+'</div><div class="row-sub">点击发送私聊</div></div></div>';
         }).join('')+'</div>';
+      var els=box.querySelectorAll('.row[data-peer]');
+      for(var i=0;i<els.length;i++){(function(el){el.onclick=function(){openRoom(el.getAttribute('data-peer'));};})(els[i]);}
     }).catch(function(){
       box.innerHTML='<div class="state">加载失败，检查网络后重试<br><button class="btn" id="retryC">重试</button></div>';
       $('retryC').onclick=loadContacts;
@@ -135,13 +297,11 @@
     var box=$('meBox');
     var u=readUser();
     if(!u){loginWall(box,'我的信息');return;}
-    box.innerHTML='<div class="me-card">'+avatarHtml(u.name,null,false)+
-      '<div><div class="me-name">'+esc(u.name)+'</div><div class="me-id">2025级三班 · 已登录</div></div></div>'+
-      '<div class="page-hd">账号 ID：'+esc(u.id||'-')+'</div>'+
-      '<div class="list">'+
+    box.innerHTML='<div class="me-card" style="background:#fff;margin-top:12px;padding:22px 16px;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">'+
+      avatarHtml(u.name,null,false,60)+'<div><div style="font-size:19px;font-weight:700">'+esc(u.name)+'</div><div style="font-size:12px;color:var(--sub);margin-top:4px">2025级三班 · 已登录</div></div></div>'+
+      '<div class="page-hd">账号 ID：'+esc(u.id||'-')+'</div><div class="list">'+
       '<div class="row" id="myPosts"><div class="row-main"><div class="row-name">我发过的帖子</div></div><span style="color:#bbb">›</span></div>'+
-      '<div class="row" id="myLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div>'+
-      '</div>';
+      '<div class="row" id="myLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div></div>';
     $('myPosts').onclick=function(){switchTab('moments');};
     $('myLogout').onclick=function(){
       if(confirm('确定退出登录吗？')){
@@ -152,18 +312,37 @@
     };
   }
 
+  function showPanel(name){
+    ['moments','chat','room','contacts','me'].forEach(function(t){$('p-'+t).hidden=(t!==name);});
+  }
   function switchTab(name){
     document.body.className='tab-'+name;
     var tabs=document.querySelectorAll('.tab');
     for(var i=0;i<tabs.length;i++){tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===name);}
-    ['moments','chat','contacts','me'].forEach(function(t){$('p-'+t).hidden=(t!==name);});
+    showPanel(name);
+    $('backBtn').hidden=true;
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
     if(titles[name])$('topTitle').textContent=titles[name];
+    if(name==='chat')loadChatList();
     if(name==='contacts')loadContacts();
     if(name==='me')renderMe();
   }
 
+  // 事件绑定
   var tabs=document.querySelectorAll('.tab');
   for(var i=0;i<tabs.length;i++){(function(b){b.addEventListener('click',function(){switchTab(b.getAttribute('data-tab'));});})(tabs[i]);}
+  $('backBtn').onclick=closeRoom;
+  $('sendBtn').onclick=function(){
+    var v=$('msgInput').value.trim();
+    if(v){sendMessage(v,null);}
+  };
+  $('msgInput').addEventListener('keydown',function(e){if(e.key==='Enter'){var v=this.value.trim();if(v)sendMessage(v,null);}});
+  $('pickImg').onclick=function(){$('imgInput').click();};
+  $('imgInput').addEventListener('change',function(){
+    var f=this.files&&this.files[0]; if(!f)return;
+    $('msgsBox').insertAdjacentHTML('beforeend','<div class="room-empty">图片上传中…</div>');
+    compressAndUpload(f).then(function(url){sendMessage('',url);this.value='';}.bind(this)).catch(function(e){alert('图片发送失败：'+e.message);});
+  });
 })();
 </script>
 </body>
