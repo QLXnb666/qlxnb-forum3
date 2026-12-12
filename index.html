@@ -862,10 +862,11 @@
     return new Blob([u8],{type:mime});
   }
   // 一定真正压缩：canvas 重绘 -> jpeg。toBlob 不可用时降级 toDataURL，再失败才用原图
-  function compressTo(file,max,quality){
+  // force=true 时连小图也重压（头像用：显示最大才 60px，没必要存原图）
+  function compressTo(file,max,quality,force){
     return new Promise(function(resolve){
       if(!file){resolve(file);return;}
-      if(file.size<=100*1024&&/^image\/jpe?g$/i.test(file.type||'')){resolve(file);return;}
+      if(!force&&file.size<=100*1024&&/^image\/jpe?g$/i.test(file.type||'')){resolve(file);return;}
       function done(b){resolve(b||file);}
       var reader=new FileReader();
       reader.onload=function(e){
@@ -1012,7 +1013,7 @@
     var u=readUser();if(!u){loginWall($('meBox'),'修改头像');return;}
     var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
     inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return;toast('正在处理…');
-      compressTo(f,200,0.8).then(function(blob){return uploadBlob(blob,'avatar_'+Date.now()+'_'+Math.floor(Math.random()*1000000)+'.jpg');})
+      compressTo(f,200,0.8,true).then(function(blob){return uploadBlob(blob,'avatar_'+Date.now()+'_'+Math.floor(Math.random()*1000000)+'.jpg');})
       .then(function(url){return sb('users?id='+eq(u.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({avatar:url})}).then(function(){return url;});})
       .then(function(url){usersMap[u.name]=usersMap[u.name]||{};usersMap[u.name].avatar=url;toast('头像已更新');resetPanels();refreshCurrentTab();})
       .catch(function(e){toast('上传失败：'+e.message);});
