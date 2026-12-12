@@ -103,6 +103,12 @@
   #p-room{overflow:hidden;background:#f4f5f6;}
   .badge{display:inline-block;background:#e5453f;color:#fff;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;padding:0 5px;}
   .msgs{position:absolute;top:0;left:0;right:0;bottom:54px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;}
+  /* 顶部「加载更早」区域：蓝色转圈 */
+  .more{height:42px;display:flex;align-items:center;justify-content:center;}
+  .more .spin{width:20px;height:20px;border:2px solid rgba(43,92,143,.22);border-top-color:#2b5c8f;border-radius:50%;-webkit-animation:mspin .8s linear infinite;animation:mspin .8s linear infinite;}
+  @-webkit-keyframes mspin{from{-webkit-transform:rotate(0deg);}to{-webkit-transform:rotate(360deg);}}
+  @keyframes mspin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+  .more .more-txt{font-size:12px;color:#aaa;}
   .bubble-row{display:flex;margin-bottom:14px;align-items:flex-start;}
   .bubble-row.mine{flex-direction:row-reverse;}
   .bubble-row .avatar{margin-right:8px;flex:none;}
@@ -575,10 +581,12 @@
   function setBadge(n){var tab=document.querySelector('.tab[data-tab="chat"]');var old=tab.querySelector('.dot');if(old)old.remove();if(n>0){var d=document.createElement('span');d.className='dot';d.textContent=n>99?'99+':n;tab.appendChild(d);}}
 
   // ---------- 聊天室 ----------
-  var lastMsgsHtml='';
+  // 进房间只取最近 30 条；滑到顶部显示蓝色加载圈，再往上每次补 10 条
+  var MSG_FIRST=30, MSG_STEP=10;
+  var msgList=[], msgOldest=0, msgNewest=0, loadingOlder=false, noMoreOlder=false, moreState='idle';
   function openRoom(peer){
     var u=readUser();if(!u){loginWall($('msgsBox'),'消息');return;}
-    curPeer=peer;lastMsgsHtml='';
+    curPeer=peer;
     $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
     if(peer===RECV_GROUP){
       loadUsers().then(function(rows){var n=(rows||[]).length;if(n)$('topTitle').textContent=GROUP_NAME+' · '+n+'人';});
@@ -587,55 +595,114 @@
     if(peer!==RECV_GROUP){
       sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({read:true})}).catch(function(){});
     }
-    if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(function(){if(curPeer)loadMessages(false);},3000);
+    if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
+  }
+  // dir: initial(最近N条,倒序) / older(比当前最旧更早,倒序) / newer(比当前最新更新,顺序)
+  function fetchMsgs(dir,lim){
+    var u=readUser();
+    var qs='select=*&order=created_at.'+(dir==='newer'?'asc':'desc')+'&limit='+lim;
+    if(dir==='older'&&msgOldest)qs+='&created_at=lt.'+msgOldest;
+    if(dir==='newer'&&msgNewest)qs+='&created_at=gte.'+msgNewest;
+    if(curPeer===RECV_GROUP){
+      return sb('messages?receiver=eq.'+RECV_GROUP+'&'+qs).then(function(r){return r||[];});
+    }
+    var a=sb('messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&'+qs);
+    var b=sb('messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&'+qs);
+    return Promise.all([a,b]).then(function(r){
+      var all=(r[0]||[]).concat(r[1]||[]);
+      if(dir==='newer'){all.sort(function(x,y){return x.created_at-y.created_at;});return all.slice(-lim);}
+      all.sort(function(x,y){return y.created_at-x.created_at;});return all.slice(0,lim);
+    });
   }
   function loadMessages(scrollBottom){
-    var u=readUser();if(!u||!curPeer)return;
-    var p;
-    if(curPeer===RECV_GROUP){
-      p=sb('messages?receiver=eq.'+RECV_GROUP+'&select=*&order=created_at.desc&limit=100')
-        .then(function(r){return (r||[]).slice().reverse();});   // 只取最近 100 条，再翻回升序
-    }else{
-      var a='messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&select=*&order=created_at.desc&limit=100';
-      var b='messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&select=*&order=created_at.desc&limit=100';
-      p=Promise.all([sb(a),sb(b)]).then(function(r){
-        var all=(r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
-        return all.slice(-100);
-      });
-    }
-    p.then(function(msgs){
-      var html='';if(!msgs.length)html='<div class="room-empty">还没有消息，打个招呼吧</div>';
-      msgs.forEach(function(m){
-        var mine=m.sender===u.name;
-        if(m.deleted){
-          html+='<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
-          return;
-        }
-        var isImg=!!m.image_url;
-        var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>'):esc(m.content||'');
-        var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
-        var showName=(curPeer===RECV_GROUP&&!mine);
-        html+='<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
-          '<div class="bwrap">'+
-            (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
-            '<div class="bubble'+(mine?' mine':'')+(isImg?' imgonly':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
-            '<div class="bubble-time">'+ts+'</div>'+
-          '</div></div>';
-      });
-      var box=$('msgsBox');
-      if(html===lastMsgsHtml)return;          // 内容没变就不重建，避免轮询把滚动位置顶飞
-      var atBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<80;
-      lastMsgsHtml=html;
-      box.innerHTML=html;
-      if(scrollBottom||atBottom)box.scrollTop=box.scrollHeight;   // 自己在底部附近才自动跟随
-      Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
-        el.onclick=function(){var u2=el.getAttribute('data-full');if(u2){showLightbox(u2);}};
-      });
-      Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
-        bindSwipeRecall(el);
-      });
+    if(!curPeer)return;
+    msgList=[];msgOldest=0;msgNewest=0;noMoreOlder=false;loadingOlder=false;moreState='idle';
+    fetchMsgs('initial',MSG_FIRST).then(function(rows){
+      rows.sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
+      msgList=rows;
+      if(rows.length<MSG_FIRST)noMoreOlder=true;
+      if(rows.length){msgOldest=rows[0].created_at;msgNewest=rows[rows.length-1].created_at;}
+      renderMsgs(scrollBottom?'bottom':'keep');
     }).catch(function(){});
   }
+  // 轮询只补新消息，不重载整个列表，滑动位置不会被打乱
+  function pollNew(){
+    if(!curPeer)return;
+    if(!msgList.length){loadMessages(true);return;}
+    fetchMsgs('newer',50).then(function(rows){
+      if(!rows.length)return;
+      var have={};msgList.forEach(function(m){have[String(m.id)]=1;});
+      var add=rows.filter(function(m){return !have[String(m.id)];});
+      if(!add.length)return;
+      msgList=msgList.concat(add).sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
+      msgNewest=msgList[msgList.length-1].created_at;
+      renderMsgs('keep');
+    }).catch(function(){});
+  }
+  function loadOlder(){
+    if(loadingOlder||noMoreOlder||!curPeer||!msgOldest)return;
+    loadingOlder=true;setMore('loading');
+    fetchMsgs('older',MSG_STEP).then(function(rows){
+      rows.sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
+      var have={};msgList.forEach(function(m){have[String(m.id)]=1;});
+      var add=rows.filter(function(m){return !have[String(m.id)];});
+      loadingOlder=false;
+      if(!add.length){noMoreOlder=true;setMore('end');return;}
+      msgList=add.concat(msgList);
+      msgOldest=msgList[0].created_at;
+      if(rows.length<MSG_STEP)noMoreOlder=true;
+      renderMsgs('prepend');
+      setMore(noMoreOlder?'end':'idle');
+    }).catch(function(){loadingOlder=false;setMore('idle');});
+  }
+  function setMore(state){
+    moreState=state;
+    var el=$('msgsMore');if(!el)return;
+    if(state==='loading'){el.innerHTML='<span class="spin"></span>';el.style.display='';}
+    else if(state==='end'){el.innerHTML='<span class="more-txt">没有更早的消息了</span>';el.style.display='';}
+    else{el.innerHTML='';el.style.display=(noMoreOlder||!msgList.length)?'none':'';}
+  }
+  function rowHtml(m,u){
+    var mine=m.sender===u.name;
+    if(m.deleted)return '<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
+    var isImg=!!m.image_url;
+    var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>'):esc(m.content||'');
+    var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
+    var showName=(curPeer===RECV_GROUP&&!mine);
+    return '<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
+      '<div class="bwrap">'+
+        (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
+        '<div class="bubble'+(mine?' mine':'')+(isImg?' imgonly':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
+        '<div class="bubble-time">'+ts+'</div>'+
+      '</div></div>';
+  }
+  function renderMsgs(mode){
+    var u=readUser();var box=$('msgsBox');if(!box)return;
+    var html=msgList.map(function(m){return rowHtml(m,u);}).join('');
+    if(!msgList.length)html='<div class="room-empty">还没有消息，打个招呼吧</div>';
+    var pre=box.scrollHeight-box.scrollTop;          // 距底距离，往上插的时候用它锚住视野
+    var topBefore=box.scrollTop;
+    var atBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<80;
+    box.innerHTML='<div class="more"'+(msgList.length?'':' style="display:none"')+' id="msgsMore"></div>'+html;
+    setMore(moreState);
+    if(mode==='bottom')box.scrollTop=box.scrollHeight;
+    else if(mode==='prepend')box.scrollTop=box.scrollHeight-pre;
+    else if(atBottom)box.scrollTop=box.scrollHeight;
+    else box.scrollTop=topBefore;
+    Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
+      el.onclick=function(){var u2=el.getAttribute('data-full');if(u2)showLightbox(u2);};
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
+      bindSwipeRecall(el);
+    });
+    // 内容不够一屏时继续补历史，直到底部撑满
+    if(mode!=='prepend'&&!noMoreOlder&&msgList.length&&box.scrollHeight<=box.clientHeight+4){
+      setTimeout(loadOlder,0);
+    }
+  }
+  $('msgsBox').addEventListener('scroll',function(){
+    if(this.scrollTop<45)loadOlder();
+  },false);
   function syncComposerHeight(){
     var c=$('composer'),m=$('msgsBox');
     if(c&&m)m.style.bottom=(c.offsetHeight||54)+'px';
@@ -704,11 +771,17 @@
       var b=$('rcOk');b.disabled=true;b.textContent='撤回中…';
       sb('messages?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},
         body:JSON.stringify({deleted:true,content:null,image_url:null})})
-      .then(function(){closeSheet();toast('已撤回');loadMessages(false);loadChatList();})
+      .then(function(){
+        closeSheet();toast('已撤回');
+        for(var i=0;i<msgList.length;i++){
+          if(String(msgList[i].id)===String(id)){msgList[i].deleted=true;msgList[i].content=null;msgList[i].image_url=null;}
+        }
+        renderMsgs('keep');loadChatList();
+      })
       .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回';});
     };
   }
-  function closeRoom(){curPeer=null;lastMsgsHtml='';if(pollTimer){clearInterval(pollTimer);pollTimer=null;}switchTab('chat');}
+  function closeRoom(){curPeer=null;msgList=[];if(pollTimer){clearInterval(pollTimer);pollTimer=null;}switchTab('chat');}
   // 每个会话只保留最近 100 条：发新消息后把最旧的整条删掉（图片/文字/撤回提示一视同仁）
   var MSG_LIMIT=100;
   function pruneMessages(peer){
@@ -735,16 +808,18 @@
   function sendMessage(content,imageUrl){
     var u=readUser();if(!u||!curPeer)return;
     var peer=curPeer;
-    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})})
-      .then(function(){
+    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})})
+      .then(function(rows){
         var ip=$('msgInput');if(ip)ip.value='';
-        // 刷新与裁剪放到发送成功之后单独跑，出错也不该报成「发送失败」
+        var row=rows&&rows[0];
+        if(curPeer===peer){
+          if(row){msgList.push(row);msgNewest=row.created_at||msgNewest;renderMsgs('bottom');}
+          else loadMessages(true);
+        }
+        // 裁剪旧消息单独跑，出错也不该报成「发送失败」
         setTimeout(function(){
           try{
-            pruneMessages(peer).then(function(){
-              if(curPeer===peer)loadMessages(true);
-              loadChatList();
-            }).catch(function(){});
+            pruneMessages(peer).then(function(){loadChatList();}).catch(function(){});
           }catch(e){}
         },0);
       })
