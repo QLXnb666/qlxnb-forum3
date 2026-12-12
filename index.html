@@ -1277,6 +1277,7 @@
   $('pickImg').onclick=function(){$('imgInput').click();};
   $('imgInput').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;this.value='';sendImage(f);});
 
+  ensureCover();                     // 开机就把封面取好，进朋友圈时不再先闪一下渐变
   switchTab('chat');   // 首页改为「消息」
 })();
 </script>
