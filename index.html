@@ -46,6 +46,8 @@
 
   /* 朋友圈 */
   #momentsBox{background:#ededed;}
+  #myPostsBox{background:#ededed;min-height:100%;padding-bottom:10px;}
+  .my-hd{padding:10px 14px;background:#fff;color:#888;font-size:13px;border-bottom:1px solid #e6e6e6;}
   .mom-cover{height:190px;background:linear-gradient(135deg,#6a8caf,#2b5c8f);position:relative;overflow:hidden;}
   .mom-cover:after{content:'朋友圈';position:absolute;right:16px;bottom:12px;font-size:26px;font-weight:700;color:rgba(255,255,255,.85);letter-spacing:4px;text-shadow:0 1px 3px rgba(0,0,0,.2);}
   .mom{display:flex;background:#fff;padding:14px 12px;border-bottom:1px solid #e6e6e6;}
@@ -95,9 +97,11 @@
   .tag{display:inline-block;background:#ffe9c9;color:#a86a00;font-size:11px;border-radius:3px;padding:1px 4px;margin-left:6px;vertical-align:middle;}
 
   /* 聊天室 */
-  #p-chat,#p-room,#p-contacts,#p-me{overflow:auto;}
+  #p-chat,#p-contacts,#p-me{overflow:auto;}
+  /* 聊天面板本身不滚，消息区单独滚，输入框才不会跟着内容上下跑 */
+  #p-room{overflow:hidden;background:#f4f5f6;}
   .badge{display:inline-block;background:#e5453f;color:#fff;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;padding:0 5px;}
-  .msgs{padding:12px 12px 72px;}
+  .msgs{position:absolute;top:0;left:0;right:0;bottom:54px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;}
   .bubble-row{display:flex;margin-bottom:14px;align-items:flex-start;}
   .bubble-row.mine{flex-direction:row-reverse;}
   .bubble-row .avatar{margin-right:8px;flex:none;}
@@ -163,6 +167,8 @@
   #lightbox{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.9);z-index:60;display:flex;align-items:center;justify-content:center;}
   #lightbox[hidden]{display:none;}
   #lightbox img{max-width:100%;max-height:100%;}
+  #lbBack{position:absolute;left:0;top:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:32px;line-height:1;cursor:pointer;z-index:2;border-radius:0 0 50% 0;}
+  #lbBack:active{background:rgba(255,255,255,.12);}
   .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:9px 16px;border-radius:6px;font-size:14px;z-index:80;}
   .toast[hidden]{display:none;}
 </style>
@@ -185,6 +191,7 @@
   </section>
   <section class="panel" id="p-contacts" hidden><div id="contactsBox"></div></section>
   <section class="panel" id="p-me" hidden><div id="meBox"></div></section>
+  <section class="panel" id="p-mypost" hidden><div id="myPostsBox"></div></section>
 </div>
 
 <nav id="tabbar">
@@ -207,7 +214,7 @@
 </nav>
 
 <div id="sheetMask" hidden><div class="sheet" id="sheet"></div></div>
-<div id="lightbox" hidden><img id="lightboxImg" alt="图片"></div>
+<div id="lightbox" hidden><span id="lbBack">‹</span><img id="lightboxImg" alt="图片"></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -309,6 +316,28 @@
   function getLiked(){try{return JSON.parse(localStorage.getItem(KEY_LIKED)||'[]');}catch(e){return [];}}
   function isLiked(id){return getLiked().indexOf(String(id))>=0;}
   var momPosts=[];
+  function momCardHtml(r,u){
+    var imgs=r.images||[];
+    var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){return '<div class="mi"><div class="mi-in"><img src="'+esc(url)+'" data-full="'+esc(url)+'" alt=""></div></div>';}).join('')+'</div>'):'';
+    var likes=Number(r.likes)||0, liked=isLiked(r.id);
+    var cmts=r.comments||[];
+    var cmtsHtml=cmts.map(function(c){
+      return '<div class="m-cmt"><div class="cc-top"><span class="cn">'+esc(c.name||'同学')+'</span><span class="cd">'+esc(fmtTime(c.time))+'</span></div><div class="ct">'+esc(c.text||'')+'</div></div>';
+    }).join('');
+    var canDel=(r.author===u.name)||isAdmin(u.name);
+    return '<div class="mom" data-id="'+esc(r.id)+'">'+avatarHtml(r.author,42)+'<div class="m-body">'+
+      '<div class="m-name">'+esc(r.author)+(isAdmin(r.author)?'<span class="m-tag"> [管理员]</span>':'')+'</div>'+
+      (r.content?('<div class="m-text">'+esc(r.content)+'</div>'):'')+
+      imgsHtml+
+      '<div class="m-time">'+esc(fmtTime(r.created_at))+'</div>'+
+      '<div class="m-actbar">'+
+        '<span class="m-act'+(liked?' liked':'')+'" data-like="'+esc(r.id)+'">赞'+(likes?(' '+likes):'')+'</span>'+
+        '<span class="m-act" data-cmt="'+esc(r.id)+'">评论'+(cmts.length?(' '+cmts.length):'')+'</span>'+
+        (canDel?'<span class="m-del" data-del="'+esc(r.id)+'">删除</span>':'')+
+      '</div>'+
+      '<div class="m-cmts" data-cmts="'+esc(r.id)+'">'+cmtsHtml+'</div>'+
+    '</div></div>';
+  }
   function loadMoments(){
     var box=$('momentsBox');var u=readUser();
     box.innerHTML='<div class="mom-cover"></div><div class="m-state">加载中…</div>';
@@ -318,36 +347,37 @@
       var cover='<div class="mom-cover"></div>';
       if(!u){box.innerHTML=cover+'<div class="m-state"><svg class="ic-ill" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>请登录后再看朋友圈哦！<br><button class="btn" id="mLogin">去登录</button></div>';$('mLogin').onclick=openLogin;return;}
       momPosts=rows||[];
-      if(!momPosts.length){box.innerHTML=cover+'<div class="m-state">还没有动态<br>去论坛发第一条吧</div>';return;}
-      var html=cover;
-      momPosts.forEach(function(r){
-        var imgs=r.images||[];
-        var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){return '<div class="mi"><div class="mi-in"><img src="'+esc(url)+'" data-full="'+esc(url)+'" alt=""></div></div>';}).join('')+'</div>'):'';
-        var likes=Number(r.likes)||0, liked=isLiked(r.id);
-        var cmts=r.comments||[];
-        var cmtsHtml=cmts.map(function(c){
-          return '<div class="m-cmt"><div class="cc-top"><span class="cn">'+esc(c.name||'同学')+'</span><span class="cd">'+esc(fmtTime(c.time))+'</span></div><div class="ct">'+esc(c.text||'')+'</div></div>';
-        }).join('');
-        var canDel=(r.author===u.name)||isAdmin(u.name);
-        html+='<div class="mom" data-id="'+esc(r.id)+'">'+avatarHtml(r.author,42)+'<div class="m-body">'+
-          '<div class="m-name">'+esc(r.author)+(isAdmin(r.author)?'<span class="m-tag"> [管理员]</span>':'')+'</div>'+
-          (r.content?('<div class="m-text">'+esc(r.content)+'</div>'):'')+
-          imgsHtml+
-          '<div class="m-time">'+esc(fmtTime(r.created_at))+'</div>'+
-          '<div class="m-actbar">'+
-            '<span class="m-act'+(liked?' liked':'')+'" data-like="'+esc(r.id)+'">赞'+(likes?(' '+likes):'')+'</span>'+
-            '<span class="m-act" data-cmt="'+esc(r.id)+'">评论'+(cmts.length?(' '+cmts.length):'')+'</span>'+
-            (canDel?'<span class="m-del" data-del="'+esc(r.id)+'">删除</span>':'')+
-          '</div>'+
-          '<div class="m-cmts" data-cmts="'+esc(r.id)+'">'+cmtsHtml+'</div>'+
-        '</div></div>';
-      });
-      box.innerHTML=html;
+      if(!momPosts.length){box.innerHTML=cover+'<div class="m-state">还没有动态<br>点右上角 ＋ 发第一条吧</div>';return;}
+      box.innerHTML=cover+momPosts.map(function(r){return momCardHtml(r,u);}).join('');
       bindMoments(box,u);
     }).catch(function(e){
       box.innerHTML='<div class="mom-cover"></div><div class="m-state">加载失败：'+esc(e.message)+'<br><button class="btn" id="mRetry">重试</button></div>';
       $('mRetry').onclick=loadMoments;
     });
+  }
+  // 「我的朋友圈」：只显示自己发的动态，别人的点赞和评论照常显示
+  function loadMyMoments(){
+    var box=$('myPostsBox');var u=readUser();
+    if(!u){loginWall(box,'我的朋友圈');return;}
+    box.innerHTML='<div class="m-state">加载中…</div>';
+    loadUsers().then(function(){
+      return sb('posts?select=id,author,content,images,likes,comments,created_at&author='+eq(u.name)+'&order=created_at.desc&limit=100');
+    }).then(function(rows){
+      momPosts=rows||[];
+      if(!momPosts.length){box.innerHTML='<div class="m-state">你还没有发过动态<br>去朋友圈发一条吧</div>';return;}
+      box.innerHTML='<div class="my-hd">我的朋友圈 · 共 '+momPosts.length+' 条</div>'+momPosts.map(function(r){return momCardHtml(r,u);}).join('');
+      bindMoments(box,u);
+    }).catch(function(e){
+      box.innerHTML='<div class="m-state">加载失败：'+esc(e.message)+'<br><button class="btn" id="mpRetry">重试</button></div>';
+      $('mpRetry').onclick=loadMyMoments;
+    });
+  }
+  // 同一条动态可能出现在朋友圈或我的朋友圈，取当前可见的那一份
+  function findMom(id){
+    var a=$('momentsBox').querySelector('.mom[data-id="'+id+'"]');
+    if(a)return a;
+    var b=$('myPostsBox').querySelector('.mom[data-id="'+id+'"]');
+    return b||null;
   }
   function upTo(el,cls){
     while(el&&el!==document){if(el.classList&&el.classList.contains(cls))return el;el=el.parentNode;}
@@ -403,7 +433,7 @@
     sb('posts?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({likes:newLikes})}).then(function(){
       var l=getLiked();l.push(String(id));localStorage.setItem(KEY_LIKED,JSON.stringify(l));row.likes=newLikes;
       // 只更新这一条，避免整页刷新把滚动位置顶回顶部
-      var mom=document.querySelector('.mom[data-id="'+id+'"]');
+      var mom=findMom(id);
       if(mom){var b=mom.querySelector('[data-like]');if(b){b.classList.add('liked');b.textContent='赞 '+newLikes;}}
       toast('点赞成功！');
     }).catch(function(e){toast('点赞失败：'+e.message);});
@@ -416,7 +446,7 @@
     list.push({name:u.name,text:text,time:new Date().toISOString()});
     sb('posts?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({comments:list})}).then(function(){
       row.comments=list;
-      var mom=document.querySelector('.mom[data-id="'+id+'"]');
+      var mom=findMom(id);
       if(mom){
         var cbox=mom.querySelector('.m-cmts');
         if(cbox){
@@ -436,7 +466,7 @@
     if(row.author!==u.name&&!isAdmin(u.name)){toast('只能删除自己发的帖子');return;}
     sb('posts?id='+eq(id),{method:'DELETE',headers:{'Prefer':'return=minimal'}}).then(function(){
       toast('已删除');
-      var mom=document.querySelector('.mom[data-id="'+id+'"]');
+      var mom=findMom(id);
       if(mom&&mom.parentNode)mom.parentNode.removeChild(mom);
       momPosts=momPosts.filter(function(p){return String(p.id)!==String(id);});
     }).catch(function(e){toast('删除失败：'+e.message);});
@@ -540,14 +570,15 @@
   function setBadge(n){var tab=document.querySelector('.tab[data-tab="chat"]');var old=tab.querySelector('.dot');if(old)old.remove();if(n>0){var d=document.createElement('span');d.className='dot';d.textContent=n>99?'99+':n;tab.appendChild(d);}}
 
   // ---------- 聊天室 ----------
+  var lastMsgsHtml='';
   function openRoom(peer){
     var u=readUser();if(!u){loginWall($('msgsBox'),'消息');return;}
-    curPeer=peer;
+    curPeer=peer;lastMsgsHtml='';
     $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
     if(peer===RECV_GROUP){
       loadUsers().then(function(rows){var n=(rows||[]).length;if(n)$('topTitle').textContent=GROUP_NAME+' · '+n+'人';});
     }
-    $('backBtn').hidden=false;showPanel('room');loadMessages(true);
+    $('backBtn').hidden=false;setBack(closeRoom);showPanel('room');syncComposerHeight();loadMessages(true);
     if(peer!==RECV_GROUP){
       sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({read:true})}).catch(function(){});
     }
@@ -557,13 +588,14 @@
     var u=readUser();if(!u||!curPeer)return;
     var p;
     if(curPeer===RECV_GROUP){
-      p=sb('messages?receiver=eq.'+RECV_GROUP+'&select=*&order=created_at.asc&limit=500')
-        .then(function(r){return r||[];});
+      p=sb('messages?receiver=eq.'+RECV_GROUP+'&select=*&order=created_at.desc&limit=100')
+        .then(function(r){return (r||[]).slice().reverse();});   // 只取最近 100 条，再翻回升序
     }else{
-      var a='messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&select=*&order=created_at.asc&limit=1000';
-      var b='messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&select=*&order=created_at.asc&limit=1000';
+      var a='messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&select=*&order=created_at.desc&limit=100';
+      var b='messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&select=*&order=created_at.desc&limit=100';
       p=Promise.all([sb(a),sb(b)]).then(function(r){
-        return (r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
+        var all=(r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
+        return all.slice(-100);
       });
     }
     p.then(function(msgs){
@@ -586,15 +618,26 @@
           '</div></div>';
       });
       var box=$('msgsBox');
+      if(html===lastMsgsHtml)return;          // 内容没变就不重建，避免轮询把滚动位置顶飞
+      var atBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<80;
+      lastMsgsHtml=html;
       box.innerHTML=html;
-      if(scrollBottom)box.scrollTop=box.scrollHeight;
+      if(scrollBottom||atBottom)box.scrollTop=box.scrollHeight;   // 自己在底部附近才自动跟随
       Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
-        el.onclick=function(){var u2=el.getAttribute('data-full');if(u2){$('lightboxImg').src=u2;$('lightbox').hidden=false;}};
+        el.onclick=function(){var u2=el.getAttribute('data-full');if(u2){showLightbox(u2);}};
       });
       Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
         bindSwipeRecall(el);
       });
     }).catch(function(){});
+  }
+  function syncComposerHeight(){
+    var c=$('composer'),m=$('msgsBox');
+    if(c&&m)m.style.bottom=(c.offsetHeight||54)+'px';
+  }
+  function showLightbox(src){
+    $('lightboxImg').src=src;
+    $('lightbox').hidden=false;
   }
   function bindSwipeRecall(el){
     var sx=0,sy=0,dx=0,active=false,horizontal=false;
@@ -660,11 +703,47 @@
       .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回';});
     };
   }
-  function closeRoom(){curPeer=null;if(pollTimer){clearInterval(pollTimer);pollTimer=null;}$('backBtn').hidden=true;switchTab('chat');}
+  function closeRoom(){curPeer=null;lastMsgsHtml='';if(pollTimer){clearInterval(pollTimer);pollTimer=null;}switchTab('chat');}
+  // 每个会话只保留最近 100 条：发新消息后把最旧的整条删掉（图片/文字/撤回提示一视同仁）
+  var MSG_LIMIT=100;
+  function pruneMessages(peer){
+    var u=readUser();if(!u)return Promise.resolve();
+    var p;
+    if(peer===RECV_GROUP){
+      p=sb('messages?receiver=eq.'+RECV_GROUP+'&select=id,created_at&order=created_at.asc&limit=1000');
+    }else{
+      p=Promise.all([
+        sb('messages?sender='+eq(u.name)+'&receiver='+eq(peer)+'&select=id,created_at&order=created_at.asc&limit=1000'),
+        sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&select=id,created_at&order=created_at.asc&limit=1000')
+      ]).then(function(r){
+        return (r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
+      });
+    }
+    return p.then(function(rows){
+      rows=rows||[];
+      if(rows.length<=MSG_LIMIT)return null;
+      var ids=rows.slice(0,rows.length-MSG_LIMIT).map(function(r){return r.id;});
+      if(!ids.length)return null;
+      return sb('messages?id=in.('+ids.join(',')+')',{method:'DELETE',headers:{'Prefer':'return=minimal'}});
+    }).catch(function(){});
+  }
   function sendMessage(content,imageUrl){
     var u=readUser();if(!u||!curPeer)return;
-    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({sender:u.name,receiver:curPeer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})})
-      .then(function(){$('msgInput').value='';loadMessages(true);loadChatList();}).catch(function(e){toast('发送失败：'+e.message);});
+    var peer=curPeer;
+    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})})
+      .then(function(){
+        var ip=$('msgInput');if(ip)ip.value='';
+        // 刷新与裁剪放到发送成功之后单独跑，出错也不该报成「发送失败」
+        setTimeout(function(){
+          try{
+            pruneMessages(peer).then(function(){
+              if(curPeer===peer)loadMessages(true);
+              loadChatList();
+            }).catch(function(){});
+          }catch(e){}
+        },0);
+      })
+      .catch(function(e){toast('发送失败：'+e.message);});
   }
   function uploadBlob(blob,fname){
     var ct=(blob&&blob.type)||'image/jpeg';
@@ -741,7 +820,8 @@
   function openSheet(html){$('sheet').innerHTML=html;$('sheetMask').hidden=false;}
   function closeSheet(){$('sheetMask').hidden=true;}
   $('sheetMask').addEventListener('click',function(e){if(e.target===this)closeSheet();});
-  $('lightbox').onclick=function(){this.hidden=true;};
+  $('lbBack').onclick=function(e){e.stopPropagation();$('lightbox').hidden=true;};
+  $('lightbox').onclick=function(e){if(e.target===this)this.hidden=true;};
 
   function openLogin(){
     openSheet('<h3>登录</h3><div class="fld"><label>帐号</label><input id="lgName" autocomplete="off"></div>'+
@@ -837,26 +917,37 @@
     render();
   }
 
-  // ---------- 关于页（仅钱可改，存 posts 表 __ABOUT__ 记录）----------
+  // ---------- 关于页（所有人可看，仅钱可改，存 posts 表 __ABOUT__ 记录）----------
   var aboutRecord=null;
   function openAbout(){
-    var u=readUser();if(!u||u.name!=='钱'){toast('只有「钱」能修改关于页');return;}
-    openSheet('<h3>关于页</h3><div class="fld"><label>班级介绍文字</label><textarea id="abText" maxlength="2000" placeholder="关于我们…"></textarea></div><div class="err" id="abErr"></div><button class="ok" id="abOk">保存</button><button class="cancel" id="abCancel">关闭</button>');
-    $('abCancel').onclick=closeSheet;
-    $('abText').value='加载中…';
-    sb('posts?select=id,content&author=eq.__ABOUT__&limit=1').then(function(rows){
-      aboutRecord=(rows&&rows[0])||null;
-      $('abText').value=aboutRecord?(aboutRecord.content||''):'qlxnb';
-    }).catch(function(){$('abText').value='qlxnb';});
-    $('abOk').onclick=function(){
-      var val=$('abText').value,btn=$('abOk');btn.disabled=true;
-      var done=function(){closeSheet();toast('关于文字已保存');};
-      if(aboutRecord){
-        sb('posts?id='+eq(aboutRecord.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({content:val})}).then(done).catch(function(e){toast('保存失败：'+e.message);btn.disabled=false;});
-      }else{
-        sb('posts',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({author:'__ABOUT__',content:val,images:[],likes:0,comments:[],created_at:new Date().toISOString()})}).then(function(rows){aboutRecord=rows&&rows[0];done();}).catch(function(e){toast('保存失败：'+e.message);btn.disabled=false;});
-      }
-    };
+    var u=readUser();
+    if(!u){loginWall($('meBox'),'关于');return;}
+    var canEdit=(u.name==='钱');
+    if(canEdit){
+      openSheet('<h3>关于页</h3><div class="fld"><label>班级介绍文字</label><textarea id="abText" maxlength="2000" placeholder="关于我们…"></textarea></div><div class="err" id="abErr"></div><button class="ok" id="abOk">保存</button><button class="cancel" id="abCancel">关闭</button>');
+      $('abCancel').onclick=closeSheet;
+      $('abText').value='加载中…';
+      sb('posts?select=id,content&author=eq.__ABOUT__&limit=1').then(function(rows){
+        aboutRecord=(rows&&rows[0])||null;
+        $('abText').value=aboutRecord?(aboutRecord.content||''):'qlxnb';
+      }).catch(function(){$('abText').value='qlxnb';});
+      $('abOk').onclick=function(){
+        var val=$('abText').value,btn=$('abOk');btn.disabled=true;
+        var done=function(){closeSheet();toast('关于文字已保存');};
+        if(aboutRecord){
+          sb('posts?id='+eq(aboutRecord.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({content:val})}).then(done).catch(function(e){toast('保存失败：'+e.message);btn.disabled=false;});
+        }else{
+          sb('posts',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({author:'__ABOUT__',content:val,images:[],likes:0,comments:[],created_at:new Date().toISOString()})}).then(function(rows){aboutRecord=rows&&rows[0];done();}).catch(function(e){toast('保存失败：'+e.message);btn.disabled=false;});
+        }
+      };
+    }else{
+      openSheet('<h3>关于</h3><div id="abView" style="font-size:15px;line-height:1.75;color:#333;white-space:pre-wrap;word-break:break-word;padding:4px 2px 8px">加载中…</div><button class="cancel" id="abCancel">关闭</button>');
+      $('abCancel').onclick=closeSheet;
+      sb('posts?select=content&author=eq.__ABOUT__&limit=1').then(function(rows){
+        var t=(rows&&rows[0]&&rows[0].content)||'qlxnb';
+        var v=$('abView');if(v)v.textContent=t;
+      }).catch(function(){var v=$('abView');if(v)v.textContent='加载失败，请稍后再试';});
+    }
   }
 
   // ---------- 我的 ----------
@@ -875,14 +966,14 @@
         '<div class="row" id="mRename"><div class="row-main"><div class="row-name">修改昵称</div></div><span class="arrow">›</span></div>'+
         '<div class="row" id="mPass"><div class="row-main"><div class="row-name">修改密码</div></div><span class="arrow">›</span></div>'+
         (u.name==='钱'?'<div class="row" id="mAcc"><div class="row-main"><div class="row-name">账号列表</div></div><span class="arrow">›</span></div>':'')+
-        (u.name==='钱'?'<div class="row" id="mAbout"><div class="row-main"><div class="row-name">关于页</div><div class="row-sub">修改班级介绍</div></div><span class="arrow">›</span></div>':'')+
+        '<div class="row" id="mAbout"><div class="row-main"><div class="row-name">关于</div><div class="row-sub">'+(u.name==='钱'?'修改班级介绍':'班级介绍')+'</div></div><span class="arrow">›</span></div>'+
         '</div><div class="page-hd">其他</div><div class="list">'+
-        '<div class="row" id="mPosts"><div class="row-main"><div class="row-name">我发过的帖子</div></div><span class="arrow">›</span></div>'+
+        '<div class="row" id="mPosts"><div class="row-main"><div class="row-name">我的朋友圈</div><div class="row-sub">我发过的动态</div></div><span class="arrow">›</span></div>'+
         '<div class="row" id="mLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div></div>';
       $('mAvatar').onclick=openAvatar;$('mRename').onclick=openRename;$('mPass').onclick=openPass;
       if($('mAcc'))$('mAcc').onclick=openAccounts;
       if($('mAbout'))$('mAbout').onclick=openAbout;
-      $('mPosts').onclick=function(){switchTab('moments');};
+      $('mPosts').onclick=openMyPosts;
       $('mLogout').onclick=function(){
         var el=$('mLogout'),n=el.querySelector('.row-name');
         if(el.getAttribute('data-armed')==='1'){localStorage.removeItem(KEY_USER);toast('已退出登录');renderMe();return;}
@@ -893,11 +984,23 @@
   }
 
   // ---------- 切页 ----------
-  function showPanel(name){['moments','chat','room','contacts','me'].forEach(function(t){$('p-'+t).hidden=(t!==name);});}
+  var backAction=null;
+  function setBack(fn){backAction=fn||null;$('backBtn').hidden=!fn;}
+  function showPanel(name){['moments','chat','room','contacts','me','mypost'].forEach(function(t){var el=$('p-'+t);if(el)el.hidden=(t!==name);});}
+  function openMyPosts(){
+    var u=readUser();if(!u){openLogin();return;}
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+    document.body.className='tab-me';
+    $('topTitle').textContent='我的朋友圈';
+    $('topAction').hidden=true;
+    setBack(function(){switchTab('me');});
+    showPanel('mypost');
+    loadMyMoments();
+  }
   function switchTab(name){
     document.body.className='tab-'+name;var tabs=document.querySelectorAll('.tab');
     for(var i=0;i<tabs.length;i++){tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===name);}
-    showPanel(name);$('backBtn').hidden=true;$('topAction').hidden=true;
+    showPanel(name);setBack(null);$('topAction').hidden=true;
     if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
     if(titles[name])$('topTitle').textContent=titles[name];
     if(name==='moments'){var ta=$('topAction');ta.textContent='＋';ta.hidden=false;ta.onclick=openCompose;}
@@ -905,7 +1008,8 @@
   }
   var tabs=document.querySelectorAll('.tab');
   for(var i=0;i<tabs.length;i++){(function(b){b.addEventListener('click',function(){switchTab(b.getAttribute('data-tab'));});})(tabs[i]);}
-  $('backBtn').onclick=closeRoom;
+  $('backBtn').onclick=function(){if(backAction)backAction();else closeRoom();};
+  window.addEventListener('resize',function(){syncComposerHeight();});
   $('sendBtn').onclick=function(){var v=$('msgInput').value.trim();if(v)sendMessage(v,null);};
   $('msgInput').addEventListener('keydown',function(e){if(e.key==='Enter'){var v=this.value.trim();if(v)sendMessage(v,null);}});
   $('pickImg').onclick=function(){$('imgInput').click();};
