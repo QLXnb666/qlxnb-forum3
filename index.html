@@ -842,29 +842,6 @@
     };
   }
   function closeRoom(){curPeer=null;msgList=[];if(pollTimer){clearInterval(pollTimer);pollTimer=null;}switchTab('chat');}
-  // 每个会话只保留最近 100 条：发新消息后把最旧的整条删掉（图片/文字/撤回提示一视同仁）
-  var MSG_LIMIT=100;
-  function pruneMessages(peer){
-    var u=readUser();if(!u)return Promise.resolve();
-    var p;
-    if(peer===RECV_GROUP){
-      p=sb('messages?receiver=eq.'+RECV_GROUP+'&select=id,created_at&order=created_at.asc&limit=1000');
-    }else{
-      p=Promise.all([
-        sb('messages?sender='+eq(u.name)+'&receiver='+eq(peer)+'&select=id,created_at&order=created_at.asc&limit=1000'),
-        sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&select=id,created_at&order=created_at.asc&limit=1000')
-      ]).then(function(r){
-        return (r[0]||[]).concat(r[1]||[]).sort(function(x,y){return (x.created_at||0)-(y.created_at||0);});
-      });
-    }
-    return p.then(function(rows){
-      rows=rows||[];
-      if(rows.length<=MSG_LIMIT)return null;
-      var ids=rows.slice(0,rows.length-MSG_LIMIT).map(function(r){return r.id;});
-      if(!ids.length)return null;
-      return sb('messages?id=in.('+ids.join(',')+')',{method:'DELETE',headers:{'Prefer':'return=minimal'}});
-    }).catch(function(){});
-  }
   function sendMessage(content,imageUrl){
     var u=readUser();if(!u||!curPeer)return;
     var peer=curPeer;
@@ -876,12 +853,8 @@
           if(row){msgList.push(row);msgNewest=row.created_at||msgNewest;renderMsgs('bottom');}
           else loadMessages(true);
         }
-        // 裁剪旧消息单独跑，出错也不该报成「发送失败」
-        setTimeout(function(){
-          try{
-            pruneMessages(peer).then(function(){loadChatList(true);}).catch(function(){});
-          }catch(e){}
-        },0);
+        // 不再删历史；只把会话列表的最后一条刷新一下
+        setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
       })
       .catch(function(e){toast('发送失败：'+e.message);});
   }
