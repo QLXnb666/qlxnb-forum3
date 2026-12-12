@@ -2,7 +2,7 @@
   "name": "2025级三班",
   "short_name": "三班",
   "description": "城关中学2025级三班班级空间",
-  "start_url": "/app.html",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
