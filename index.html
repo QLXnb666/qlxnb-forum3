@@ -537,6 +537,9 @@
     var u=readUser();if(!u){loginWall($('msgsBox'),'消息');return;}
     curPeer=peer;
     $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
+    if(peer===RECV_GROUP){
+      loadUsers().then(function(rows){var n=(rows||[]).length;if(n)$('topTitle').textContent=GROUP_NAME+' · '+n+'人';});
+    }
     $('backBtn').hidden=false;showPanel('room');loadMessages(true);
     if(peer!==RECV_GROUP){
       sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({read:true})}).catch(function(){});
