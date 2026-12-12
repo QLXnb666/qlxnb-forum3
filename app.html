@@ -140,8 +140,12 @@
     function attempt(){
       if(i>=list.length) return Promise.reject(new Error('所有私聊服务器都不可用'));
       var base=list[i++];
-      return fetch(base+path, opts).then(function(r){
-        return r.json().then(function(d){return {d:d,status:r.status};});
+      var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+      var timer=ctl?setTimeout(function(){ctl.abort();},8000):null;
+      var fetchOpts=Object.assign({},opts);
+      if(ctl)fetchOpts.signal=ctl.signal;
+      return fetch(base+path, fetchOpts).then(function(r){
+        return r.json().then(function(d){if(timer)clearTimeout(timer);return {d:d,status:r.status};});
       }).then(function(res){
         if(res.status===404 || (res.d && res.d.error && /未找到接口/.test(res.d.error))){return attempt();}
         apiBase=base; // 记住可用地址
