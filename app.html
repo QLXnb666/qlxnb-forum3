@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="三班">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<title>2025级三班</title>
+<style>
+  :root{ --blue:#2b5c8f; --sub:#888; --line:#e2e2e2; --bg:#f4f5f6; --card:#fff; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Arial,sans-serif;color:#222;background:var(--bg);overscroll-behavior:none;}
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;}
+
+  #topbar{flex:0 0 auto;height:calc(48px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);
+    background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;letter-spacing:1px;}
+  body.tab-moments #topbar{display:none;}
+
+  #content{flex:1 1 auto;position:relative;overflow:hidden;}
+  .panel{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);}
+  .panel[hidden]{display:none;}
+  #p-moments iframe{display:block;width:100%;height:100%;border:0;background:#fff;}
+
+  .page-hd{padding:18px 16px 8px;font-size:13px;color:var(--sub);}
+  .list{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);min-height:60px;cursor:pointer;}
+  .row:last-child{border-bottom:0;}
+  .row:active{background:#f5f5f5;}
+  .avatar{width:44px;height:44px;flex:0 0 auto;border-radius:6px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;overflow:hidden;}
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+  .avatar.admin{background:#e6a100;}
+  .row-main{flex:1 1 auto;min-width:0;}
+  .row-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .row-sub{font-size:12px;color:var(--sub);margin-top:3px;}
+  .tag{font-size:11px;color:#fff;background:#e6a100;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:1px;}
+
+  .state{padding:70px 24px;text-align:center;color:var(--sub);font-size:14px;line-height:1.9;}
+  .state .big{font-size:40px;margin-bottom:10px;opacity:.5;}
+  .btn{display:inline-block;margin-top:14px;background:var(--blue);color:#fff;border:0;border-radius:6px;padding:9px 22px;font-size:14px;cursor:pointer;}
+
+  .me-card{background:var(--card);margin-top:12px;padding:22px 16px;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .me-card .avatar{width:60px;height:60px;font-size:24px;}
+  .me-name{font-size:19px;font-weight:700;}
+  .me-id{font-size:12px;color:var(--sub);margin-top:4px;}
+
+  #tabbar{flex:0 0 auto;display:flex;background:#fff;border-top:1px solid var(--line);height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:#999;font-size:11px;cursor:pointer;padding:4px 0;}
+  .tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .tab.on{color:var(--blue);}
+</style>
+</head>
+<body class="tab-moments">
+
+<div id="topbar"><span id="topTitle">消息</span></div>
+
+<div id="content">
+  <section class="panel" id="p-moments"><iframe id="forumFrame" src="/index.html" title="朋友圈"></iframe></section>
+  <section class="panel" id="p-chat" hidden>
+    <div class="state"><div class="big">💬</div>消息功能正在搭建中<br>私聊通道即将开放，敬请期待～</div>
+  </section>
+  <section class="panel" id="p-contacts" hidden><div id="contactsBox"></div></section>
+  <section class="panel" id="p-me" hidden><div id="meBox"></div></section>
+</div>
+
+<nav id="tabbar">
+  <button class="tab on" data-tab="moments" aria-label="朋友圈">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2"/></svg>
+    <span>朋友圈</span>
+  </button>
+  <button class="tab" data-tab="chat" aria-label="消息">
+    <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
+    <span>消息</span>
+  </button>
+  <button class="tab" data-tab="contacts" aria-label="通讯录">
+    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <span>通讯录</span>
+  </button>
+  <button class="tab" data-tab="me" aria-label="我的">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    <span>我的</span>
+  </button>
+</nav>
+
+<script>
+(function(){
+  'use strict';
+  var SUPA='https://bxpqhpwzixoorkuhjqdx.supabase.co';
+  var KEY='sb_publishable_MjcSgeBElRgwqh1zmvwoKg_igV4awC9';
+  var KEY_USER='cg3z_forum_user';
+  var titles={chat:'消息',contacts:'通讯录',me:'我的'};
+
+  function $(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function readUser(){try{return JSON.parse(localStorage.getItem(KEY_USER)||'null');}catch(e){return null;}}
+  function avatarHtml(name,url,isAdmin){
+    var cls='avatar'+(isAdmin?' admin':'');
+    var inner=url?('<img src="'+esc(url)+'" alt="">'):esc((name||'?').slice(0,1));
+    return '<div class="'+cls+'">'+inner+'</div>';
+  }
+  function loginWall(box,what){
+    box.innerHTML='<div class="state"><div class="big">🔒</div>请登录后再查看'+what+'哦！<br><button class="btn" id="goLogin">去朋友圈登录</button></div>';
+    $('goLogin').onclick=function(){switchTab('moments');};
+  }
+
+  function loadContacts(){
+    var box=$('contactsBox');
+    var u=readUser();
+    if(!u){loginWall(box,'通讯录');return;}
+    box.innerHTML='<div class="page-hd">全部同学 · 加载中…</div><div class="list"><div class="state">加载中…</div></div>';
+    fetch(SUPA+'/rest/v1/users?select=nickname,avatar,is_admin&order=nickname.asc',{
+      headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Accept':'application/json'}
+    }).then(function(r){return r.json();}).then(function(rows){
+      if(!Array.isArray(rows)||!rows.length){
+        box.innerHTML='<div class="page-hd">全部同学</div><div class="state">还没有同学注册</div>';return;
+      }
+      box.innerHTML='<div class="page-hd">全部同学 · 共 '+rows.length+' 人</div><div class="list">'+
+        rows.map(function(x){
+          var admin=x.is_admin?'<span class="tag">管理</span>':'';
+          var me=(u&&x.nickname===u.name)?'<div class="row-sub">就是你</div>':'';
+          return '<div class="row">'+avatarHtml(x.nickname,x.avatar,x.is_admin)+
+            '<div class="row-main"><div class="row-name">'+esc(x.nickname)+admin+'</div>'+me+'</div></div>';
+        }).join('')+'</div>';
+    }).catch(function(){
+      box.innerHTML='<div class="state">加载失败，检查网络后重试<br><button class="btn" id="retryC">重试</button></div>';
+      $('retryC').onclick=loadContacts;
+    });
+  }
+
+  function renderMe(){
+    var box=$('meBox');
+    var u=readUser();
+    if(!u){loginWall(box,'我的信息');return;}
+    box.innerHTML='<div class="me-card">'+avatarHtml(u.name,null,false)+
+      '<div><div class="me-name">'+esc(u.name)+'</div><div class="me-id">2025级三班 · 已登录</div></div></div>'+
+      '<div class="page-hd">账号 ID：'+esc(u.id||'-')+'</div>'+
+      '<div class="list">'+
+      '<div class="row" id="myPosts"><div class="row-main"><div class="row-name">我发过的帖子</div></div><span style="color:#bbb">›</span></div>'+
+      '<div class="row" id="myLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div>'+
+      '</div>';
+    $('myPosts').onclick=function(){switchTab('moments');};
+    $('myLogout').onclick=function(){
+      if(confirm('确定退出登录吗？')){
+        localStorage.removeItem(KEY_USER);
+        try{$('forumFrame').contentWindow.location.reload();}catch(e){}
+        renderMe();
+      }
+    };
+  }
+
+  function switchTab(name){
+    document.body.className='tab-'+name;
+    var tabs=document.querySelectorAll('.tab');
+    for(var i=0;i<tabs.length;i++){tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===name);}
+    ['moments','chat','contacts','me'].forEach(function(t){$('p-'+t).hidden=(t!==name);});
+    if(titles[name])$('topTitle').textContent=titles[name];
+    if(name==='contacts')loadContacts();
+    if(name==='me')renderMe();
+  }
+
+  var tabs=document.querySelectorAll('.tab');
+  for(var i=0;i<tabs.length;i++){(function(b){b.addEventListener('click',function(){switchTab(b.getAttribute('data-tab'));});})(tabs[i]);}
+})();
+</script>
+</body>
+</html>
