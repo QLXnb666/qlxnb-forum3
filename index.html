@@ -50,6 +50,7 @@
   .my-hd{padding:10px 14px;background:#fff;color:#888;font-size:13px;border-bottom:1px solid #e6e6e6;}
   .mom-cover{height:190px;background:linear-gradient(135deg,#6a8caf,#2b5c8f);position:relative;overflow:hidden;}
   .mom-cover:after{content:'朋友圈';position:absolute;right:16px;bottom:12px;font-size:26px;font-weight:700;color:rgba(255,255,255,.85);letter-spacing:4px;text-shadow:0 1px 3px rgba(0,0,0,.2);}
+  .mom-cover.mine:after{content:'我的朋友圈';font-size:21px;letter-spacing:2px;}
   .mom{display:flex;background:#fff;padding:14px 12px;border-bottom:1px solid #e6e6e6;}
   .mom .mav{width:42px;height:42px;flex:0 0 42px;border-radius:6px;font-size:20px;}
   .m-body{flex:1;min-width:0;}
@@ -364,8 +365,8 @@
       return sb('posts?select=id,author,content,images,likes,comments,created_at&author='+eq(u.name)+'&order=created_at.desc&limit=100');
     }).then(function(rows){
       momPosts=rows||[];
-      if(!momPosts.length){box.innerHTML='<div class="m-state">你还没有发过动态<br>去朋友圈发一条吧</div>';return;}
-      box.innerHTML='<div class="my-hd">我的朋友圈 · 共 '+momPosts.length+' 条</div>'+momPosts.map(function(r){return momCardHtml(r,u);}).join('');
+      if(!momPosts.length){box.innerHTML='<div class="mom-cover mine"></div><div class="m-state">你还没有发过动态<br>去朋友圈发一条吧</div>';return;}
+      box.innerHTML='<div class="mom-cover mine"></div><div class="my-hd">我发的动态 · 共 '+momPosts.length+' 条</div>'+momPosts.map(function(r){return momCardHtml(r,u);}).join('');
       bindMoments(box,u);
     }).catch(function(e){
       box.innerHTML='<div class="m-state">加载失败：'+esc(e.message)+'<br><button class="btn" id="mpRetry">重试</button></div>';
