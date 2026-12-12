@@ -114,8 +114,11 @@
   .recall{text-align:center;color:#aaa;font-size:12px;margin:6px 0 14px;}
   .bubble.imgonly{padding:0;background:transparent;}
   .bubble.imgonly.mine{background:transparent;}
-  .bimg{width:170px;height:170px;border-radius:6px;overflow:hidden;background:#e8e8e8;cursor:pointer;}
+  .bimg{width:170px;height:170px;border-radius:6px;overflow:hidden;background:#e8e8e8;cursor:pointer;position:relative;}
   .bimg img{width:170px;height:170px;object-fit:cover;display:block;border-radius:6px;-webkit-user-drag:none;user-select:none;}
+  .bdl{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;text-decoration:none;-webkit-tap-highlight-color:transparent;}
+  .bdl svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;}
+  .bdl:active{background:rgba(0,0,0,.62);}
   .bubble[data-mid]{touch-action:pan-y;transition:transform .18s ease;}
   .bubble-time{font-size:11px;color:#aaa;margin-top:3px;}
   .bubble-row.mine .bubble-time{text-align:right;}
@@ -180,6 +183,18 @@
   #lightbox img{max-width:100%;max-height:100%;}
   #lbBack{position:absolute;left:0;top:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:32px;line-height:1;cursor:pointer;z-index:2;border-radius:0 0 50% 0;}
   #lbBack:active{background:rgba(255,255,255,.12);}
+  .sheet.trash{max-width:520px;max-height:86%;padding:0;display:flex;flex-direction:column;overflow:hidden;}
+  .tg-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eee;flex:0 0 auto;}
+  .tg-title{font-size:16px;font-weight:600;line-height:1.25;}
+  .tg-sum{font-size:12px;color:#888;margin-top:2px;}
+  .tg-all{border:0;background:#fdecec;color:#c00;font-size:13px;padding:6px 12px;border-radius:6px;font-family:inherit;}
+  .tg-all.arming{background:#c00;color:#fff;}
+  .tg-grid{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start;}
+  .tg-cell{position:relative;padding-top:100%;background:#eee;border-radius:6px;overflow:hidden;}
+  .tg-cell img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;}
+  .tg-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:22px;text-align:center;padding:0;font-family:inherit;}
+  .tg-del:active{background:#c00;}
+  .tg-empty{grid-column:1/-1;text-align:center;color:#aaa;font-size:14px;padding:40px 10px;}
   .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:9px 16px;border-radius:6px;font-size:14px;z-index:80;}
   .toast[hidden]{display:none;}
 </style>
@@ -722,11 +737,22 @@
     else if(state==='end'){el.innerHTML='<span class="more-txt">没有更早的消息了</span>';el.style.display='';}
     else{el.innerHTML='';el.style.display=(noMoreOlder||!msgList.length)?'none':'';}
   }
+  // 图片下载：Supabase 的 ?download= 会返回 Content-Disposition: attachment，
+  // 跨域链接靠这个头才能真正“下载”，单靠 <a download> 会被浏览器忽略
+  function dlUrl(u){
+    if(!u)return u;
+    var base=String(u).split('?')[0];
+    var name=base.slice(base.lastIndexOf('/')+1);
+    try{name=decodeURIComponent(name);}catch(e){}
+    return base+'?download='+encodeURIComponent(name);
+  }
+  var DL_SVG='<svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg>';
   function rowHtml(m,u){
     var mine=m.sender===u.name;
     if(m.deleted)return '<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
     var isImg=!!m.image_url;
-    var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>'):esc(m.content||'');
+    var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="">'+
+      '<a class="bdl" href="'+esc(dlUrl(m.image_url))+'" download title="保存图片">'+DL_SVG+'</a></div>'):esc(m.content||'');
     var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
     var showName=(curPeer===RECV_GROUP&&!mine);
     return '<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
@@ -751,6 +777,9 @@
     else box.scrollTop=topBefore;
     Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
       el.onclick=function(){var u2=el.getAttribute('data-full');if(u2)showLightbox(u2);};
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.bdl'),function(a){
+      a.onclick=function(e){e.stopPropagation();};   // 点下载别顺带把大图也打开
     });
     Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
       bindSwipeRecall(el);
@@ -1163,6 +1192,169 @@
     };
   }
 
+  // ---------- 存储清理：找出没有任何记录引用的图片，只有「钱」能进 ----------
+  var TRASH_MIN_AGE=30*60*1000;   // 半小时内刚传的先放过：图传完了、消息还没写进去的那张不能删
+  function fileOf(url){
+    if(!url)return '';
+    var s=String(url).split('?')[0];
+    s=s.slice(s.lastIndexOf('/')+1);
+    try{s=decodeURIComponent(s);}catch(e){}
+    return s;
+  }
+  function sbAll(path,cols){
+    var out=[],step=1000;
+    function page(from){
+      return sb(path+'?select='+cols+'&limit='+step+'&offset='+from).then(function(rows){
+        rows=rows||[];
+        for(var i=0;i<rows.length;i++)out.push(rows[i]);
+        if(rows.length===step)return page(from+step);
+        return out;
+      });
+    }
+    return page(0);
+  }
+  function storageList(){
+    var out=[],step=100;
+    function page(off){
+      return fetch(SUPA+'/storage/v1/object/list/post-images',{method:'POST',
+        headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'content-type':'application/json'},
+        body:JSON.stringify({prefix:'',limit:step,offset:off,sortBy:{column:'created_at',order:'desc'}})})
+        .then(function(r){if(!r.ok)throw new Error('读取存储失败 '+r.status);return r.json();})
+        .then(function(rows){
+          rows=rows||[];
+          for(var i=0;i<rows.length;i++)out.push(rows[i]);
+          if(rows.length===step)return page(off+step);
+          return out;
+        });
+    }
+    return page(0);
+  }
+  // 把四张表里所有图片地址的文件名收集起来，桶里不在名单上的就是孤儿
+  function scanOrphans(){
+    var used={};
+    function mark(url){var f=fileOf(url);if(f)used[f]=1;}
+    return Promise.all([
+      sbAll('messages','image_url').then(function(rs){for(var i=0;i<rs.length;i++)mark(rs[i].image_url);}),
+      sbAll('posts','images').then(function(rs){for(var i=0;i<rs.length;i++){var im=rs[i].images;if(im&&im.length)for(var j=0;j<im.length;j++)mark(im[j]);}}),
+      sbAll('users','avatar').then(function(rs){for(var i=0;i<rs.length;i++)mark(rs[i].avatar);}),
+      sb('app_settings?select=value&key=eq.moments_cover&limit=1').then(function(rs){
+        if(rs&&rs[0])mark(rs[0].value);
+      }).catch(function(){})
+    ]).then(function(){return storageList();}).then(function(objs){
+      var now=Date.now(),list=[];
+      for(var i=0;i<objs.length;i++){
+        var o=objs[i],n=o.name||'';
+        if(!n||n.charAt(0)==='.')continue;       // 目录占位文件
+        if(n===COVER_FILE)continue;              // 全站封面，永远不动
+        if(used[n])continue;                     // 还有人引用
+        var t=o.created_at?new Date(o.created_at).getTime():0;
+        if(!t||now-t<TRASH_MIN_AGE)continue;
+        list.push({name:n,size:(o.metadata&&o.metadata.size)||0,
+          url:SUPA+'/storage/v1/object/public/post-images/'+encodeURIComponent(n)});
+      }
+      return list;
+    });
+  }
+  function dropObjects(names){
+    return fetch(SUPA+'/storage/v1/object/post-images',{method:'DELETE',
+      headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'content-type':'application/json'},
+      body:JSON.stringify({prefixes:names})})
+      .then(function(r){if(!r.ok)throw new Error('删除失败 '+r.status);return true;});
+  }
+  function fmtSize(b){
+    if(b<1024)return b+' B';
+    if(b<1048576)return Math.round(b/1024)+' KB';
+    return (b/1048576).toFixed(1)+' MB';
+  }
+  function openTrash(){
+    var u=readUser();
+    if(!u){toast('请先登录');return;}
+    if(u.name!=='钱'){toast('只有「钱」能清理存储');return;}
+    openSheet('<div class="tg-head"><div><div class="tg-title">存储清理</div>'+
+      '<div class="tg-sum" id="tgSum">正在扫描…</div></div>'+
+      '<button class="tg-all" id="tgAll" hidden>全部删除</button></div>'+
+      '<div class="tg-grid" id="tgGrid"><div class="tg-empty">正在扫描…</div></div>','trash');
+    var list=[];
+    function sum(){
+      var s=0;for(var i=0;i<list.length;i++)s+=list[i].size;
+      var el=$('tgSum');if(!el)return;
+      el.textContent=list.length?('共 '+list.length+' 张 · '+fmtSize(s)):'0 张';
+      var all=$('tgAll');if(all)all.hidden=!list.length;
+    }
+    function draw(){
+      var g=$('tgGrid');if(!g)return;
+      if(!list.length){g.innerHTML='<div class="tg-empty">没有可清理的图片</div>';sum();return;}
+      g.innerHTML=list.map(function(x){
+        return '<div class="tg-cell" data-n="'+esc(x.name)+'"><img src="'+esc(x.url)+'" loading="lazy" alt="">'+
+          '<button class="tg-del" data-n="'+esc(x.name)+'">×</button></div>';
+      }).join('');
+      sum();
+    }
+    function findByName(n){
+      for(var i=0;i<list.length;i++)if(list[i].name===n)return list[i];
+      return null;
+    }
+    function removeOne(name,btn){
+      btn.disabled=true;btn.textContent='';
+      dropObjects([name]).then(function(){
+        for(var i=0;i<list.length;i++){if(list[i].name===name){list.splice(i,1);break;}}
+        var cell=btn.parentNode;
+        if(cell&&cell.parentNode)cell.parentNode.removeChild(cell);
+        if(!list.length){var g=$('tgGrid');if(g)g.innerHTML='<div class="tg-empty">没有可清理的图片</div>';}
+        sum();
+        toast('已删除 1 张');
+      }).catch(function(e){
+        btn.disabled=false;btn.textContent='×';
+        toast('删除失败：'+e.message);
+      });
+    }
+    // 先扫描，扫完再绑事件，一次性绑在容器上，删格子不用重新绑
+    scanOrphans().then(function(rows){
+      list=rows;draw();
+      var g=$('tgGrid');if(!g)return;
+      g.addEventListener('click',function(e){
+        var t=e.target;if(!t||!t.closest)return;
+        var del=t.closest('.tg-del');
+        if(del){e.preventDefault();removeOne(del.getAttribute('data-n'),del);return;}
+        var cell=t.closest('.tg-cell');
+        if(cell){var it=findByName(cell.getAttribute('data-n'));if(it)showLightbox(it.url);}
+      });
+    }).catch(function(e){
+      var s=$('tgSum');if(s)s.textContent='扫描失败';
+      var g=$('tgGrid');if(g)g.innerHTML='<div class="tg-empty">'+esc(e.message)+'</div>';
+    });
+    $('tgAll').onclick=function(){
+      var b=this;
+      if(b.getAttribute('data-armed')!=='1'){
+        b.setAttribute('data-armed','1');b.className='tg-all arming';
+        b.textContent='再点一次，删 '+list.length+' 张';
+        setTimeout(function(){
+          if(b.getAttribute('data-armed')==='1'){
+            b.removeAttribute('data-armed');b.className='tg-all';b.textContent='全部删除';
+          }
+        },4000);
+        return;
+      }
+      var names=list.map(function(x){return x.name;});
+      if(!names.length)return;
+      b.disabled=true;b.textContent='删除中…';
+      var chunks=[],i;
+      for(i=0;i<names.length;i+=100)chunks.push(names.slice(i,i+100));
+      var done=0,chain=Promise.resolve();
+      chunks.forEach(function(c){
+        chain=chain.then(function(){return dropObjects(c).then(function(){done+=c.length;});});
+      });
+      chain.then(function(){
+        list=[];draw();b.disabled=false;b.className='tg-all';b.textContent='全部删除';
+        toast('已删除 '+done+' 张');
+      }).catch(function(e){
+        list=list.slice(done);draw();
+        b.disabled=false;b.className='tg-all';b.textContent='全部删除';
+        toast('删除中断：'+e.message);
+      });
+    };
+  }
+
   // ---------- 我的 ----------
   function refreshCurrentTab(){
     var tab=document.body.className.replace('tab-','');
@@ -1190,6 +1382,7 @@
       '<div class="row" id="mRename"><div class="row-main"><div class="row-name">修改昵称</div></div><span class="arrow">›</span></div>'+
       '<div class="row" id="mPass"><div class="row-main"><div class="row-name">修改密码</div></div><span class="arrow">›</span></div>'+
       (u.name==='钱'?'<div class="row" id="mCover"><div class="row-main"><div class="row-name">朋友圈背景图</div></div><span class="arrow">›</span></div>':'')+
+      (u.name==='钱'?'<div class="row" id="mTrash"><div class="row-main"><div class="row-name">存储清理</div><div class="row-sub">清理没人用的图片</div></div><span class="arrow">›</span></div>':'')+
       (u.name==='钱'?'<div class="row" id="mAcc"><div class="row-main"><div class="row-name">账号列表</div></div><span class="arrow">›</span></div>':'')+
       '<div class="row" id="mAbout"><div class="row-main"><div class="row-name">关于</div><div class="row-sub">'+(u.name==='钱'?'修改班级介绍':'班级介绍')+'</div></div><span class="arrow">›</span></div>'+
       '</div><div class="page-hd">其他</div><div class="list">'+
@@ -1198,6 +1391,7 @@
     meSig=sig;box.setAttribute('data-ready','1');
     $('mAvatar').onclick=openAvatar;$('mRename').onclick=openRename;$('mPass').onclick=openPass;
     if($('mCover'))$('mCover').onclick=openCover;
+    if($('mTrash'))$('mTrash').onclick=openTrash;
     if($('mAcc'))$('mAcc').onclick=openAccounts;
     if($('mAbout'))$('mAbout').onclick=openAbout;
     $('mPosts').onclick=openMyPosts;
