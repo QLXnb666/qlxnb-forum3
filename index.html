@@ -46,8 +46,10 @@
   #momentsBox{background:#ededed;}
   #myPostsBox{background:#ededed;min-height:100%;padding-bottom:10px;}
   .my-hd{padding:10px 14px;background:#fff;color:#888;font-size:13px;border-bottom:1px solid #e6e6e6;}
-  .mom-cover{height:190px;background:linear-gradient(135deg,#6a8caf,#2b5c8f);position:relative;overflow:hidden;}
-  .mom-cover:after{content:'朋友圈';position:absolute;right:16px;bottom:12px;font-size:26px;font-weight:700;color:rgba(255,255,255,.85);letter-spacing:4px;text-shadow:0 1px 3px rgba(0,0,0,.2);}
+  .mom-cover{height:190px;background:linear-gradient(135deg,#6a8caf,#2b5c8f);background-size:cover;background-position:center;background-repeat:no-repeat;position:relative;overflow:hidden;}
+  /* 换成图片后，底部压一条暗渐变，保证「朋友圈」三个字看得清 */
+  .mom-cover.has-img:before{content:'';position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(to top,rgba(0,0,0,.4),rgba(0,0,0,0));}
+  .mom-cover:after{content:'朋友圈';position:absolute;right:16px;bottom:12px;font-size:26px;font-weight:700;color:rgba(255,255,255,.85);letter-spacing:4px;text-shadow:0 1px 3px rgba(0,0,0,.2);z-index:1;}
   .mom-cover.mine:after{content:'我的朋友圈';font-size:21px;letter-spacing:2px;}
   .mom{display:flex;background:#fff;padding:14px 12px;border-bottom:1px solid #e6e6e6;}
   .m-body{flex:1;min-width:0;}
@@ -158,6 +160,13 @@
   .sheet.ask{max-width:300px;padding:20px 16px 16px;}
   .sheet.ask h3{margin:0 0 16px;font-size:16px;}
   .sheet.ask .ok,.sheet.ask .cancel{padding:10px;}
+  /* 换朋友圈背景图 */
+  .cv-prev{position:relative;height:152px;border-radius:9px;overflow:hidden;margin:0 0 14px;background:linear-gradient(135deg,#6a8caf,#2b5c8f);background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid #e6e6e6;}
+  .cv-prev:before{content:'';position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(to top,rgba(0,0,0,.35),rgba(0,0,0,0));}
+  .cv-prev span{position:absolute;right:12px;bottom:8px;font-size:20px;font-weight:700;color:rgba(255,255,255,.9);letter-spacing:3px;text-shadow:0 1px 3px rgba(0,0,0,.25);}
+  .cv-pick{display:block;width:100%;border:1px solid #d8e0e8;background:#eef3f8;color:#2b5c8f;border-radius:7px;padding:10px;font-size:14px;margin-bottom:8px;font-family:inherit;cursor:pointer;}
+  .cv-pick.gray{background:#f7f7f7;border-color:#e2e2e2;color:#777;}
+  .cv-pick:active{opacity:.7;}
   .sheet .ok{width:100%;background:#2b5c8f;color:#fff;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:4px;}
   .sheet .cancel{width:100%;background:#f0f0f0;color:#555;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:8px;}
   .acc-row{display:flex;align-items:center;padding:10px 2px;border-bottom:1px solid #e2e2e2;}
@@ -324,6 +333,31 @@
   function getLiked(){try{return JSON.parse(localStorage.getItem(KEY_LIKED)||'[]');}catch(e){return [];}}
   function isLiked(id){return getLiked().indexOf(String(id))>=0;}
   var momPosts=[];
+  // 朋友圈顶部背景图：全站共用一张，存在 app_settings 的 moments_cover 里（空 = 默认渐变）
+  var coverUrl='', coverAt=0, coverLoading=null;
+  var COVER_FILE='moments_cover.jpg';
+  function ensureCover(force){
+    if(!force&&coverAt&&Date.now()-coverAt<60000)return Promise.resolve(coverUrl);
+    if(coverLoading&&!force)return coverLoading;
+    coverLoading=sb('app_settings?select=value&key=eq.moments_cover&limit=1').then(function(rows){
+      coverUrl=(rows&&rows[0]&&rows[0].value)||'';
+      coverAt=Date.now();coverLoading=null;return coverUrl;
+    }).catch(function(){coverAt=Date.now();coverLoading=null;return coverUrl;});
+    return coverLoading;
+  }
+  function coverHtml(extra){
+    var cls='mom-cover'+(extra?(' '+extra):'')+(coverUrl?' has-img':'');
+    return '<div class="'+cls+'"'+(coverUrl?(' style="background-image:url(\''+esc(coverUrl)+'\')"'):'')+'></div>';
+  }
+  // 换完图就地刷新已经渲染出来的封面，不用整页重绘
+  function applyCover(){
+    var els=document.querySelectorAll('.mom-cover');
+    for(var i=0;i<els.length;i++){
+      var el=els[i];
+      if(coverUrl){el.style.backgroundImage='url("'+coverUrl+'")';el.classList.add('has-img');}
+      else{el.style.backgroundImage='';el.classList.remove('has-img');}
+    }
+  }
   function momCardHtml(r,u){
     var imgs=r.images||[];
     var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){return '<div class="mi"><div class="mi-in"><img src="'+esc(url)+'" data-full="'+esc(url)+'" alt=""></div></div>';}).join('')+'</div>'):'';
@@ -353,12 +387,12 @@
     var ready=box.getAttribute('data-ready')==='1';
     if(ready&&!force&&Date.now()-lastMomFetch<60000)return;   // 一分钟内点来点去不再重复请求
     lastMomFetch=Date.now();
-    if(!ready)box.innerHTML='<div class="mom-cover"></div><div class="m-state">加载中…</div>';
+    if(!ready)box.innerHTML=coverHtml()+'<div class="m-state">加载中…</div>';
     var panel=$('p-moments'),keep=panel?panel.scrollTop:0;
-    loadUsers().then(function(){
+    Promise.all([loadUsers(),ensureCover()]).then(function(){
       return sb('posts?select=id,author,content,images,likes,comments,created_at&author=neq.__ABOUT__&order=created_at.desc&limit=100');
     }).then(function(rows){
-      var cover='<div class="mom-cover"></div>';
+      var cover=coverHtml();
       if(!u){box.removeAttribute('data-ready');box.innerHTML=cover+'<div class="m-state"><svg class="ic-ill" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>请登录后再看朋友圈哦！<br><button class="btn" id="mLogin">去登录</button></div>';$('mLogin').onclick=openLogin;return;}
       momPosts=rows||[];
       if(!momPosts.length){
@@ -375,7 +409,7 @@
       if(panel)panel.scrollTop=keep;
     }).catch(function(e){
       if(ready)return;
-      box.innerHTML='<div class="mom-cover"></div><div class="m-state">加载失败：'+esc(e.message)+'<br><button class="btn" id="mRetry">重试</button></div>';
+      box.innerHTML=coverHtml()+'<div class="m-state">加载失败：'+esc(e.message)+'<br><button class="btn" id="mRetry">重试</button></div>';
       $('mRetry').onclick=loadMoments;
     });
   }
@@ -384,12 +418,12 @@
     var box=$('myPostsBox');var u=readUser();
     if(!u){loginWall(box,'我的朋友圈');return;}
     box.innerHTML='<div class="m-state">加载中…</div>';
-    loadUsers().then(function(){
+    Promise.all([loadUsers(),ensureCover()]).then(function(){
       return sb('posts?select=id,author,content,images,likes,comments,created_at&author='+eq(u.name)+'&order=created_at.desc&limit=100');
     }).then(function(rows){
       momPosts=rows||[];
-      if(!momPosts.length){box.innerHTML='<div class="mom-cover mine"></div><div class="m-state">你还没有发过动态<br>去朋友圈发一条吧</div>';return;}
-      box.innerHTML='<div class="mom-cover mine"></div><div class="my-hd">我发的动态 · 共 '+momPosts.length+' 条</div>'+momPosts.map(function(r){return momCardHtml(r,u);}).join('');
+      if(!momPosts.length){box.innerHTML=coverHtml('mine')+'<div class="m-state">你还没有发过动态<br>去朋友圈发一条吧</div>';return;}
+      box.innerHTML=coverHtml('mine')+'<div class="my-hd">我发的动态 · 共 '+momPosts.length+' 条</div>'+momPosts.map(function(r){return momCardHtml(r,u);}).join('');
       bindMoments(box,u);
     }).catch(function(e){
       box.innerHTML='<div class="m-state">加载失败：'+esc(e.message)+'<br><button class="btn" id="mpRetry">重试</button></div>';
@@ -1086,6 +1120,76 @@
     }
   }
 
+  // ---------- 朋友圈背景图（全站共用一张，只有「钱」能换）----------
+  function deleteCoverFile(){
+    return fetch(IMG_BUCKET+COVER_FILE,{method:'DELETE',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}}).catch(function(){});
+  }
+  function uploadCover(blob){
+    // 固定文件名 + x-upsert：新图直接盖掉旧图，存储里永远只有这一张
+    return fetch(IMG_BUCKET+COVER_FILE,{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':blob.type||'image/jpeg','x-upsert':'true','cache-control':'max-age=31536000'},body:blob})
+      .then(function(r){if(!r.ok)throw new Error('上传失败 '+r.status);return SUPA+'/storage/v1/object/public/post-images/'+COVER_FILE;});
+  }
+  function saveCoverSetting(value){
+    return sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({key:'moments_cover',value:value,updated_at:new Date().toISOString()})});
+  }
+  function openCover(){
+    var u=readUser();
+    if(!u){toast('请先登录');return;}
+    if(u.name!=='钱'){toast('只有「钱」能换背景图');return;}
+    var picked=null, reset=false, dirty=false;
+    openSheet('<h3>朋友圈背景图</h3>'+
+      '<div class="cv-prev" id="cvPrev"><span>朋友圈</span></div>'+
+      '<button class="cv-pick" id="cvPick">＋ 从相册选一张</button>'+
+      '<button class="cv-pick gray" id="cvReset">恢复默认渐变</button>'+
+      '<button class="ok" id="cvOk">保存并应用</button>'+
+      '<button class="cancel" id="cvCancel">取消</button>');
+    function paint(){
+      var p=$('cvPrev');if(!p)return;
+      var img=picked?picked.preview:(reset?'':coverUrl);
+      if(img)p.style.backgroundImage='url("'+img+'")';
+      else p.style.backgroundImage='';
+    }
+    paint();
+    var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+    inp.style.display='none';document.body.appendChild(inp);   // 挂到文档里，部分手机浏览器才认 click
+    inp.onchange=function(){
+      var f=inp.files&&inp.files[0];if(!f)return;inp.value='';
+      toast('正在压缩…');
+      compressTo(f,1080,0.82,true).then(function(blob){
+        if(!blob)return;
+        picked={blob:blob,preview:URL.createObjectURL(blob)};
+        reset=false;dirty=true;paint();
+        toast('已选好（'+Math.round(blob.size/1024)+'KB），点保存生效');
+      });
+    };
+    $('cvPick').onclick=function(){inp.click();};
+    $('cvReset').onclick=function(){picked=null;reset=true;dirty=true;paint();};
+    $('cvCancel').onclick=closeSheet;
+    $('cvOk').onclick=function(){
+      if(!dirty){closeSheet();return;}
+      var btn=this;btn.disabled=true;btn.textContent='保存中…';
+      var job;
+      if(picked){
+        job=uploadCover(picked.blob).then(function(base){
+          var url=base+'?v='+Date.now();
+          return saveCoverSetting(url).then(function(){coverUrl=url;});
+        });
+      }else{
+        // 恢复默认：连存储里的图一起删掉，不占空间
+        job=deleteCoverFile().then(function(){return saveCoverSetting('');}).then(function(){coverUrl='';});
+      }
+      job.then(function(){
+        coverAt=Date.now();
+        applyCover();
+        closeSheet();
+        toast('背景图已更新');
+      }).catch(function(e){
+        btn.disabled=false;btn.textContent='保存并应用';
+        toast('保存失败：'+e.message);
+      });
+    };
+  }
+
   // ---------- 我的 ----------
   function refreshCurrentTab(){
     var tab=document.body.className.replace('tab-','');
@@ -1112,6 +1216,7 @@
       '<div class="row" id="mAvatar"><div class="row-main"><div class="row-name">修改头像</div></div><span class="arrow">›</span></div>'+
       '<div class="row" id="mRename"><div class="row-main"><div class="row-name">修改昵称</div></div><span class="arrow">›</span></div>'+
       '<div class="row" id="mPass"><div class="row-main"><div class="row-name">修改密码</div></div><span class="arrow">›</span></div>'+
+      (u.name==='钱'?'<div class="row" id="mCover"><div class="row-main"><div class="row-name">朋友圈背景图</div></div><span class="arrow">›</span></div>':'')+
       (u.name==='钱'?'<div class="row" id="mAcc"><div class="row-main"><div class="row-name">账号列表</div></div><span class="arrow">›</span></div>':'')+
       '<div class="row" id="mAbout"><div class="row-main"><div class="row-name">关于</div><div class="row-sub">'+(u.name==='钱'?'修改班级介绍':'班级介绍')+'</div></div><span class="arrow">›</span></div>'+
       '</div><div class="page-hd">其他</div><div class="list">'+
@@ -1119,6 +1224,7 @@
       '<div class="row" id="mLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div></div>';
     meSig=sig;box.setAttribute('data-ready','1');
     $('mAvatar').onclick=openAvatar;$('mRename').onclick=openRename;$('mPass').onclick=openPass;
+    if($('mCover'))$('mCover').onclick=openCover;
     if($('mAcc'))$('mAcc').onclick=openAccounts;
     if($('mAbout'))$('mAbout').onclick=openAbout;
     $('mPosts').onclick=openMyPosts;
