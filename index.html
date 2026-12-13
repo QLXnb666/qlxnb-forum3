@@ -146,7 +146,7 @@
   #webView{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;z-index:200;background:#fff;display:flex;flex-direction:column;}
   #webView[hidden]{display:none;}
   .wv-bar{flex:none;display:flex;align-items:center;gap:4px;background:#f5f7fa;border-bottom:1px solid #e4e8ee;padding:6px 6px;padding-top:calc(6px + env(safe-area-inset-top));}
-  #wvClose{flex:none;border:0;background:transparent;color:#2b5c8f;font-size:14px;line-height:1;padding:8px 6px;cursor:pointer;white-space:nowrap;}
+  #wvClose{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#2b5c8f;font-size:20px;line-height:1;padding:0;cursor:pointer;white-space:nowrap;}
   #wvHost{flex:1;min-width:30px;font-size:13px;color:#4a5566;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
   .wv-body{flex:1;position:relative;overflow:hidden;background:#fff;}
   #wvFrame{display:block;width:100%;height:100%;border:0;background:#fff;transform-origin:top left;}
@@ -399,7 +399,7 @@
 </div>
 <div id="webView" hidden>
   <div class="wv-bar">
-    <button id="wvClose" aria-label="退出">✕ 退出</button>
+    <button id="wvClose" aria-label="退出">✕</button>
     <div id="wvHost">网页</div>
   </div>
   <div class="wv-body">
@@ -484,7 +484,6 @@
     fr.src=url;wvImgMode=false;
     if(wv)wv.classList.remove('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=true;
-    var zt=document.querySelector('#webView .wv-zoom');if(zt)zt.style.display='flex';
     wvApplyZoom();setTimeout(wvApplyZoom,80);
   }
   // 点开图片：全屏黑底，双指捏合/双击缩放、单指拖动，左上角一个叉
@@ -495,43 +494,21 @@
     wvShowImage(url);
     try{history.pushState({wv:1},'');}catch(e){}
   }
-  // 消息里的链接：直接用系统浏览器打开（App 走原生，浏览器走新标签页）
+  // 消息里的链接：不跳出应用。App 里用壳自带的 WebView 打开，普通浏览器里用应用内网页层打开
   function openExternal(url){
-    if(window.QLXFile&&QLXFile.openExternal){
-      try{if(QLXFile.openExternal(url))return;}catch(e){}
+    if(window.QLXFile&&QLXFile.openWebView){
+      try{if(QLXFile.openWebView(url))return;}catch(e){}
     }
-    var w=null;
-    try{w=window.open(url,'_blank','noopener');}catch(e){}
-    if(w)return;
-    try{
-      var a=document.createElement('a');
-      a.href=url;a.target='_blank';a.rel='noopener noreferrer';
-      a.style.position='fixed';a.style.left='-9999px';a.style.top='0';
-      document.body.appendChild(a);a.click();
-      setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1200);
-    }catch(e2){}
+    openWebView(url);
   }
   function openWebView(url){
     var wv=$('webView'),fr=$('wvFrame'),im=$('wvImg');if(!wv||!fr||!im)return;
     var host='';try{host=new URL(url,location.href).hostname.replace(/^www\./,'');}catch(e){}
     $('wvHost').textContent=host||'网页';
     wvUrl=url;wvZoom=1;wv.hidden=false;
-    var seq=++wvSeq;
-    if(wvIsImage(url)){wvShowImage(url);}
-    else if(/\.(html?|xhtml|pdf|txt|xml|json)(?:$|[?#])/i.test(url)){wvShowPage(url);}
-    else{
-      // 有些图片地址没有扩展名（比如 img.php），先试着当图片加载，成功就用图片查看器
-      var probe=new Image(),done=false;
-      var fin=function(ok){
-        if(done)return;done=true;clearTimeout(timer);
-        if(seq!==wvSeq)return;
-        if(ok)wvShowImage(url);else wvShowPage(url);
-      };
-      var timer=setTimeout(function(){fin(false);},2500);
-      probe.onload=function(){fin(true);};
-      probe.onerror=function(){fin(false);};
-      probe.src=url;
-    }
+    ++wvSeq;
+    // 有图片后缀的直接进手势查看器，其余都当网页在壳内加载
+    if(wvIsImage(url))wvShowImage(url);else wvShowPage(url);
     try{history.pushState({wv:1},'');}catch(e){}
   }
   function closeWebView(fromPop){
@@ -627,7 +604,7 @@
       e.preventDefault();e.stopPropagation();
       var href=a.getAttribute('href')||'';
       if(!/^https?:\/\//i.test(href))return;
-      // 直链视频直接全屏播放，其余一律交给系统浏览器
+      // 直链视频直接全屏播放，其余在应用内打开网页
       if(/\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(href)){openVideo(href);return;}
       openExternal(href);
     },true);
