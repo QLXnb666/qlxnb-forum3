@@ -1458,6 +1458,7 @@
   // 轮询只补新消息，不重载整个列表，滑动位置不会被打乱
   function pollNew(){
     if(!curPeer)return;
+    if(document.hidden)return;          // 退到后台就不再轮询，省流量省电
     if(!msgList.length){loadMessages(true);return;}
     fetchMsgs('newer',50).then(function(rows){
       if(!rows.length)return;
@@ -1615,14 +1616,14 @@
         '<span class="vplay"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h3.5v14H7z M13.5 5H17v14h-3.5z"/></svg></span>'+
         '<span class="vdur">'+dur+'</span></div>';
     }else if(isImg){
-      body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="" decoding="async"></div>';
+      body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="" loading="lazy" decoding="async"></div>';
     }else if(isFile){
       var fname=m.file_name||'文件';
       var fsz=Number(m.file_size)||0;
       var fkind=fileKind(fname,m.file_url);
       if(fkind==='img'){
         fileImg=true;
-        body='<div class="bimg" data-full="'+esc(m.file_url)+'"><img src="'+esc(m.file_url)+'" alt="" decoding="async"></div>';
+        body='<div class="bimg" data-full="'+esc(m.file_url)+'"><img src="'+esc(m.file_url)+'" alt="" loading="lazy" decoding="async"></div>';
       }else if(fkind==='vid'){
         isVid=true;
         body='<div class="bvideo" data-src="'+esc(m.file_url)+'">'+
@@ -1777,6 +1778,12 @@
   }
   function renderMsgs(mode){
     var u=readUser();var box=$('msgsBox');if(!box)return;
+    // 聊得久了消息会越堆越多，光留 DOM 就会一直吃内存：超过 600 条只保留最近 300 条
+    if(msgList.length>600){
+      msgList=msgList.slice(-300);
+      domCount=0;domIds=[];
+      mode='bottom';
+    }
     // 新消息只在末尾插入，已有气泡一个都不重建（老消息很多时不再整屏重绘）
     if((mode==='keep'||mode==='bottom')&&domCount>0&&msgList.length>domCount&&
        msgList[domCount-1]&&String(msgList[domCount-1].id)===domIds[domCount-1]){
@@ -2994,18 +3001,7 @@
   })();
 
   ensureCover();                     // 开机就把封面取好，进朋友圈时不再先闪一下渐变
-  switchTab('chat');   // 首页改为「消息」
-  // 上次停在哪个会话就回到哪，别因为去浏览器、切后台回来又掉回列表
-  (function(){
-    try{
-      var u=readUser();if(!u)return;
-      var lr=localStorage.getItem('cg3z_last_room');
-      if(!lr)return;
-      setTimeout(function(){
-        try{if(!curPeer)openRoom(lr);}catch(e){}
-      },120);
-    }catch(e){}
-  })();
+  switchTab('chat');   // 每次打开都停在「消息」，不自动钻进上次的群
 })();
 </script>
 </body>
