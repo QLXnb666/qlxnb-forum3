@@ -142,16 +142,19 @@
   /* 消息里的链接：主题蓝，点一下在应用内打开 */
   .msg-link{color:#2b5c8f;text-decoration:underline;text-underline-offset:2px;word-break:break-all;}
   .msg-link:active{opacity:.6;}
-  /* 应用内网页：全屏盖住，顶部一条返回栏 */
-  #webView{position:fixed;inset:0;z-index:200;background:#fff;display:flex;flex-direction:column;}
+  /* 应用内网页：铺满整个屏幕，顶部返回栏 + 缩放按钮 */
+  #webView{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;z-index:200;background:#fff;display:flex;flex-direction:column;}
   #webView[hidden]{display:none;}
-  .wv-bar{flex:none;display:flex;align-items:center;gap:6px;background:#f5f7fa;border-bottom:1px solid #e4e8ee;padding:8px 8px;padding-top:calc(8px + env(safe-area-inset-top));}
-  #wvClose{flex:none;width:34px;height:32px;border:0;background:transparent;color:#4a5566;font-size:20px;line-height:1;cursor:pointer;}
-  #wvHost{flex:1;min-width:0;font-size:13px;color:#4a5566;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
-  #wvOpen{flex:none;border:0;background:transparent;color:#2b5c8f;font-size:13px;padding:6px 4px;cursor:pointer;}
+  .wv-bar{flex:none;display:flex;align-items:center;gap:4px;background:#f5f7fa;border-bottom:1px solid #e4e8ee;padding:8px 6px;padding-top:calc(8px + env(safe-area-inset-top));}
+  #wvClose{flex:none;width:32px;height:32px;border:0;background:transparent;color:#4a5566;font-size:20px;line-height:1;cursor:pointer;}
+  #wvHost{flex:1;min-width:30px;font-size:13px;color:#4a5566;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
+  .wv-zoom{flex:none;display:flex;align-items:center;background:#fff;border:1px solid #dfe3e9;border-radius:7px;overflow:hidden;}
+  .wv-zoom button{border:0;background:transparent;color:#4a5566;font-size:15px;line-height:1;width:26px;height:30px;cursor:pointer;padding:0;}
+  .wv-zoom button:active{background:#eef1f5;}
+  .wv-zoom span{font-size:11px;color:#6b7686;min-width:34px;text-align:center;}
+  #wvOpen{flex:none;border:0;background:transparent;color:#2b5c8f;font-size:12px;padding:6px 2px;cursor:pointer;white-space:nowrap;}
   .wv-body{flex:1;position:relative;overflow:hidden;background:#fff;}
-  #wvFrame{display:block;width:100%;height:100%;border:0;background:#fff;}
-  #wvTip{position:absolute;left:0;right:0;bottom:0;padding:7px 12px calc(7px + env(safe-area-inset-bottom));background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.45;text-align:center;transition:opacity .4s;}
+  #wvFrame{display:block;width:100%;height:100%;border:0;background:#fff;transform-origin:top left;}
   .bubble-row .avatar[data-mention]{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
   .bubble-row .avatar[data-mention]:active{opacity:.55;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
@@ -338,11 +341,15 @@
   <div class="wv-bar">
     <button id="wvClose" aria-label="关闭">✕</button>
     <div id="wvHost">网页</div>
+    <div class="wv-zoom">
+      <button id="wvMinus" aria-label="缩小">−</button>
+      <span id="wvZoomVal">100%</span>
+      <button id="wvPlus" aria-label="放大">＋</button>
+    </div>
     <button id="wvOpen">浏览器打开</button>
   </div>
   <div class="wv-body">
     <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
-    <div id="wvTip">若页面空白，说明该网站不允许被内嵌，请点右上角「浏览器打开」</div>
   </div>
 </div>
 
@@ -371,25 +378,44 @@
   function saveUser(u){try{localStorage.setItem(KEY_USER,JSON.stringify(u));}catch(e){}}
   function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(function(){t.hidden=true;},1800);}
   function hideToast(){var t=$('toast');if(t){clearTimeout(t._t);t.hidden=true;}}
-  // 应用内打开网页：盖一层全屏 iframe，顶部可返回或改用系统浏览器
-  var wvUrl='';
+  // 应用内打开网页：全屏 iframe，顶部可返回 / 缩放 / 改用系统浏览器
+  var wvUrl='',wvZoom=1;
+  function wvApplyZoom(){
+    var body=document.querySelector('#webView .wv-body'),fr=$('wvFrame');
+    if(!body||!fr)return;
+    var w=body.clientWidth||1,h=body.clientHeight||1;
+    // 页面按“窄一点/宽一点”的视口重新排版，再整体缩放回去，字就跟着变大变小
+    fr.style.width=(w/wvZoom)+'px';
+    fr.style.height=(h/wvZoom)+'px';
+    fr.style.transform='scale('+wvZoom+')';
+    var v=$('wvZoomVal');if(v)v.textContent=Math.round(wvZoom*100)+'%';
+  }
+  function wvSetZoom(z){
+    wvZoom=Math.min(2,Math.max(0.75,Math.round(z*100)/100));
+    wvApplyZoom();
+  }
   function openWebView(url){
     var wv=$('webView'),fr=$('wvFrame');if(!wv||!fr)return;
     var host='网页';try{host=new URL(url,location.href).hostname.replace(/^www\./,'');}catch(e){}
     $('wvHost').textContent=host;
-    wvUrl=url;fr.src=url;wv.hidden=false;
+    wvUrl=url;wvZoom=1;wv.hidden=false;fr.src=url;
+    wvApplyZoom();setTimeout(wvApplyZoom,80);
     try{history.pushState({wv:1},'');}catch(e){}
-    var tip=$('wvTip');if(tip){tip.style.opacity='1';clearTimeout(tip._t);tip._t=setTimeout(function(){tip.style.opacity='0';},6000);}
   }
   function closeWebView(fromPop){
     var wv=$('webView');if(!wv||wv.hidden)return;
-    wv.hidden=true;$('wvFrame').src='about:blank';wvUrl='';
+    wv.hidden=true;$('wvFrame').src='about:blank';wvUrl='';wvZoom=1;
     if(!fromPop){try{if(history.state&&history.state.wv)history.back();}catch(e){}}
   }
   (function(){
     var wv=$('webView');if(!wv)return;
     $('wvClose').onclick=function(){closeWebView(false);};
     $('wvOpen').onclick=function(){if(!wvUrl)return;try{window.open(wvUrl,'_blank','noopener');}catch(e){toast('打开失败，可长按链接复制到浏览器');}};
+    $('wvMinus').onclick=function(){wvSetZoom(wvZoom-0.25);};
+    $('wvPlus').onclick=function(){wvSetZoom(wvZoom+0.25);};
+    $('wvZoomVal').onclick=function(){wvSetZoom(1);};
+    window.addEventListener('resize',function(){if(wv&&!wv.hidden)wvApplyZoom();});
+    window.addEventListener('orientationchange',function(){setTimeout(function(){if(wv&&!wv.hidden)wvApplyZoom();},250);});
     window.addEventListener('popstate',function(){if(wv&&!wv.hidden)closeWebView(true);});
     // 点消息里的链接：拦下来在应用内打开，别把整个页面跳走
     document.addEventListener('click',function(e){
