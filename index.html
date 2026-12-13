@@ -139,6 +139,19 @@
   .recall.qhl{color:#2b5c8f;}
   /* @ 提及：主题蓝，一眼看出艾特了谁 */
   .mention{color:#2b5c8f;font-weight:600;}
+  /* 消息里的链接：主题蓝，点一下在应用内打开 */
+  .msg-link{color:#2b5c8f;text-decoration:underline;text-underline-offset:2px;word-break:break-all;}
+  .msg-link:active{opacity:.6;}
+  /* 应用内网页：全屏盖住，顶部一条返回栏 */
+  #webView{position:fixed;inset:0;z-index:200;background:#fff;display:flex;flex-direction:column;}
+  #webView[hidden]{display:none;}
+  .wv-bar{flex:none;display:flex;align-items:center;gap:6px;background:#f5f7fa;border-bottom:1px solid #e4e8ee;padding:8px 8px;padding-top:calc(8px + env(safe-area-inset-top));}
+  #wvClose{flex:none;width:34px;height:32px;border:0;background:transparent;color:#4a5566;font-size:20px;line-height:1;cursor:pointer;}
+  #wvHost{flex:1;min-width:0;font-size:13px;color:#4a5566;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
+  #wvOpen{flex:none;border:0;background:transparent;color:#2b5c8f;font-size:13px;padding:6px 4px;cursor:pointer;}
+  .wv-body{flex:1;position:relative;overflow:hidden;background:#fff;}
+  #wvFrame{display:block;width:100%;height:100%;border:0;background:#fff;}
+  #wvTip{position:absolute;left:0;right:0;bottom:0;padding:7px 12px calc(7px + env(safe-area-inset-bottom));background:rgba(0,0,0,.62);color:#fff;font-size:12px;line-height:1.45;text-align:center;transition:opacity .4s;}
   .bubble-row .avatar[data-mention]{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
   .bubble-row .avatar[data-mention]:active{opacity:.55;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
@@ -321,6 +334,17 @@
 <div id="sheetMask" hidden><div class="sheet" id="sheet"></div></div>
 <div id="lightbox" hidden><span id="lbBack">‹</span><img id="lightboxImg" alt="图片"><div id="lbBar"><a id="lbDl" href="#" download><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></a></div></div>
 <div class="toast" id="toast" hidden></div>
+<div id="webView" hidden>
+  <div class="wv-bar">
+    <button id="wvClose" aria-label="关闭">✕</button>
+    <div id="wvHost">网页</div>
+    <button id="wvOpen">浏览器打开</button>
+  </div>
+  <div class="wv-body">
+    <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
+    <div id="wvTip">若页面空白，说明该网站不允许被内嵌，请点右上角「浏览器打开」</div>
+  </div>
+</div>
 
 <!-- Supabase 官方 JS SDK：仅用于 Realtime 长连接收消息，走 CDN 不入库 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -347,6 +371,35 @@
   function saveUser(u){try{localStorage.setItem(KEY_USER,JSON.stringify(u));}catch(e){}}
   function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(function(){t.hidden=true;},1800);}
   function hideToast(){var t=$('toast');if(t){clearTimeout(t._t);t.hidden=true;}}
+  // 应用内打开网页：盖一层全屏 iframe，顶部可返回或改用系统浏览器
+  var wvUrl='';
+  function openWebView(url){
+    var wv=$('webView'),fr=$('wvFrame');if(!wv||!fr)return;
+    var host='网页';try{host=new URL(url,location.href).hostname.replace(/^www\./,'');}catch(e){}
+    $('wvHost').textContent=host;
+    wvUrl=url;fr.src=url;wv.hidden=false;
+    try{history.pushState({wv:1},'');}catch(e){}
+    var tip=$('wvTip');if(tip){tip.style.opacity='1';clearTimeout(tip._t);tip._t=setTimeout(function(){tip.style.opacity='0';},6000);}
+  }
+  function closeWebView(fromPop){
+    var wv=$('webView');if(!wv||wv.hidden)return;
+    wv.hidden=true;$('wvFrame').src='about:blank';wvUrl='';
+    if(!fromPop){try{if(history.state&&history.state.wv)history.back();}catch(e){}}
+  }
+  (function(){
+    var wv=$('webView');if(!wv)return;
+    $('wvClose').onclick=function(){closeWebView(false);};
+    $('wvOpen').onclick=function(){if(!wvUrl)return;try{window.open(wvUrl,'_blank','noopener');}catch(e){toast('打开失败，可长按链接复制到浏览器');}};
+    window.addEventListener('popstate',function(){if(wv&&!wv.hidden)closeWebView(true);});
+    // 点消息里的链接：拦下来在应用内打开，别把整个页面跳走
+    document.addEventListener('click',function(e){
+      var a=e.target&&e.target.closest?e.target.closest('a.msg-link'):null;
+      if(!a)return;
+      e.preventDefault();e.stopPropagation();
+      var href=a.getAttribute('href')||'';
+      if(/^https?:\/\//i.test(href))openWebView(href);
+    },true);
+  })();
   // 收起输入法：光标一闪一闪的等待输入状态，点引用跳转时不该把它唤起来
   function kbFocused(){
     var a=document.activeElement;
@@ -487,7 +540,7 @@
     var canDel=(r.author===u.name)||isAdmin(u.name);
     return '<div class="mom" data-id="'+esc(r.id)+'">'+avatarHtml(r.author,42)+'<div class="m-body">'+
       '<div class="m-name">'+esc(r.author)+(isAdmin(r.author)?'<span class="m-tag"> [管理员]</span>':'')+'</div>'+
-      (r.content?('<div class="m-text">'+esc(r.content)+'</div>'):'')+
+      (r.content?('<div class="m-text">'+fmtText(r.content)+'</div>'):'')+
       imgsHtml+
       '<div class="m-time">'+esc(fmtTime(r.created_at))+'</div>'+
       '<div class="m-actbar">'+
@@ -1091,13 +1144,24 @@
   }
   var DL_SVG='<svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg>';
   // 正文里的 @昵称 高亮成蓝色；只认真实存在的昵称和「所有人」，避免把邮箱之类误标
+  // 链接：http(s):// 或 www. 开头才认；句尾的中英文标点不并进链接里
+  function linkify(s){
+    return s.replace(/(^|[^A-Za-z0-9_\/.-])((?:https?:\/\/|www\.)[A-Za-z0-9\-._~:\/?#\[\]@!$&()*+,;=%]+)/gi,function(all,pre,url){
+      var tail='';
+      while(url&&/[.,:!?，。；：！？、)\]}】》"'”’]$/.test(url)){tail=url.slice(-1)+tail;url=url.slice(0,-1);}
+      if(!url)return all;
+      var href=/^https?:\/\//i.test(url)?url:'https://'+url;
+      return pre+'<a class="msg-link" href="'+href+'" target="_blank" rel="noopener noreferrer">'+url+'</a>'+tail;
+    });
+  }
   function fmtText(txt){
     var s=esc(txt==null?'':txt);
     // @昵称 只有对应账号真实存在时才标成主题蓝；手打的、或用户已被删除的，保持普通文字
-    return s.replace(/(^|[^A-Za-z0-9._-])@([^\s\u00a0\u3000@&<>，。！？、；：,.:;!?]{1,20})/g,function(all,pre,name){
+    s=s.replace(/(^|[^A-Za-z0-9._\/-])@([^\s\u00a0\u3000@&<>，。！？、；：,.:;!?]{1,20})/g,function(all,pre,name){
       if(name==='所有人'||usersMap[name])return pre+'<span class="mention">@'+name+'</span>';
       return all;
     });
+    return linkify(s);
   }
   function rowHtml(m,u){
     var mine=m.sender===u.name;
