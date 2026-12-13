@@ -155,9 +155,15 @@
   .wv-body{flex:1;position:relative;overflow:hidden;background:#fff;}
   #wvFrame{display:block;width:100%;height:100%;border:0;background:#fff;transform-origin:top left;}
   #wvFrame[hidden]{display:none;}
-  /* 图片：黑底铺满，双指捏合 / 双击缩放，单指拖动 */
+  /* 图片：黑底铺满，双指捏合 / 双击缩放，单指拖动；不显示顶栏，只留一个浮动退出 */
   #wvImg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;display:block;touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .12s ease-out;}
   #wvImg[hidden]{display:none;}
+  #webView.img-mode .wv-bar{display:none;}
+  #webView.img-mode .wv-body{background:#000;}
+  #wvImgClose{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  #wvImgClose[hidden]{display:none;}
+  #wvImgOpen{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;height:34px;padding:0 13px;border:0;border-radius:17px;background:rgba(0,0,0,.45);color:#fff;font-size:12px;line-height:34px;cursor:pointer;white-space:nowrap;}
+  #wvImgOpen[hidden]{display:none;}
   .bubble-row .avatar[data-mention]{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
   .bubble-row .avatar[data-mention]:active{opacity:.55;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
@@ -353,6 +359,8 @@
   <div class="wv-body">
     <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
     <img id="wvImg" alt="" hidden>
+    <button id="wvImgClose" aria-label="退出" hidden>✕</button>
+    <button id="wvImgOpen" hidden>浏览器打开</button>
   </div>
 </div>
 
@@ -417,17 +425,22 @@
   function imgReset(){imgScale=1;imgX=0;imgY=0;imgApply();}
   var wvSeq=0;
   function wvShowImage(url){
-    var fr=$('wvFrame'),im=$('wvImg');
+    var fr=$('wvFrame'),im=$('wvImg'),wv=$('webView');
     fr.hidden=true;fr.src='about:blank';
     im.hidden=false;im.src=url;imgReset();
     wvImgMode=true;
-    var zt=document.querySelector('#webView .wv-zoom');if(zt)zt.style.display='none';
+    if(wv)wv.classList.add('img-mode');
+    var ic=$('wvImgClose');if(ic)ic.hidden=false;
+    var op=$('wvImgOpen');if(op)op.hidden=false;
   }
   function wvShowPage(url){
-    var fr=$('wvFrame'),im=$('wvImg');
+    var fr=$('wvFrame'),im=$('wvImg'),wv=$('webView');
     if(im){im.hidden=true;im.removeAttribute('src');}
     fr.hidden=false;fr.style.transform='scale(1)';
     fr.src=url;wvImgMode=false;
+    if(wv)wv.classList.remove('img-mode');
+    var ic=$('wvImgClose');if(ic)ic.hidden=true;
+    var op=$('wvImgOpen');if(op)op.hidden=true;
     var zt=document.querySelector('#webView .wv-zoom');if(zt)zt.style.display='flex';
     wvApplyZoom();setTimeout(wvApplyZoom,80);
   }
@@ -456,7 +469,9 @@
   }
   function closeWebView(fromPop){
     var wv=$('webView');if(!wv||wv.hidden)return;
-    wv.hidden=true;
+    wv.hidden=true;wv.classList.remove('img-mode');
+    var ic=$('wvImgClose');if(ic)ic.hidden=true;
+    var op=$('wvImgOpen');if(op)op.hidden=true;
     wvSeq++;
     $('wvFrame').src='about:blank';
     var im=$('wvImg');if(im){im.hidden=true;im.removeAttribute('src');}
@@ -466,6 +481,21 @@
   (function(){
     var wv=$('webView');if(!wv)return;
     $('wvClose').onclick=function(){closeWebView(false);};
+    var ic=$('wvImgClose');if(ic)ic.onclick=function(){closeWebView(false);};
+    var op=$('wvImgOpen');if(op)op.onclick=function(){
+      if(!wvUrl)return;
+      var url=wvUrl,win=null;
+      try{win=window.open(url,'_blank','noopener');}catch(e){}
+      if(!win){
+        // 部分 WebView 会拦 window.open：换成 target=_blank 的链接再点一次，交给宿主或系统浏览器
+        var a=document.createElement('a');
+        a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+        a.style.position='fixed';a.style.left='-9999px';a.style.top='0';
+        document.body.appendChild(a);
+        try{a.click();}catch(e){toast('打开失败，可长按图片复制地址');}
+        setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1200);
+      }
+    };
     $('wvMinus').onclick=function(){wvSetZoom(wvZoom-0.25);};
     $('wvPlus').onclick=function(){wvSetZoom(wvZoom+0.25);};
     $('wvZoomVal').onclick=function(){wvSetZoom(1);};
@@ -1277,7 +1307,7 @@
       while(url&&/[.,:!?，。；：！？、)\]}】》"'”’]$/.test(url)){tail=url.slice(-1)+tail;url=url.slice(0,-1);}
       if(!url)return all;
       var href=/^https?:\/\//i.test(url)?url:'https://'+url;
-      return pre+'<a class="msg-link" href="'+href+'" target="_blank" rel="noopener noreferrer">'+url+'</a>'+tail;
+      return pre+'<a class="msg-link" href="'+href+'" rel="nofollow noopener noreferrer">'+url+'</a>'+tail;
     });
   }
   function fmtText(txt){
