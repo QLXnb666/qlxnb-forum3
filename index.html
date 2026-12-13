@@ -450,6 +450,7 @@
   // 应用内打开：网页用全屏 iframe，图片用可捏合缩放的黑底查看器
   var wvUrl='',wvZoom=1,wvImgMode=false,imgScale=1,imgX=0,imgY=0;
   function wvIsImage(url){
+    if(/\.(jpe?g|png|gif|webp|avif|bmp|svg)(?:$|[?#])/i.test(url))return true;
     try{
       var p=new URL(url,location.href).pathname.toLowerCase();
       return /\.(jpe?g|png|gif|webp|avif|bmp|svg)$/.test(p);
@@ -802,11 +803,6 @@
         gt.lastTap=0;
         if(imgScale>1.2)imgReset();else{imgScale=2.5;imgX=0;imgY=0;imgApply();}
       }else gt.lastTap=now;
-    });
-    im.addEventListener('error',function(){
-      // 终归不是图片（或图片打不开）：退回网页模式，别停在黑屏
-      if(!wvImgMode||!wvUrl)return;
-      var u=wvUrl;setTimeout(function(){if(wvUrl===u&&wvImgMode)wvShowPage(u);},0);
     });
     window.addEventListener('resize',function(){if(wv&&!wv.hidden){if(wvImgMode)imgClamp();else wvApplyZoom();}});
     window.addEventListener('orientationchange',function(){setTimeout(function(){if(wv&&!wv.hidden){if(wvImgMode)imgReset();else wvApplyZoom();}},250);});
