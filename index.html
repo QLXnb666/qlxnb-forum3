@@ -158,6 +158,10 @@
   #webView.img-mode .wv-body{background:#000;}
   #wvImgClose{position:absolute;left:12px;top:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   #wvImgClose[hidden]{display:none;}
+  #wvImgTip{position:absolute;left:0;right:0;top:50%;margin-top:-56px;z-index:2;color:#fff;text-align:center;padding:0 26px;font-size:13px;line-height:1.7;}
+  #wvImgTip[hidden]{display:none;}
+  #wvImgTip b{display:block;font-size:15px;font-weight:600;margin-bottom:7px;}
+  #wvImgTip em{font-style:normal;color:rgba(255,255,255,.62);font-size:12.5px;word-break:break-all;}
   /* 视频消息：第一帧当封面，中间一个圆形播放键 */
   .bvideo{position:relative;width:210px;height:140px;border-radius:6px;overflow:hidden;background:#0d1014;cursor:pointer;-webkit-tap-highlight-color:transparent;}
   .bvideo video{display:block;width:100%;height:100%;object-fit:cover;background:#0d1014;pointer-events:none;}
@@ -412,6 +416,7 @@
   <div class="wv-body">
     <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
     <img id="wvImg" alt="" hidden>
+    <div id="wvImgTip" hidden><b>这张图片没能加载出来</b><em>可以点右下角「下载」保存到手机</em></div>
     <button id="wvImgClose" aria-label="退出" hidden>✕</button>
     <button id="wvImgDl" class="view-dl" aria-label="保存图片" hidden><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>下载</span></button>
   </div>
@@ -477,21 +482,58 @@
   }
   function imgReset(){imgScale=1;imgX=0;imgY=0;imgApply();}
   var wvSeq=0;
+  // 页面是 https 时，http 图片会被内核按“混合内容”拦掉，先换 https 试，不行再回原地址
+  function imgCandidates(url){
+    var list=[url];
+    try{
+      if(location.protocol==='https:'&&/^http:\/\//i.test(url)){
+        list=[url.replace(/^http:\/\//i,'https://'),url];
+      }
+    }catch(e){}
+    return list;
+  }
+  var imgSeq=0;
+  function loadImg(url,im){
+    var list=imgCandidates(url),seq=++imgSeq,k=0;
+    var tip=$('wvImgTip');
+    if(tip)tip.hidden=true;
+    im.hidden=false;
+    im.onerror=function(){
+      if(seq!==imgSeq)return;
+      k++;
+      if(k<list.length){im.src=list[k];return;}
+      im.hidden=true;
+      if(tip)tip.hidden=false;
+    };
+    im.onload=function(){
+      if(seq!==imgSeq)return;
+      im.hidden=false;
+      if(tip)tip.hidden=true;
+      if(list[k]&&list[k]!==url)wvUrl=list[k];   // https 成功就用它，下载也走这个地址
+    };
+    im.src=list[0];
+  }
   function wvShowImage(url){
     var fr=$('wvFrame'),im=$('wvImg'),wv=$('webView');
     fr.hidden=true;fr.src='about:blank';
-    im.hidden=false;im.src=url;imgReset();
+    imgReset();
     wvImgMode=true;
     if(wv)wv.classList.add('img-mode');
+    // 老内核可能不认 .img-mode 里的 display:none，这里直接按内联样式再兜一层
+    var bar=document.querySelector('#webView .wv-bar');if(bar)bar.style.display='none';
     var ic=$('wvImgClose');if(ic)ic.hidden=false;
     var dl=$('wvImgDl');if(dl){dl.hidden=false;dl.disabled=false;var sp=dl.querySelector('span');if(sp)sp.textContent='下载';}
+    loadImg(url,im);
   }
   function wvShowPage(url){
     var fr=$('wvFrame'),im=$('wvImg'),wv=$('webView');
     if(im){im.hidden=true;im.removeAttribute('src');}
+    imgSeq++;
+    var tip=$('wvImgTip');if(tip)tip.hidden=true;
     fr.hidden=false;fr.style.transform='scale(1)';
     fr.src=url;wvImgMode=false;
     if(wv)wv.classList.remove('img-mode');
+    var bar=document.querySelector('#webView .wv-bar');if(bar)bar.style.display='';
     var ic=$('wvImgClose');if(ic)ic.hidden=true;
     var dl=$('wvImgDl');if(dl)dl.hidden=true;
     wvApplyZoom();setTimeout(wvApplyZoom,80);
@@ -544,6 +586,9 @@
   function closeWebView(fromPop){
     var wv=$('webView');if(!wv||wv.hidden)return;
     wv.hidden=true;wv.classList.remove('img-mode');
+    var bar=document.querySelector('#webView .wv-bar');if(bar)bar.style.display='';
+    var tip=$('wvImgTip');if(tip)tip.hidden=true;
+    imgSeq++;
     var ic=$('wvImgClose');if(ic)ic.hidden=true;
     var dl=$('wvImgDl');if(dl)dl.hidden=true;
     wvSeq++;
@@ -560,7 +605,14 @@
     vvUrl=src;vv.hidden=false;
     var vd=$('vvDl');
     if(vd){vd.disabled=false;var vs=vd.querySelector('span');if(vs)vs.textContent='下载';}
-    el.src=src;
+    // https 页面里放 http 视频会被拦，先换 https，失败再回原地址
+    var vl=imgCandidates(src),vk=0;
+    el.onerror=function(){
+      vk++;
+      if(vk<vl.length){el.src=vl[vk];var p2=el.play();if(p2&&p2.catch)p2.catch(function(){});return;}
+      toast('这个视频地址加载不出来');
+    };
+    el.src=vl[0];
     try{el.currentTime=0;}catch(e){}
     var pr=el.play();if(pr&&pr.catch)pr.catch(function(){});
     try{history.pushState({vv:1},'');}catch(e){}
@@ -569,6 +621,7 @@
     var vv=$('videoView'),el=$('vvEl');if(!vv||vv.hidden)return;
     vv.hidden=true;
     try{el.pause();}catch(e){}
+    el.onerror=null;
     el.removeAttribute('src');
     try{el.load();}catch(e){}
     vvUrl='';
