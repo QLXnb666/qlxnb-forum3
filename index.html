@@ -136,13 +136,16 @@
   #msgInput.has-text~#sendBtn{display:flex;}
   /* 语音气泡：圆形播放键 + 波形 + 下方时长（参考图1） */
   .vvoice{display:flex;align-items:center;gap:10px;min-width:150px;cursor:pointer;user-select:none;}
-  .vvoice .vplay{width:40px;height:40px;flex:none;border-radius:50%;background:#a9b8cf;display:flex;align-items:center;justify-content:center;}
+  .vvoice .vplay{width:40px;height:40px;flex:none;border-radius:50%;background:#2b5c8f;display:flex;align-items:center;justify-content:center;}
   .vvoice .vplay svg{width:20px;height:20px;fill:#fff;stroke:none;}
+  .vvoice .vplay .i-pause{display:none;}
+  .vvoice.playing .vplay .i-play{display:none;}
+  .vvoice.playing .vplay .i-pause{display:block;}
   .vvoice .vmeta{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;}
   .vvoice .vwaves{display:flex;align-items:center;gap:2px;height:20px;}
-  .vvoice .vwaves i{width:3px;background:#c9d2e0;border-radius:2px;display:block;}
-  .vvoice.playing .vwaves i{-webkit-animation:vw .7s ease-in-out infinite alternate;animation:vw .7s ease-in-out infinite alternate;}
-  .vvoice .vdur{font-size:12px;color:#c8a882;line-height:1;}
+  .vvoice .vwaves i{width:3px;background:#2b5c8f;opacity:.45;border-radius:2px;display:block;}
+  .vvoice.playing .vwaves i{-webkit-animation:vw .7s ease-in-out infinite alternate;animation:vw .7s ease-in-out infinite alternate;opacity:.7;}
+  .vvoice .vdur{font-size:12px;color:#888;line-height:1;}
   @-webkit-keyframes vw{from{-webkit-transform:scaleY(.4);transform:scaleY(.4)}to{-webkit-transform:scaleY(1.25);transform:scaleY(1.25)}}
   @keyframes vw{from{transform:scaleY(.4)}to{transform:scaleY(1.25)}}
   .vwaves i:nth-child(1){height:5px}.vwaves i:nth-child(2){height:10px}.vwaves i:nth-child(3){height:16px}.vwaves i:nth-child(4){height:20px}.vwaves i:nth-child(5){height:12px}.vwaves i:nth-child(6){height:18px}.vwaves i:nth-child(7){height:9px}.vwaves i:nth-child(8){height:15px}.vwaves i:nth-child(9){height:20px}.vwaves i:nth-child(10){height:11px}.vwaves i:nth-child(11){height:16px}.vwaves i:nth-child(12){height:7px}.vwaves i:nth-child(13){height:13px}.vwaves i:nth-child(14){height:18px}.vwaves i:nth-child(15){height:8px}
@@ -166,8 +169,8 @@
   /* 旧底部条保留但永不显示 */
   #recTip{display:none!important;}
   #recOverlay{display:none!important;}
-  .bubble.voiceonly{min-width:150px;background:#3a4454;}
-  .bubble-row.mine .bubble.voiceonly{background:#3a4454;}
+  .bubble.voiceonly{min-width:150px;background:#fff;}
+  .bubble-row.mine .bubble.voiceonly{background:#dbeafe;}
 
   /* 底部 tab */
   #tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e2e2e2;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:20;}
@@ -883,7 +886,7 @@
       var dur=mm+':'+(ss<10?'0':'')+ss;
       var waves='<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
       body='<div class="vvoice" data-src="'+esc(m.audio_url)+'">'+
-        '<span class="vplay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>'+
+        '<span class="vplay"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h3.5v14H7z M13.5 5H17v14h-3.5z"/></svg></span>'+
         '<span class="vmeta"><span class="vwaves">'+waves+'</span><span class="vdur">'+dur+'</span></span></div>';
     }else if(isImg){
       body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>';
@@ -1091,7 +1094,7 @@
     for(var i=0;i<list.length;i++){if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(list[i]))return list[i];}
     return '';
   }
-  var REC_MAX=30*60; // 语音最长 30 分钟
+  var REC_MAX=30; // 语音最长 30 秒
   var rec=null, recChunks=[], recStart=0, recTimer=null, recCancel=false, recMime='', recSX=0, recSY=0;
   function recFmt(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
   function recUI(on,t){
@@ -1127,7 +1130,7 @@
         var ext=(recMime.indexOf('mp4')>=0)?'m4a':'opus';
         var blob=new Blob(recChunks,{type:recMime||('audio/'+ext)});
         recUI(false);rec=null;
-        if(dur>REC_MAX){toast('语音最长 30 分钟');return;}
+        if(dur>REC_MAX)dur=REC_MAX;
         uploadAndSendVoice(blob,ext,dur);
       };
       rec.start();
