@@ -244,6 +244,8 @@
 <div id="lightbox" hidden><span id="lbBack">‹</span><img id="lightboxImg" alt="图片"><div id="lbBar"><a id="lbDl" href="#" download><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></a></div></div>
 <div class="toast" id="toast" hidden></div>
 
+<!-- Supabase 官方 JS SDK：仅用于 Realtime 长连接收消息，走 CDN 不入库 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 (function(){
   'use strict';
@@ -258,6 +260,8 @@
   var RECV_GROUP='__GROUP__';          // 班群在 messages 表里的 receiver 标识
   var GROUP_NAME='2025级三班';          // 班群显示名
   var curPeer=null, pollTimer=null, usersMap={};
+  // Realtime 长连接：一个全局 channel 复用，按当前会话过滤消息
+  var rtClient=null, rtChannel=null, rtPeer=null;
 
   function $(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -671,7 +675,7 @@
     if(peer!==RECV_GROUP){
       sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({read:true})}).catch(function(){});
     }
-    if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
+    startRealtime(peer);
   }
   // dir: initial(最近N条,倒序) / older(比当前最旧更早,倒序) / newer(比当前最新更新,顺序)
   function fetchMsgs(dir,lim){
@@ -714,6 +718,72 @@
       msgNewest=msgList[msgList.length-1].created_at;
       renderMsgs('keep');
     }).catch(function(){});
+  }
+
+  // ---------- Realtime 长连接（替代 3 秒轮询，界面/交互零变化） ----------
+  // 一条 payload 是否属于当前聊天会话
+  function rtBelongs(row){
+    if(!curPeer||!row)return false;
+    var u=readUser();if(!u)return false;
+    if(curPeer===RECV_GROUP)return row.receiver===RECV_GROUP;
+    return (row.sender===u.name&&row.receiver===curPeer)||(row.sender===curPeer&&row.receiver===u.name);
+  }
+  // 收到实时 INSERT：按 id 去重增量追加，复用与 pollNew 相同的渲染，不打乱滑动位置
+  function rtOnInsert(row){
+    if(!rtBelongs(row))return;
+    if(!msgList.length){loadMessages(true);return;}
+    var have={};msgList.forEach(function(m){have[String(m.id)]=1;});
+    if(have[String(row.id)])return;
+    msgList.push(row);
+    msgList.sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
+    msgNewest=msgList[msgList.length-1].created_at;
+    renderMsgs('keep');
+    try{loadChatList(true);}catch(e){}
+  }
+  // 收到实时 UPDATE（撤回等）：同步本地那条消息的状态
+  function rtOnUpdate(row){
+    if(!rtBelongs(row))return;
+    for(var i=0;i<msgList.length;i++){
+      if(String(msgList[i].id)===String(row.id)){
+        msgList[i].deleted=!!row.deleted;
+        msgList[i].content=row.content;
+        msgList[i].image_url=row.image_url;
+        renderMsgs('keep');
+        break;
+      }
+    }
+  }
+  function stopRealtime(){
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}   // 清降级轮询
+    if(rtChannel){try{rtClient.removeChannel(rtChannel);}catch(e){}rtChannel=null;}
+    rtPeer=null;
+  }
+  function startRealtime(peer){
+    stopRealtime();
+    rtPeer=peer;
+    // SDK 未加载（网络/CDN 问题）时降级回原来的 3 秒轮询，保证不会收不到消息
+    if(!window.supabase||!window.supabase.createClient){
+      pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
+      return;
+    }
+    try{
+      if(!rtClient)rtClient=window.supabase.createClient(SUPA,KEY,{auth:{persistSession:false}});
+      rtChannel=rtClient.channel('msgs-'+Math.random().toString(36).slice(2))
+        .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},function(p){if(rtPeer===curPeer)rtOnInsert(p.new);})
+        .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},function(p){if(rtPeer===curPeer)rtOnUpdate(p.new);})
+        .subscribe(function(status){
+          // 连接异常时临时启用轮询兜底，恢复后关闭，做到零漏消息
+          if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+            if(!pollTimer)pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
+          }else if(status==='SUBSCRIBED'){
+            if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+          }
+        });
+    }catch(e){
+      // 初始化失败同样降级轮询
+      rtChannel=null;
+      pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
+    }
   }
   function loadOlder(){
     if(loadingOlder||noMoreOlder||!curPeer||!msgOldest)return;
@@ -869,7 +939,7 @@
       .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回';});
     };
   }
-  function closeRoom(){curPeer=null;msgList=[];if(pollTimer){clearInterval(pollTimer);pollTimer=null;}switchTab('chat');}
+  function closeRoom(){curPeer=null;msgList=[];stopRealtime();switchTab('chat');}
   function sendMessage(content,imageUrl){
     var u=readUser();if(!u||!curPeer)return;
     var peer=curPeer;
@@ -1422,7 +1492,7 @@
   function showPanel(name){['moments','chat','room','contacts','me','mypost'].forEach(function(t){var el=$('p-'+t);if(el)el.hidden=(t!==name);});}
   function openMyPosts(){
     var u=readUser();if(!u){openLogin();return;}
-    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+    stopRealtime();
     document.body.className='tab-me';
     $('topTitle').textContent='我的朋友圈';
     $('topAction').hidden=true;
@@ -1434,7 +1504,7 @@
     document.body.className='tab-'+name;var tabs=document.querySelectorAll('.tab');
     for(var i=0;i<tabs.length;i++){tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===name);}
     showPanel(name);setBack(null);$('topAction').hidden=true;
-    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+    stopRealtime();
     if(titles[name])$('topTitle').textContent=titles[name];
     if(name==='moments'){var ta=$('topAction');ta.textContent='＋';ta.hidden=false;ta.onclick=openCompose;}
     if(name==='moments')loadMoments();if(name==='chat')loadChatList();if(name==='contacts')loadContacts();if(name==='me')renderMe();
