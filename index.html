@@ -1850,7 +1850,7 @@
   function handleFileTap(el){
     var url=el.getAttribute('data-href');if(!url)return;
     var name=el.getAttribute('data-name')||'文件';
-    if(el.classList.contains('dling')){toast('正在下载…');return;}
+    if(el.classList.contains('dling'))return;   // 已经在下了，不再弹提示
     if(el.classList.contains('fail'))el.classList.remove('fail');
     if(dlStore[url]){openDownloaded(url);return;}
     // 之前下过、内存被清掉了：从本机缓存取回来，不再走网络
@@ -1897,7 +1897,6 @@
         a2.style.position='fixed';a2.style.left='-9999px';a2.style.top='0';
         document.body.appendChild(a2);a2.click();
         setTimeout(function(){if(a2.parentNode)a2.parentNode.removeChild(a2);},1500);
-        toast('正在存到手机下载目录…');
       }catch(e2){toast('该文件无法在应用内打开');}
       return;
     }
