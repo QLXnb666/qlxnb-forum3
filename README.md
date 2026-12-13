@@ -34,7 +34,10 @@
 
 ## 图片下载
 
-聊天里的图片右上角有一个下载按钮，走 Supabase 的 `?download=文件名`，
-服务端返回 `Content-Disposition: attachment`，跨域也能真正下载。
+点开大图后，右下角才有「保存图片」按钮，聊天列表里不显示，避免误触。
+
+位置定在右下角：拇指自然落点，和左上角返回成对角；右上角单手够不到，左下角又和返回挤在同一侧。
+
+下载走 Supabase 的 `?download=文件名`，服务端返回 `Content-Disposition: attachment`，跨域也能真正下载。
 iOS 会存到「文件」App，Android 存到「下载」目录；想直接进相册，长按图片选「保存图片」更稳。
 

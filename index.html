@@ -114,11 +114,8 @@
   .recall{text-align:center;color:#aaa;font-size:12px;margin:6px 0 14px;}
   .bubble.imgonly{padding:0;background:transparent;}
   .bubble.imgonly.mine{background:transparent;}
-  .bimg{width:170px;height:170px;border-radius:6px;overflow:hidden;background:#e8e8e8;cursor:pointer;position:relative;}
+  .bimg{width:170px;height:170px;border-radius:6px;overflow:hidden;background:#e8e8e8;cursor:pointer;}
   .bimg img{width:170px;height:170px;object-fit:cover;display:block;border-radius:6px;-webkit-user-drag:none;user-select:none;}
-  .bdl{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;text-decoration:none;-webkit-tap-highlight-color:transparent;}
-  .bdl svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;}
-  .bdl:active{background:rgba(0,0,0,.62);}
   .bubble[data-mid]{touch-action:pan-y;transition:transform .18s ease;}
   .bubble-time{font-size:11px;color:#aaa;margin-top:3px;}
   .bubble-row.mine .bubble-time{text-align:right;}
@@ -178,18 +175,22 @@
   .btn-ghost{background:#eef3f8;color:#2b5c8f;}
   .btn-danger{background:#fdecec;color:#c00;}
   .btn-danger.arming{background:#c00;color:#fff;}
-  #lightbox{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.9);z-index:60;display:flex;align-items:center;justify-content:center;}
+  #lightbox{position:fixed;top:0;right:0;bottom:0;left:0;background:#000;z-index:60;display:flex;flex-direction:column;}
   #lightbox[hidden]{display:none;}
-  #lightbox img{max-width:100%;max-height:100%;}
-  #lbBack{position:absolute;left:0;top:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:32px;line-height:1;cursor:pointer;z-index:2;border-radius:0 0 50% 0;}
+  #lightbox img{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;}
+  #lbBack{position:absolute;left:0;top:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:32px;line-height:1;cursor:pointer;z-index:2;border-radius:0 0 50% 0;text-shadow:0 1px 4px rgba(0,0,0,.5);}
   #lbBack:active{background:rgba(255,255,255,.12);}
+  #lbBar{flex:0 0 auto;display:flex;justify-content:flex-end;padding:8px 18px calc(16px + env(safe-area-inset-bottom));}
+  #lbDl{display:flex;align-items:center;gap:7px;height:42px;padding:0 18px;border-radius:21px;background:rgba(255,255,255,.15);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:14px;text-decoration:none;-webkit-tap-highlight-color:transparent;}
+  #lbDl svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;}
+  #lbDl:active{background:rgba(255,255,255,.32);}
   .sheet.trash{max-width:520px;max-height:86%;padding:0;display:flex;flex-direction:column;overflow:hidden;}
   .tg-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eee;flex:0 0 auto;}
   .tg-title{font-size:16px;font-weight:600;line-height:1.25;}
   .tg-sum{font-size:12px;color:#888;margin-top:2px;}
   .tg-all{border:0;background:#fdecec;color:#c00;font-size:13px;padding:6px 12px;border-radius:6px;font-family:inherit;}
   .tg-all.arming{background:#c00;color:#fff;}
-  .tg-grid{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start;}
+  .tg-grid{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 8px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start;}
   .tg-cell{position:relative;padding-top:100%;background:#eee;border-radius:6px;overflow:hidden;}
   .tg-cell img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block;}
   .tg-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:22px;text-align:center;padding:0;font-family:inherit;}
@@ -240,7 +241,7 @@
 </nav>
 
 <div id="sheetMask" hidden><div class="sheet" id="sheet"></div></div>
-<div id="lightbox" hidden><span id="lbBack">‹</span><img id="lightboxImg" alt="图片"></div>
+<div id="lightbox" hidden><span id="lbBack">‹</span><img id="lightboxImg" alt="图片"><div id="lbBar"><a id="lbDl" href="#" download><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></a></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -468,7 +469,7 @@
   }
   function bindMoments(box,u){
     Array.prototype.forEach.call(box.querySelectorAll('.m-imgs img'),function(el){
-      el.onclick=function(){$('lightboxImg').src=el.getAttribute('data-full');$('lightbox').hidden=false;};
+      el.onclick=function(){showLightbox(el.getAttribute('data-full'));};
     });
     Array.prototype.forEach.call(box.querySelectorAll('[data-like]'),function(el){
       el.onclick=function(){doLike(el.getAttribute('data-like'));};
@@ -751,8 +752,7 @@
     var mine=m.sender===u.name;
     if(m.deleted)return '<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
     var isImg=!!m.image_url;
-    var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="">'+
-      '<a class="bdl" href="'+esc(dlUrl(m.image_url))+'" download title="保存图片">'+DL_SVG+'</a></div>'):esc(m.content||'');
+    var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>'):esc(m.content||'');
     var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
     var showName=(curPeer===RECV_GROUP&&!mine);
     return '<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
@@ -778,9 +778,6 @@
     Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
       el.onclick=function(){var u2=el.getAttribute('data-full');if(u2)showLightbox(u2);};
     });
-    Array.prototype.forEach.call(box.querySelectorAll('.bdl'),function(a){
-      a.onclick=function(e){e.stopPropagation();};   // 点下载别顺带把大图也打开
-    });
     Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
       bindSwipeRecall(el);
     });
@@ -798,6 +795,8 @@
   }
   function showLightbox(src){
     $('lightboxImg').src=src;
+    var a=$('lbDl');
+    if(a){if(src){a.href=dlUrl(src);a.style.display='';}else{a.style.display='none';}}
     $('lightbox').hidden=false;
   }
   function bindSwipeRecall(el){
@@ -994,6 +993,11 @@
   });
   $('lbBack').onclick=function(e){e.stopPropagation();$('lightbox').hidden=true;};
   $('lightbox').onclick=function(e){if(e.target===this)this.hidden=true;};
+  $('lightboxImg').onclick=function(){$('lightbox').hidden=true;};   // 点图片本身也退出，跟系统看图一致
+  $('lbDl').onclick=function(e){
+    e.stopPropagation();                 // 别让点击冒泡到 lightbox 把大图关掉
+    toast('正在保存…');                   // 真正的下载交给浏览器的 attachment 流程
+  };
 
   function openLogin(){
     openSheet('<h3>登录</h3><div class="fld"><label>帐号</label><input id="lgName" autocomplete="off"></div>'+
