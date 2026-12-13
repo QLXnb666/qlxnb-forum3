@@ -162,8 +162,17 @@
   #webView.img-mode .wv-body{background:#000;}
   #wvImgClose{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   #wvImgClose[hidden]{display:none;}
-  #wvImgOpen{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;height:34px;padding:0 13px;border:0;border-radius:17px;background:rgba(0,0,0,.45);color:#fff;font-size:12px;line-height:34px;cursor:pointer;white-space:nowrap;}
-  #wvImgOpen[hidden]{display:none;}
+  /* 视频消息：第一帧当封面，中间一个圆形播放键 */
+  .bvideo{position:relative;width:210px;height:140px;border-radius:6px;overflow:hidden;background:#0d1014;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .bvideo video{display:block;width:100%;height:100%;object-fit:cover;background:#0d1014;pointer-events:none;}
+  .bv-play{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .bv-play svg{width:20px;height:20px;fill:#fff;margin-left:2px;}
+  .bvideo:active .bv-play{background:rgba(43,92,143,.85);}
+  /* 全屏播放层：只有左上角一个叉 */
+  #videoView{position:fixed;top:0;right:0;bottom:0;left:0;z-index:210;background:#000;display:flex;align-items:center;justify-content:center;}
+  #videoView[hidden]{display:none;}
+  #vvEl{display:block;width:100%;max-height:100%;background:#000;}
+  #vvClose{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;font-size:18px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   .bubble-row .avatar[data-mention]{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
   .bubble-row .avatar[data-mention]:active{opacity:.55;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
@@ -297,7 +306,7 @@
   #lightbox{position:fixed;top:0;right:0;bottom:0;left:0;background:#000;z-index:60;display:flex;flex-direction:column;}
   #lightbox[hidden]{display:none;}
   #lightbox img{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;}
-  #lbBack{position:absolute;left:0;top:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:32px;line-height:1;cursor:pointer;z-index:2;border-radius:0 0 50% 0;text-shadow:0 1px 4px rgba(0,0,0,.5);}
+  #lbBack{position:absolute;left:0;top:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:2;border-radius:0 0 50% 0;text-shadow:0 1px 4px rgba(0,0,0,.5);}
   #lbBack:active{background:rgba(255,255,255,.12);}
   #lbBar{flex:0 0 auto;display:flex;justify-content:flex-end;padding:8px 18px calc(16px + env(safe-area-inset-bottom));}
   #lbDl{display:flex;align-items:center;gap:7px;height:42px;padding:0 18px;border-radius:21px;background:rgba(255,255,255,.15);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:14px;text-decoration:none;-webkit-tap-highlight-color:transparent;}
@@ -386,8 +395,12 @@
 </nav>
 
 <div id="sheetMask" hidden><div class="sheet" id="sheet"></div></div>
-<div id="lightbox" hidden><span id="lbBack">‹</span><img id="lightboxImg" alt="图片"><div id="lbBar"><a id="lbDl" href="#" download><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></a></div></div>
+<div id="lightbox" hidden><span id="lbBack">✕</span><img id="lightboxImg" alt="图片"><div id="lbBar"><a id="lbDl" href="#" download><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></a></div></div>
 <div class="toast" id="toast" hidden></div>
+<div id="videoView" hidden>
+  <button id="vvClose" aria-label="退出">✕</button>
+  <video id="vvEl" playsinline webkit-playsinline controls preload="metadata"></video>
+</div>
 <div id="webView" hidden>
   <div class="wv-bar">
     <button id="wvClose" aria-label="退出">✕ 退出</button>
@@ -402,7 +415,6 @@
     <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
     <img id="wvImg" alt="" hidden>
     <button id="wvImgClose" aria-label="退出" hidden>✕</button>
-    <button id="wvImgOpen" hidden>浏览器打开</button>
   </div>
 </div>
 
@@ -473,7 +485,6 @@
     wvImgMode=true;
     if(wv)wv.classList.add('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=false;
-    var op=$('wvImgOpen');if(op)op.hidden=false;
   }
   function wvShowPage(url){
     var fr=$('wvFrame'),im=$('wvImg'),wv=$('webView');
@@ -482,7 +493,6 @@
     fr.src=url;wvImgMode=false;
     if(wv)wv.classList.remove('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=true;
-    var op=$('wvImgOpen');if(op)op.hidden=true;
     var zt=document.querySelector('#webView .wv-zoom');if(zt)zt.style.display='flex';
     wvApplyZoom();setTimeout(wvApplyZoom,80);
   }
@@ -513,31 +523,40 @@
     var wv=$('webView');if(!wv||wv.hidden)return;
     wv.hidden=true;wv.classList.remove('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=true;
-    var op=$('wvImgOpen');if(op)op.hidden=true;
     wvSeq++;
     $('wvFrame').src='about:blank';
     var im=$('wvImg');if(im){im.hidden=true;im.removeAttribute('src');}
     wvUrl='';wvZoom=1;imgScale=1;imgX=0;imgY=0;wvImgMode=false;
     if(!fromPop){try{if(history.state&&history.state.wv)history.back();}catch(e){}}
   }
+  // 全屏看视频：点封面进去，左上角叉退出；返回键同样退出
+  var vvUrl='';
+  function openVideo(src){
+    if(!src)return;
+    var vv=$('videoView'),el=$('vvEl');if(!vv||!el)return;
+    vvUrl=src;vv.hidden=false;
+    el.src=src;
+    try{el.currentTime=0;}catch(e){}
+    var pr=el.play();if(pr&&pr.catch)pr.catch(function(){});
+    try{history.pushState({vv:1},'');}catch(e){}
+  }
+  function closeVideo(fromPop){
+    var vv=$('videoView'),el=$('vvEl');if(!vv||vv.hidden)return;
+    vv.hidden=true;
+    try{el.pause();}catch(e){}
+    el.removeAttribute('src');
+    try{el.load();}catch(e){}
+    vvUrl='';
+    if(!fromPop){try{if(history.state&&history.state.vv)history.back();}catch(e){}}
+  }
+  (function(){
+    var vb=$('vvClose'),vv=$('videoView');
+    if(vb)vb.onclick=function(){closeVideo(false);};
+  })();
   (function(){
     var wv=$('webView');if(!wv)return;
     $('wvClose').onclick=function(){closeWebView(false);};
     var ic=$('wvImgClose');if(ic)ic.onclick=function(){closeWebView(false);};
-    var op=$('wvImgOpen');if(op)op.onclick=function(){
-      if(!wvUrl)return;
-      var url=wvUrl,win=null;
-      try{win=window.open(url,'_blank','noopener');}catch(e){}
-      if(!win){
-        // 部分 WebView 会拦 window.open：换成 target=_blank 的链接再点一次，交给宿主或系统浏览器
-        var a=document.createElement('a');
-        a.href=url;a.target='_blank';a.rel='noopener noreferrer';
-        a.style.position='fixed';a.style.left='-9999px';a.style.top='0';
-        document.body.appendChild(a);
-        try{a.click();}catch(e){toast('打开失败，可长按图片复制地址');}
-        setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1200);
-      }
-    };
     $('wvMinus').onclick=function(){wvSetZoom(wvZoom-0.25);};
     $('wvPlus').onclick=function(){wvSetZoom(wvZoom+0.25);};
     $('wvZoomVal').onclick=function(){wvSetZoom(1);};
@@ -588,7 +607,7 @@
     });
     window.addEventListener('resize',function(){if(wv&&!wv.hidden){if(wvImgMode)imgClamp();else wvApplyZoom();}});
     window.addEventListener('orientationchange',function(){setTimeout(function(){if(wv&&!wv.hidden){if(wvImgMode)imgReset();else wvApplyZoom();}},250);});
-    window.addEventListener('popstate',function(){if(wv&&!wv.hidden)closeWebView(true);});
+    window.addEventListener('popstate',function(){var vv=$('videoView');if(vv&&!vv.hidden)closeVideo(true);if(wv&&!wv.hidden)closeWebView(true);});
     // 点消息里的链接：拦下来在应用内打开，别把整个页面跳走
     document.addEventListener('click',function(e){
       var a=e.target&&e.target.closest?e.target.closest('a.msg-link'):null;
@@ -1041,7 +1060,12 @@
     if(m.deleted)return '[消息已撤回]';
     if(m.audio_url)return '[语音]';
     if(m.image_url)return '[图片]';
-    if(m.file_name)return '[文件] '+m.file_name;
+    if(m.file_name){
+      var mk=fileKind(m.file_name,m.file_url||'');
+      if(mk==='img')return '[图片]';
+      if(mk==='vid')return '[视频]';
+      return '[文件] '+m.file_name;
+    }
     return String(m.content||'').slice(0,80);
   }
   // ==== 点击引用块 → 跳转到被引用的那条消息 ====
@@ -1363,12 +1387,23 @@
     });
     return linkify(s);
   }
+  // 发的文件其实就是直链图片/视频时，直接按图片、视频来显示
+  function fileKind(name,url){
+    var s=String(name||'');
+    if(/\.(jpe?g|png|gif|webp|avif|bmp|svg)$/i.test(s))return 'img';
+    if(/\.(mp4|webm|mov|m4v|ogv)$/i.test(s))return 'vid';
+    var p='';try{p=new URL(url,location.href).pathname;}catch(e){p=String(url||'');}
+    if(/\.(jpe?g|png|gif|webp|avif|bmp|svg)$/i.test(p))return 'img';
+    if(/\.(mp4|webm|mov|m4v|ogv)$/i.test(p))return 'vid';
+    return '';
+  }
   function rowHtml(m,u){
     var mine=m.sender===u.name;
     if(m.deleted)return '<div class="recall" data-rid="'+m.id+'">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
     var isImg=!!m.image_url;
     var isVoice=!!m.audio_url;
     var isFile=!!m.file_url;
+    var fileImg=false,isVid=false;
     var body;
     if(isVoice){
       var sec=parseInt(m.content,10)||0;
@@ -1382,6 +1417,17 @@
     }else if(isFile){
       var fname=m.file_name||'文件';
       var fsz=Number(m.file_size)||0;
+      var fkind=fileKind(fname,m.file_url);
+      if(fkind==='img'){
+        fileImg=true;
+        body='<div class="bimg" data-full="'+esc(m.file_url)+'"><img src="'+esc(m.file_url)+'" alt="" decoding="async"></div>';
+      }else if(fkind==='vid'){
+        isVid=true;
+        body='<div class="bvideo" data-src="'+esc(m.file_url)+'">'+
+          '<video src="'+esc(m.file_url)+'#t=0.1" preload="metadata" playsinline webkit-playsinline muted></video>'+
+          '<span class="bv-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>';
+      }else{
+      var fsz=Number(m.file_size)||0;
       var fx=String(fname).match(/\.([A-Za-z0-9]{1,5})$/);
       var fext=fx?fx[1].toUpperCase():'FILE';
       var fmeta=(fsz>0?('<span class="bf-size">'+fmtSize(fsz)+'</span><span class="bf-dot">·</span>'):'')+
@@ -1394,6 +1440,7 @@
         '</div>'+
         '<span class="bf-bar"><i></i></span>'+
         '<span class="bf-status">下载中 0%</span></div>';
+      }
     }else{
       body=fmtText(m.content||'');
     }
@@ -1404,7 +1451,7 @@
     return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+avatarHtml(m.sender,34,isAdmin(m.sender),true)+
       '<div class="bwrap">'+
         (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
-        '<div class="bubble'+(mine?' mine':'')+((isImg&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
+        '<div class="bubble'+(mine?' mine':'')+(((isImg||fileImg||isVid)&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
         '<div class="bubble-time">'+ts+'</div>'+
       '</div></div>';
   }
@@ -1418,17 +1465,32 @@
       if(el._bd)return;el._bd=1;
       el.onclick=function(){playVoice(el);};
     });
+    Array.prototype.forEach.call(root.querySelectorAll('.bvideo'),function(el){
+      if(el._bd)return;el._bd=1;
+      el.onclick=function(ev){
+        if(ev&&ev.stopPropagation)ev.stopPropagation();
+        openVideo(el.getAttribute('data-src'));
+      };
+      var v=el.querySelector('video');
+      if(v){
+        v.addEventListener('loadedmetadata',function(){
+          try{if(v.currentTime<0.05)v.currentTime=0.1;}catch(e){}
+        });
+      }
+    });
     Array.prototype.forEach.call(root.querySelectorAll('.bfile'),function(el){
       if(el._bd)return;el._bd=1;
       el.onclick=function(ev){
         if(ev&&ev.stopPropagation)ev.stopPropagation();
         handleFileTap(el);
       };
-      // 本次会话里已经下过的，直接显示“已下载 · 点击打开”
+      // 之前下过的（内存或本机缓存里还在），直接显示“已下载 · 点击打开”
       var hu=el.getAttribute('data-href');
-      if(hu&&dlStore[hu]){
-        el.classList.add('done');
-        var s0=el.querySelector('.bf-state');if(s0)s0.textContent='已下载 · 点击打开';
+      if(hu){
+        if(dlStore[hu])markDone(el);
+        else fsCacheHas(hu).then(function(y){
+          if(y&&!el.classList.contains('dling'))markDone(el);
+        });
       }
     });
     Array.prototype.forEach.call(root.querySelectorAll('.bubble[data-mid]'),function(el){
@@ -1723,8 +1785,59 @@
     }
     step();
   }
-  // 文件卡：边下边显示进度，下完留在内存里，再点一下打开（打不开就落盘保存）
-  var dlStore={},dlOrder=[];
+  // 文件卡：边下边显示进度；下完存进本机（Cache Storage），装了带桥的壳再直接存进手机“下载”
+  var dlStore={},dlOrder=[],FILE_CACHE='chat-files-v1';
+  function fsCacheOpen(){
+    return new Promise(function(res,rej){
+      try{if(!window.caches||!caches.open)return rej(new Error('nocache'));caches.open(FILE_CACHE).then(res,rej);}
+      catch(e){rej(e);}
+    });
+  }
+  function fsCachePut(url,blob,name){
+    return fsCacheOpen().then(function(c){
+      var h={'Content-Type':blob.type||'application/octet-stream','X-File-Name':encodeURIComponent(name||'')};
+      return c.put(url,new Response(blob,{headers:h})).then(function(){return true;});
+    }).catch(function(){return false;});
+  }
+  function fsCacheGet(url){
+    return fsCacheOpen().then(function(c){return c.match(url);}).then(function(r){
+      if(!r)return null;
+      var nm='';try{nm=decodeURIComponent(r.headers.get('X-File-Name')||'');}catch(e){}
+      var tp=r.headers.get('Content-Type')||'';
+      return r.blob().then(function(b){return {blob:b,name:nm,type:b.type||tp};});
+    }).catch(function(){return null;});
+  }
+  function fsCacheHas(url){
+    return fsCacheOpen().then(function(c){return c.match(url);}).then(function(r){return !!r;}).catch(function(){return false;});
+  }
+  function markDone(el){
+    el.classList.remove('dling','fail');el.classList.add('done');
+    var st=el.querySelector('.bf-state');if(st)st.textContent='已下载 · 点击打开';
+  }
+  function blobToB64(blob){
+    return new Promise(function(res,rej){
+      try{
+        var fr=new FileReader();
+        fr.onload=function(){var d=String(fr.result||''),i=d.indexOf(',');res(i>=0?d.slice(i+1):'');};
+        fr.onerror=function(){rej(new Error('read error'));};
+        fr.readAsDataURL(blob);
+      }catch(e){rej(e);}
+    });
+  }
+  // 安卓壳里的原生桥：把字节直接写进手机“下载”目录；太大就不走桥，免得卡
+  function bridgeSave(name,type,blob){
+    if(!window.QLXFile||!window.QLXFile.beginSave)return;
+    if(!blob||blob.size>48*1024*1024)return;
+    blobToB64(blob).then(function(b64){
+      try{
+        var id=QLXFile.beginSave(name||'文件',type||'application/octet-stream');
+        if(!id)return;
+        var CH=256*1024;
+        for(var i=0;i<b64.length;i+=CH)QLXFile.chunk(id,b64.slice(i,i+CH));
+        QLXFile.endSave(id);
+      }catch(e){}
+    }).catch(function(){});
+  }
   function dlPaint(el,p,total,got){
     p=Math.max(0,Math.min(100,p||0));
     var f=el.querySelector('.bf-bar i');if(f)f.style.width=p+'%';
@@ -1735,11 +1848,24 @@
     var url=el.getAttribute('data-href');if(!url)return;
     var name=el.getAttribute('data-name')||'文件';
     if(el.classList.contains('dling')){toast('正在下载…');return;}
-    if(el.classList.contains('fail')){el.classList.remove('fail');}
+    if(el.classList.contains('fail'))el.classList.remove('fail');
     if(dlStore[url]){openDownloaded(url);return;}
+    // 之前下过、内存被清掉了：从本机缓存取回来，不再走网络
+    if(el.classList.contains('done')){
+      fsCacheGet(url).then(function(it){
+        if(!it){markUndone(el);startDownload(el,url,name,Number(el.getAttribute('data-size'))||0);return;}
+        dlStore[url]={obj:URL.createObjectURL(it.blob),name:it.name||name,type:it.type||'',size:it.blob.size||0};
+        openDownloaded(url);
+      });
+      return;
+    }
     startDownload(el,url,name,Number(el.getAttribute('data-size'))||0);
   }
-  // 下完再点：能预览的（图片/PDF/文本/音视频）直接进应用内查看器，安装包这类交给系统
+  function markUndone(el){
+    el.classList.remove('done');
+    var st=el.querySelector('.bf-state');if(st)st.textContent='点击下载';
+  }
+  // 下完再点：能预览的（图片/PDF/文本/音视频）在应用内打开；安装包这类交给系统“打开方式”
   function openBlobInApp(it,isImg){
     var wv=$('webView');if(!wv)return;
     $('wvHost').textContent=it.name||'文件';
@@ -1751,9 +1877,28 @@
     var it=dlStore[url];if(!it)return;
     var t=String(it.type||'').toLowerCase(),n=String(it.name||'');
     if(/^image\//.test(t)){openBlobInApp(it,true);return;}
-    if(/^(application\/pdf|text\/|audio\/|video\/)/.test(t)||/\.(pdf|txt|json|xml|html?|mp3|m4a|wav|mp4|webm|ogg)$/i.test(n)){
+    // 文本/音频/视频：应用内直接放，最稳
+    if(/^(text\/|audio\/|video\/)/.test(t)||/\.(txt|json|xml|html?|mp3|m4a|wav|mp4|webm|ogg)$/i.test(n)){
       openBlobInApp(it,false);return;
     }
+    // 1) 装了带原生桥的壳：PDF、文档、安装包这些直接调系统“打开方式”
+    if(window.QLXFile&&window.QLXFile.openSaved){
+      try{if(QLXFile.openSaved(n,t||'application/octet-stream'))return;}catch(e){}
+    }
+    if(/^application\/pdf/.test(t)||/\.pdf$/i.test(n)){openBlobInApp(it,false);return;}
+    // 2) 老壳（有 BuxinApp 标记、没桥）：只能让系统重新下一次，落到手机下载目录
+    if(/BuxinApp/i.test(navigator.userAgent)){
+      try{
+        var a2=document.createElement('a');
+        a2.href=url;a2.download=it.name||'';
+        a2.style.position='fixed';a2.style.left='-9999px';a2.style.top='0';
+        document.body.appendChild(a2);a2.click();
+        setTimeout(function(){if(a2.parentNode)a2.parentNode.removeChild(a2);},1500);
+        toast('正在存到手机下载目录…');
+      }catch(e2){toast('该文件无法在应用内打开');}
+      return;
+    }
+    // 3) 普通浏览器：用已经下好的本地副本，直接交给系统存盘/打开
     var w=null;
     try{w=window.open(it.obj,'_blank');}catch(e){}
     if(w)return;
@@ -1764,12 +1909,13 @@
       document.body.appendChild(a);a.click();
       setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1500);
       toast('已保存到下载目录');
-    }catch(e2){toast('该文件无法在应用内打开');}
+    }catch(e3){toast('该文件无法在应用内打开');}
   }
   function startDownload(el,url,name,size){
     var ctrl=null;
     try{ctrl=new AbortController();}catch(e){}
     el.classList.remove('done','fail');el.classList.add('dling');
+    markUndone(el);
     var s0=el.querySelector('.bf-state');if(s0)s0.textContent='下载中';
     dlPaint(el,0,size,0);
     fetch(url,{cache:'no-store',signal:ctrl?ctrl.signal:undefined}).then(function(r){
@@ -1798,20 +1944,20 @@
     }).then(function(blob){
       var obj=URL.createObjectURL(blob);
       dlStore[url]={obj:obj,name:name,type:(blob&&blob.type)||'',size:blob.size||0};dlOrder.push(url);
-      // 内存里最多留 24 个、150MB，超了从最旧的开始清
+      // 内存里最多留 24 个、150MB，超了从最旧的开始清（本机缓存里还在）
       var bytes=0;dlOrder.forEach(function(k){if(dlStore[k])bytes+=dlStore[k].size;});
       while(dlOrder.length&&(dlOrder.length>24||bytes>150*1024*1024)){
         var old=dlOrder.shift(),it0=dlStore[old];
         if(it0){bytes-=it0.size||0;try{URL.revokeObjectURL(it0.obj);}catch(e){}delete dlStore[old];}
       }
-      el.classList.remove('dling','fail');el.classList.add('done');
-      var st=el.querySelector('.bf-state');if(st)st.textContent='已下载 · 点击打开';
+      markDone(el);
+      fsCachePut(url,blob,name);
+      bridgeSave(name,blob.type||'',blob);
     }).catch(function(e){
-      el.classList.remove('dling');
+      el.classList.remove('dling','fail');
       if(e&&e.name==='AbortError'){toast('已取消下载');return;}
       el.classList.add('fail');
       var sf=el.querySelector('.bf-state');if(sf)sf.textContent='下载失败，点击重试';
-      var st=el.querySelector('.bf-state');if(st)st.textContent='下载失败，点击重试';
       toast('下载失败：'+((e&&e.message)||'网络错误'));
     });
   }
