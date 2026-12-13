@@ -614,7 +614,10 @@
       if(!a)return;
       e.preventDefault();e.stopPropagation();
       var href=a.getAttribute('href')||'';
-      if(/^https?:\/\//i.test(href))openWebView(href);
+      if(!/^https?:\/\//i.test(href))return;
+      // 直链视频直接全屏播放，其余（图片/网页/PDF）走应用内查看器
+      if(/\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(href)){openVideo(href);return;}
+      openWebView(href);
     },true);
   })();
   // 收起输入法：光标一闪一闪的等待输入状态，点引用跳转时不该把它唤起来
