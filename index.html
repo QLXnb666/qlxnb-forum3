@@ -132,10 +132,15 @@
   .quote[data-qid]{cursor:pointer;}
   .quote[data-qid]:active{background:#dde7f2;}
   .bubble-row.mine .quote[data-qid]:active{background:rgba(255,255,255,.92);}
-  /* 点引用跳转后的目标消息高亮：把这条消息占的整片区域框出来，1 秒后淡出 */
+  /* 点引用跳转后的目标消息高亮：整条铺满的直角纯色块，上下各多探出 4px，把消息夹在正中间 */
   .bubble-row{position:relative;}
-  .bubble-row.qhl{background:rgba(43,92,143,.13);border-radius:10px;box-shadow:0 0 0 1px rgba(43,92,143,.22);transition:background .35s,box-shadow .35s;}
-  .recall.qhl{background:rgba(43,92,143,.13);border-radius:10px;color:#2b5c8f;transition:background .3s;}
+  .qhl-band{position:absolute;left:0;right:0;border-radius:0;background:rgba(43,92,143,.15);pointer-events:none;z-index:2;animation:qhlFade 1s ease-out forwards;}
+  @keyframes qhlFade{0%{opacity:0;}16%{opacity:1;}70%{opacity:1;}100%{opacity:0;}}
+  .recall.qhl{color:#2b5c8f;}
+  /* @ 提及：主题蓝，一眼看出艾特了谁 */
+  .mention{color:#2b5c8f;font-weight:600;}
+  .bubble-row .avatar[data-mention]{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+  .bubble-row .avatar[data-mention]:active{opacity:.55;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
   #quoteBar[hidden]{display:none;}
   #quoteBar .qb-main{flex:1;min-width:0;}
@@ -404,7 +409,9 @@
   function avatarHtml(name,size,isAdmin){
     size=size||44;var m=usersMap[name]||{};var url=m.avatar||'';
     var inner=url?('<img src="'+esc(url)+'" alt="" loading="lazy" decoding="async">'):esc((name||'?').slice(0,1));
-    return '<div class="avatar" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.43)+'px">'+inner+'</div>';
+    // data-mention：聊天里这个头像支持双击艾特（其它地方的头像不带，靠它区分）
+    var mtag=(arguments.length>3&&arguments[3])?' data-uname="'+esc(name||'')+'" data-mention="1"':'';
+    return '<div class="avatar"'+mtag+' style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.43)+'px">'+inner+'</div>';
   }
   var lastUsersFetch=0;
   function loadUsers(force){
@@ -787,6 +794,22 @@
     var br=box.getBoundingClientRect(),r=row.getBoundingClientRect();
     return Math.max(0,box.scrollTop+(r.top-br.top)-(box.clientHeight-r.height)/2);
   }
+  // 高亮色块：上边从头像顶/气泡顶里更靠上的那个往上 4px；下边一直包到时间条，再多出 5px
+  function paintBand(row){
+    var band=row.querySelector('.qhl-band');
+    if(!band){band=document.createElement('div');band.className='qhl-band';row.appendChild(band);}
+    var rr=row.getBoundingClientRect();
+    var av=row.querySelector('.avatar'),ar=av?av.getBoundingClientRect():null;
+    var tgt=row.querySelector('.bubble')||row,tr=tgt.getBoundingClientRect();
+    var tm=row.querySelector('.bubble-time'),mr=tm?tm.getBoundingClientRect():null;
+    var top=Math.min(tr.top,ar?ar.top:tr.top)-rr.top-4;
+    var bot=Math.max(tr.bottom,ar?(ar.top+ar.height):tr.bottom,mr?mr.bottom:tr.bottom)-rr.top+5;
+    band.style.top=top+'px';
+    band.style.height=Math.max(22,bot-top)+'px';
+    band.style.animation='none';
+    void band.offsetWidth;                // 重播淡入淡出
+    band.style.animation='';
+  }
   function flashRow(id){
     var box=$('msgsBox');if(!box)return;
     var rows=box.querySelectorAll('[data-rid]'),row=null;
@@ -796,6 +819,7 @@
     row.classList.remove('qhl');
     void row.offsetWidth;                 // 强制回流，让动画每次都能重放
     row.classList.add('qhl');
+    paintBand(row);
     clearTimeout(row._qhlT);
     row._qhlT=setTimeout(function(){row.classList.remove('qhl');},1000);
     // 键盘随后收起会让视口变高（定位点会跟着偏），高度一变就重新对齐
@@ -805,6 +829,7 @@
       if(Math.abs((window.innerHeight||0)-h0)>40){
         h0=window.innerHeight;
         box.scrollTop=rowScrollTarget(box,row);
+        paintBand(row);
       }
     }
     function cleanup(){
@@ -1046,6 +1071,14 @@
     return base+'?download='+encodeURIComponent(name);
   }
   var DL_SVG='<svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg>';
+  // 正文里的 @昵称 高亮成蓝色；只认真实存在的昵称和「所有人」，避免把邮箱之类误标
+  function fmtText(txt){
+    var s=esc(txt==null?'':txt);
+    // @昵称 一律标成主题蓝（前面不能是字母数字，免得把邮箱标成艾特）
+    return s.replace(/(^|[^A-Za-z0-9._-])@([^\s\u00a0\u3000@&<>，。！？、；：,.:;!?]{1,20})/g,function(all,pre,name){
+      return pre+'<span class="mention">@'+name+'</span>';
+    });
+  }
   function rowHtml(m,u){
     var mine=m.sender===u.name;
     if(m.deleted)return '<div class="recall" data-rid="'+m.id+'">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
@@ -1062,13 +1095,13 @@
     }else if(isImg){
       body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="" decoding="async"></div>';
     }else{
-      body=esc(m.content||'');
+      body=fmtText(m.content||'');
     }
     var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
     var showName=(curPeer===RECV_GROUP&&!mine);
     var qid=(m.quote&&m.quote.id!=null)?String(m.quote.id):'';
     var q=(m.quote&&(m.quote.n||m.quote.t))?('<div class="quote"'+(qid?' data-qid="'+esc(qid)+'"':'')+'><div class="q-name">'+esc(m.quote.n||'')+'</div><div class="q-text">'+esc(m.quote.t||'')+'</div></div>'):'';
-    return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+avatarHtml(m.sender,34)+
+    return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+avatarHtml(m.sender,34,isAdmin(m.sender),true)+
       '<div class="bwrap">'+
         (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
         '<div class="bubble'+(mine?' mine':'')+((isImg&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
@@ -1097,6 +1130,71 @@
         if(qid)jumpToQuote(qid);
       };
     });
+    Array.prototype.forEach.call(root.querySelectorAll('.avatar[data-mention]'),function(el){
+      if(el._bd)return;el._bd=1;
+      bindAvatarDblTap(el);
+    });
+  }
+  // 双击头像 = 艾特这个人；自己的头像双击 = @所有人（仅管理员）
+  function bindAvatarDblTap(el){
+    var last=0,lastTouch=0,st=null;
+    function hit(){
+      var now=Date.now();
+      if(now-last<380){
+        last=0;
+        var name=el.getAttribute('data-uname')||'';
+        if(name)mentionWho(name);
+        return true;
+      }
+      last=now;return false;
+    }
+    // 按下时不抢输入框焦点，键盘不会先收再弹（闪一下）
+    el.addEventListener('mousedown',function(ev){ev.preventDefault();});
+    el.addEventListener('touchstart',function(ev){
+      var t=ev.touches&&ev.touches[0];
+      st=t?{x:t.clientX,y:t.clientY}:null;
+    },{passive:true});
+    el.addEventListener('touchend',function(ev){
+      var t=ev.changedTouches&&ev.changedTouches[0];
+      if(st&&t&&(Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10))return;  // 在滑动，不算点
+      if(ev.cancelable)ev.preventDefault();
+      ev.stopPropagation();
+      lastTouch=Date.now();
+      hit();
+    },{passive:false});
+    el.addEventListener('click',function(ev){
+      ev.stopPropagation();
+      if(Date.now()-lastTouch<600)return;   // 手机上的这次点击已由 touchend 处理
+      hit();
+    });
+  }
+  function mentionWho(name){
+    if(curPeer!==RECV_GROUP)return;          // 只有群聊能艾特，私聊双击头像没反应
+    var u=readUser();if(!u)return;
+    if(name!==u.name){insertMention(name);return;}
+    if(!(isAdmin(u.name)||u.name==='钱')){toast('只有管理员可以 @所有人');return;}
+    insertMention('所有人');
+  }
+  // 把「@昵称 + 两个空格」插到光标处，然后聚焦输入框把输入法顶起来
+  var lastCaret=0;                       // 点一下头像会让输入框失焦，先把上次的光标位置记住
+  function insertMention(name){
+    var ip=$('msgInput');if(!ip)return;
+    var v=ip.value||'';
+    var focused=(document.activeElement===ip);
+    var s,e2;
+    if(focused&&ip.selectionStart!=null){s=ip.selectionStart;e2=ip.selectionEnd;}
+    else{s=(lastCaret<=v.length)?lastCaret:v.length;e2=s;}
+    if(e2==null||e2<s){var tmp=s;s=e2==null?s:e2;e2=tmp;}
+    // 两个不换行空格＝两个空格的宽度，昵称不会和后面打的字粘在一起，渲染时也不会被压成一个
+    var txt='@'+name+'\u00a0\u00a0';
+    if(s>0&&!/[\s\u00a0\u3000]$/.test(v.slice(0,s)))txt=' '+txt;
+    ip.value=v.slice(0,s)+txt+v.slice(e2);
+    var pos=s+txt.length;
+    lastCaret=pos;
+    try{ip.focus();ip.setSelectionRange(pos,pos);}catch(err){}
+    refreshComposer();
+    var box=$('msgsBox');
+    if(box)setTimeout(function(){box.scrollTop=box.scrollHeight;},60);
   }
   function renderMsgs(mode){
     var u=readUser();var box=$('msgsBox');if(!box)return;
@@ -1237,7 +1335,7 @@
     sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false,quote:q})})
       .then(function(rows){
         clearQuote();
-        var ip=$('msgInput');if(ip)ip.value='';
+        var ip=$('msgInput');if(ip)ip.value='';lastCaret=0;
         if(typeof refreshComposer==='function')refreshComposer();
         var row=rows&&rows[0];
         if(curPeer===peer){
@@ -1952,6 +2050,14 @@
     $('micBtn').style.display=has?'none':'flex';
   }
   $('msgInput').addEventListener('input',refreshComposer);
+  // 记住光标位置：双击头像时输入框会先失焦，艾特要插回原来的地方
+  function noteCaret(){
+    var ip=$('msgInput');if(!ip)return;
+    try{var p=ip.selectionStart;if(p!=null)lastCaret=p;}catch(e){}
+  }
+  ['input','keyup','click','select','mouseup','touchend'].forEach(function(t){
+    $('msgInput').addEventListener(t,noteCaret);
+  });
   function doSendText(){
     var v=$('msgInput').value.trim();if(!v)return;
     sendMessage(v,null);$('msgInput').value='';refreshComposer();
