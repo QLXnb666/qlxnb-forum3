@@ -601,25 +601,29 @@
       el.onclick=function(){armDelete(el,function(){askDelPost(el.getAttribute('data-del'));});};
     });
   }
+  var likeBusy={};
+  function paintLike(id,liked,likes){
+    var mom=findMom(id);
+    if(mom){var b=mom.querySelector('[data-like]');if(b){if(liked)b.classList.add('liked');else b.classList.remove('liked');b.textContent='赞'+(likes?(' '+likes):'');}}
+  }
+  // 点赞/取消点赞交给数据库里原子加减：不管页面拿到的数字有多旧，都不会把别人的赞覆盖掉
   function doLike(id){
     var u=readUser();if(!u){toast('请先登录');return;}
     var row=momPosts.filter(function(p){return String(p.id)===String(id);})[0];if(!row)return;
-    var liked=isLikedPost(row,u.name);
-    var by=likedByOf(row).slice();
-    var likes=Number(row.likes)||0;
-    if(liked){
-      by=by.filter(function(n){return n!==u.name;});   // 取消点赞：红变灰、数字减一，不弹提示
-      likes=Math.max(0,likes-1);
-    }else{
-      by.push(u.name);
-      likes=likes+1;
-    }
-    sb('posts?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({likes:likes,liked_by:by})}).then(function(){
+    if(likeBusy[id])return;likeBusy[id]=1;
+    sb('rpc/toggle_like',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pid:String(id),uname:u.name})}).then(function(res){
+      delete likeBusy[id];
+      var r=Object.prototype.toString.call(res)==='[object Array]'?res[0]:res;
+      if(!r||typeof r.new_likes!=='number')throw new Error('动态不存在');
+      var likes=Number(r.new_likes)||0, by=likedByOf({liked_by:r.new_liked_by});
       row.likes=likes;row.liked_by=by;
-      var mom=findMom(id);
-      if(mom){var b=mom.querySelector('[data-like]');if(b){if(liked)b.classList.remove('liked');else b.classList.add('liked');b.textContent='赞'+(likes?(' '+likes):'');}}
-      if(!liked)toast('点赞成功！');
-    }).catch(function(e){toast((liked?'取消点赞失败：':'点赞失败：')+e.message);});
+      var nowLiked=by.indexOf(u.name)>=0;
+      paintLike(id,nowLiked,likes);
+      if(nowLiked)toast('点赞成功！');
+    }).catch(function(e){
+      delete likeBusy[id];
+      toast((isLikedPost(row,u.name)?'取消点赞失败：':'点赞失败：')+e.message);
+    });
   }
   function sendComment(id,inp,btn){
     var u=readUser();if(!u){toast('请先登录再评论');return;}
