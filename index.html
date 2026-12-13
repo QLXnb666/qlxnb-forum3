@@ -24,6 +24,9 @@
   #topbar .action{position:absolute;right:12px;top:0;height:50px;display:flex;align-items:center;font-size:15px;color:#fff;cursor:pointer;}
   #topbar [hidden]{display:none!important;}
   #content{position:fixed;top:50px;bottom:56px;left:0;right:0;overflow:hidden;}
+  /* 键盘弹起：只让输入框贴上去，底部导航栏直接被键盘盖住（不做上移/回落动画） */
+  body[data-kb="1"] #content{bottom:0;}
+  body[data-kb="1"] #tabbar{transform:translateY(100%);}
   .panel{position:absolute;top:0;right:0;bottom:0;left:0;overflow:auto;background:#f4f5f6;}
   /* 旧内核兼容：相邻兄弟 margin 等价替代 flex gap */
   .row>*+*{margin-left:12px;}
@@ -126,6 +129,13 @@
   .q-name{font-size:12px;color:#2b5c8f;font-weight:600;line-height:1.35;}
   .q-text{font-size:12px;color:#7c8796;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .bubble-row.mine .quote{background:rgba(255,255,255,.7);}
+  .quote[data-qid]{cursor:pointer;}
+  .quote[data-qid]:active{background:#dde7f2;}
+  .bubble-row.mine .quote[data-qid]:active{background:rgba(255,255,255,.92);}
+  /* 点引用跳转后的目标消息高亮：把这条消息占的整片区域框出来，1 秒后淡出 */
+  .bubble-row{position:relative;}
+  .bubble-row.qhl{background:rgba(43,92,143,.13);border-radius:10px;box-shadow:0 0 0 1px rgba(43,92,143,.22);transition:background .35s,box-shadow .35s;}
+  .recall.qhl{background:rgba(43,92,143,.13);border-radius:10px;color:#2b5c8f;transition:background .3s;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
   #quoteBar[hidden]{display:none;}
   #quoteBar .qb-main{flex:1;min-width:0;}
@@ -331,6 +341,16 @@
   function readUser(){try{return JSON.parse(localStorage.getItem(KEY_USER)||'null');}catch(e){return null;}}
   function saveUser(u){try{localStorage.setItem(KEY_USER,JSON.stringify(u));}catch(e){}}
   function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(function(){t.hidden=true;},1800);}
+  function hideToast(){var t=$('toast');if(t){clearTimeout(t._t);t.hidden=true;}}
+  // 收起输入法：光标一闪一闪的等待输入状态，点引用跳转时不该把它唤起来
+  function kbFocused(){
+    var a=document.activeElement;
+    return !!(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'));
+  }
+  function hideKeyboard(){
+    var a=document.activeElement;
+    if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')){try{a.blur();}catch(e){}}
+  }
   function eq(v){return 'eq.'+encodeURIComponent(v==null?'':v);}
 
   // SHA-256（与论坛 hashPwd 完全一致，用于改密码）
@@ -746,6 +766,104 @@
     if(m.image_url)return '[图片]';
     return String(m.content||'').slice(0,80);
   }
+  // ==== 点击引用块 → 跳转到被引用的那条消息 ====
+  var QUOTE_JUMP_MAX=6;   // 最多向上回溯 6 批（每批 10 条），找到为止；到顶或超限则提示
+  function findMsgIdx(id){
+    for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(id))return i;}
+    return -1;
+  }
+  function smoothScrollTo(box,to,dur){
+    if(!window.requestAnimationFrame){box.scrollTop=to;return;}
+    var from=box.scrollTop,t0=Date.now();
+    if(Math.abs(to-from)<2)return;
+    (function tick(){
+      var p=Math.min(1,(Date.now()-t0)/dur);
+      var e=1-Math.pow(1-p,3);
+      box.scrollTop=from+(to-from)*e;
+      if(p<1)requestAnimationFrame(tick);
+    })();
+  }
+  function rowScrollTarget(box,row){
+    var br=box.getBoundingClientRect(),r=row.getBoundingClientRect();
+    return Math.max(0,box.scrollTop+(r.top-br.top)-(box.clientHeight-r.height)/2);
+  }
+  function flashRow(id){
+    var box=$('msgsBox');if(!box)return;
+    var rows=box.querySelectorAll('[data-rid]'),row=null;
+    for(var i=0;i<rows.length;i++){if(rows[i].getAttribute('data-rid')===String(id)){row=rows[i];break;}}
+    if(!row)return;
+    smoothScrollTo(box,rowScrollTarget(box,row),220);   // 目标滚到视口中部
+    row.classList.remove('qhl');
+    void row.offsetWidth;                 // 强制回流，让动画每次都能重放
+    row.classList.add('qhl');
+    clearTimeout(row._qhlT);
+    row._qhlT=setTimeout(function(){row.classList.remove('qhl');},1000);
+    // 键盘随后收起会让视口变高（定位点会跟着偏），高度一变就重新对齐
+    var h0=window.innerHeight;
+    function onResize(){
+      if(!row.parentNode){cleanup();return;}
+      if(Math.abs((window.innerHeight||0)-h0)>40){
+        h0=window.innerHeight;
+        box.scrollTop=rowScrollTarget(box,row);
+      }
+    }
+    function cleanup(){
+      clearTimeout(cleanT);
+      window.removeEventListener('resize',onResize);
+      if(window.visualViewport)window.visualViewport.removeEventListener('resize',onResize);
+    }
+    window.addEventListener('resize',onResize);
+    if(window.visualViewport)window.visualViewport.addEventListener('resize',onResize);
+    var cleanT=setTimeout(cleanup,1600);
+  }
+  // 键盘收起会让视口变高，正在变化时定位会偏：等高度真的变了、再静止 150ms 才执行
+  function afterKeyboardClose(h0,fn){
+    var t=null,done=false;
+    function fin(){
+      if(done)return;done=true;
+      clearTimeout(t);
+      window.removeEventListener('resize',on);
+      if(window.visualViewport)window.visualViewport.removeEventListener('resize',on);
+      fn();
+    }
+    function on(){
+      if(Math.abs((window.innerHeight||0)-h0)>40){
+        clearTimeout(t);t=setTimeout(fin,150);
+      }
+    }
+    window.addEventListener('resize',on);
+    if(window.visualViewport)window.visualViewport.addEventListener('resize',on);
+    t=setTimeout(fin,500);      // 观察半秒：视口变高说明键盘正在收，会重新计时
+    setTimeout(fin,1400);       // 兜底，别让用户干等
+  }
+  function jumpToQuote(qid){
+    if(qid==null||qid==='')return;
+    var tries=0;
+    // 输入框还在等待输入（光标闪）时先收起输入法；查找照常开始，只把“定位”压到视口恢复之后
+    var kbH0=kbFocused()?(window.innerHeight||0):0;
+    if(kbH0)hideKeyboard();
+    function reveal(){
+      if(kbH0){
+        afterKeyboardClose(kbH0,function(){flashRow(qid);hideToast();});
+      }else{
+        flashRow(qid);hideToast();
+      }
+    }
+    // 目标不在当前列表时，往上翻找可能耗时，超过 0.4 秒给个提示，避免点了没反应
+    var hint=setTimeout(function(){toast('正在查找被引用的消息…');},400);
+    function done(){clearTimeout(hint);}
+    function step(){
+      if(findMsgIdx(qid)>=0){done();reveal();return;}
+      if(noMoreOlder||tries>=QUOTE_JUMP_MAX){done();toast('该消息不在当前会话中');return;}
+      tries++;
+      loadOlder().then(function(got){
+        if(findMsgIdx(qid)>=0){done();reveal();return;}
+        if(!got){done();toast('该消息不在当前会话中');return;}
+        step();
+      });
+    }
+    step();
+  }
   function quoteById(id){
     for(var i=0;i<msgList.length;i++){
       if(String(msgList[i].id)===String(id)){
@@ -895,20 +1013,21 @@
     }
   }
   function loadOlder(){
-    if(loadingOlder||noMoreOlder||!curPeer||!msgOldest)return;
+    if(loadingOlder||noMoreOlder||!curPeer||!msgOldest)return Promise.resolve(false);
     loadingOlder=true;setMore('loading');
-    fetchMsgs('older',MSG_STEP).then(function(rows){
+    return fetchMsgs('older',MSG_STEP).then(function(rows){
       rows.sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
       var have={};msgList.forEach(function(m){have[String(m.id)]=1;});
       var add=rows.filter(function(m){return !have[String(m.id)];});
       loadingOlder=false;
-      if(!add.length){noMoreOlder=true;setMore('end');return;}
+      if(!add.length){noMoreOlder=true;setMore('end');return false;}
       msgList=add.concat(msgList);
       msgOldest=msgList[0].created_at;
       if(rows.length<MSG_STEP)noMoreOlder=true;
       renderMsgs('prepend');
       setMore(noMoreOlder?'end':'idle');
-    }).catch(function(){loadingOlder=false;setMore('idle');});
+      return true;
+    }).catch(function(){loadingOlder=false;setMore('idle');return false;});
   }
   function setMore(state){
     moreState=state;
@@ -929,7 +1048,7 @@
   var DL_SVG='<svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg>';
   function rowHtml(m,u){
     var mine=m.sender===u.name;
-    if(m.deleted)return '<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
+    if(m.deleted)return '<div class="recall" data-rid="'+m.id+'">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
     var isImg=!!m.image_url;
     var isVoice=!!m.audio_url;
     var body;
@@ -947,8 +1066,9 @@
     }
     var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
     var showName=(curPeer===RECV_GROUP&&!mine);
-    var q=(m.quote&&(m.quote.n||m.quote.t))?('<div class="quote"><div class="q-name">'+esc(m.quote.n||'')+'</div><div class="q-text">'+esc(m.quote.t||'')+'</div></div>'):'';
-    return '<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
+    var qid=(m.quote&&m.quote.id!=null)?String(m.quote.id):'';
+    var q=(m.quote&&(m.quote.n||m.quote.t))?('<div class="quote"'+(qid?' data-qid="'+esc(qid)+'"':'')+'><div class="q-name">'+esc(m.quote.n||'')+'</div><div class="q-text">'+esc(m.quote.t||'')+'</div></div>'):'';
+    return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+avatarHtml(m.sender,34)+
       '<div class="bwrap">'+
         (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
         '<div class="bubble'+(mine?' mine':'')+((isImg&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
@@ -968,6 +1088,14 @@
     Array.prototype.forEach.call(root.querySelectorAll('.bubble[data-mid]'),function(el){
       if(el._bd)return;el._bd=1;
       bindSwipeMsg(el);
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('.quote[data-qid]'),function(el){
+      if(el._bd)return;el._bd=1;
+      el.onclick=function(ev){
+        if(ev&&ev.stopPropagation)ev.stopPropagation();
+        var qid=el.getAttribute('data-qid');
+        if(qid)jumpToQuote(qid);
+      };
     });
   }
   function renderMsgs(mode){
@@ -1830,12 +1958,61 @@
   }
   $('sendBtn').onclick=doSendText;
   $('qbClose').onclick=clearQuote;
+  // 点消息区的空白（不是气泡）时收起输入法，光标不再一直闪
+  $('msgsBox').addEventListener('click',function(e){
+    var t=e.target;
+    if(t===this||t.id==='msgsMore'||(t.parentNode&&t.parentNode.id==='msgsMore'))hideKeyboard();
+  });
   $('msgInput').addEventListener('keydown',function(e){if(e.key==='Enter')doSendText();});
   // 按住说话
   $('micBtn').addEventListener('mousedown',function(e){e.preventDefault();startRecord(e);});
   $('micBtn').addEventListener('touchstart',function(e){e.preventDefault();startRecord(e);},{passive:false});
   $('pickImg').onclick=function(){$('imgInput').click();};
   $('imgInput').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;this.value='';sendImage(f);});
+
+  // ==== 键盘弹起：只顶起输入框，底部导航栏不跟着上移 ====
+  // WebView 设了 adjustResize 时，键盘会让整个视口变矮，fixed 的导航栏随之被推到键盘上方。
+  // 这里用视口高度变化判断键盘，给 tabbar 加一个下移补偿，同时把 #content 放到视口底部。
+  (function(){
+    var baseH=0,baseW=0,kbOn=false;
+    function vh(){
+      // 只认布局视口：Android WebView（adjustResize）键盘弹起时它会变矮。
+      // iOS 键盘只改 visualViewport、不改它，那边交给系统自动上推，避免把输入框盖住。
+      return window.innerHeight||document.documentElement.clientHeight||0;
+    }
+    function apply(on,kbH){
+      if(on===kbOn)return;
+      var box=$('msgsBox');
+      // 视口已经变矮了，原本贴底的话现在会“差出”一个键盘的高度，所以判据加上 kbH
+      var dist=box?(box.scrollHeight-box.scrollTop-box.clientHeight):0;
+      var atBottom=box?(dist<(on?(kbH||0)+90:90)):false;
+      kbOn=on;
+      if(on)document.body.setAttribute('data-kb','1');
+      else document.body.removeAttribute('data-kb');
+      try{syncComposerHeight();}catch(e){}
+      // 原本贴着底部的聊天保持贴底（正在翻历史则不动）
+      if(box&&atBottom)setTimeout(function(){
+        var s=$('msgsBox');if(s)s.scrollTop=s.scrollHeight;
+      },80);
+    }
+    function check(){
+      var w=window.innerWidth||0;
+      if(baseW&&Math.abs(w-baseW)>60){          // 旋转屏幕：重新记基准，别当成键盘
+        baseW=w;baseH=vh();apply(false,0);return;
+      }
+      var h=vh();
+      if(!baseH){baseH=h;baseW=w;return;}
+      if(!kbOn){
+        if(h<baseH-100){apply(true,baseH-h);}
+        else if(h>baseH)baseH=h;        // 没有键盘时的正常高度变化（旋转、工具栏收放）跟着更新
+      }else{
+        if(h>baseH-100)apply(false,0);
+      }
+    }
+    window.addEventListener('resize',check);
+    if(window.visualViewport)window.visualViewport.addEventListener('resize',check);
+    baseH=vh();baseW=window.innerWidth||0;
+  })();
 
   ensureCover();                     // 开机就把封面取好，进朋友圈时不再先闪一下渐变
   switchTab('chat');   // 首页改为「消息」
