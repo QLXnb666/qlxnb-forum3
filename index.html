@@ -998,11 +998,11 @@
     $('rcOk').onclick=function(){
       var b=$('rcOk');b.disabled=true;b.textContent='撤回中…';
       sb('messages?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},
-        body:JSON.stringify({deleted:true,content:null,image_url:null})})
+        body:JSON.stringify({deleted:true,content:null,image_url:null,audio_url:null})})
       .then(function(){
         closeSheet();toast('已撤回');
         for(var i=0;i<msgList.length;i++){
-          if(String(msgList[i].id)===String(id)){msgList[i].deleted=true;msgList[i].content=null;msgList[i].image_url=null;}
+          if(String(msgList[i].id)===String(id)){msgList[i].deleted=true;msgList[i].content=null;msgList[i].image_url=null;msgList[i].audio_url=null;}
         }
         renderMsgs('keep');loadChatList(true);
       })
@@ -1480,7 +1480,7 @@
     var used={};
     function mark(url){var f=fileOf(url);if(f)used[f]=1;}
     return Promise.all([
-      sbAll('messages','image_url,audio_url').then(function(rs){for(var i=0;i<rs.length;i++){mark(rs[i].image_url);mark(rs[i].audio_url);}}),
+      sbAll('messages','image_url,audio_url,deleted').then(function(rs){for(var i=0;i<rs.length;i++){if(rs[i].deleted)continue;mark(rs[i].image_url);mark(rs[i].audio_url);}}),
       sbAll('posts','images').then(function(rs){for(var i=0;i<rs.length;i++){var im=rs[i].images;if(im&&im.length)for(var j=0;j<im.length;j++)mark(im[j]);}}),
       sbAll('users','avatar').then(function(rs){for(var i=0;i<rs.length;i++)mark(rs[i].avatar);}),
       sb('app_settings?select=value&key=eq.moments_cover&limit=1').then(function(rs){
