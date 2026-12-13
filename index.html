@@ -1227,6 +1227,7 @@
   function openRoom(peer){
     var u=readUser();if(!u){loginWall($('msgsBox'),'消息');return;}
     curPeer=peer;
+    try{localStorage.setItem('cg3z_last_room',String(peer));}catch(e){}
     if(typeof setAttachPanel==='function')setAttachPanel(false);
     clearQuote();
     $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
@@ -1731,7 +1732,7 @@
       .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回';});
     };
   }
-  function closeRoom(){curPeer=null;msgList=[];clearQuote();stopRealtime();switchTab('chat');}
+  function closeRoom(){curPeer=null;msgList=[];clearQuote();stopRealtime();try{localStorage.removeItem('cg3z_last_room');}catch(e){}switchTab('chat');}
   function pushMsg(row){
     if(!row)return;
     for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(row.id))return;}
@@ -2808,6 +2809,17 @@
 
   ensureCover();                     // 开机就把封面取好，进朋友圈时不再先闪一下渐变
   switchTab('chat');   // 首页改为「消息」
+  // 上次停在哪个会话就回到哪，别因为去浏览器、切后台回来又掉回列表
+  (function(){
+    try{
+      var u=readUser();if(!u)return;
+      var lr=localStorage.getItem('cg3z_last_room');
+      if(!lr)return;
+      setTimeout(function(){
+        try{if(!curPeer)openRoom(lr);}catch(e){}
+      },120);
+    }catch(e){}
+  })();
 })();
 </script>
 </body>
