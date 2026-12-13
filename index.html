@@ -121,6 +121,15 @@
   .bimg img{width:170px;height:170px;object-fit:cover;display:block;border-radius:6px;-webkit-user-drag:none;user-select:none;}
   .bubble[data-mid]{touch-action:pan-y;transition:transform .18s ease;}
   .bubble-time{font-size:11px;color:#aaa;margin-top:3px;}
+  /* 引用 */
+  .quote{background:#eef1f5;border-left:3px solid #2b5c8f;border-radius:3px;padding:5px 8px;margin:0 0 7px;max-width:250px;}
+  .q-name{font-size:12px;color:#2b5c8f;font-weight:600;line-height:1.35;}
+  .q-text{font-size:12px;color:#7c8796;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bubble-row.mine .quote{background:rgba(255,255,255,.7);}
+  #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
+  #quoteBar[hidden]{display:none;}
+  #quoteBar .qb-main{flex:1;min-width:0;}
+  #qbClose{width:26px;height:26px;flex:none;border:0;background:transparent;color:#8a94a3;font-size:20px;line-height:1;cursor:pointer;}
   .bubble-row.mine .bubble-time{text-align:right;}
   .room-empty{text-align:center;color:#aaa;padding:40px 10px;font-size:14px;}
   .avatar.gavatar{background:#2b5c8f;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;}
@@ -253,6 +262,7 @@
   <section class="panel" id="p-room" hidden>
     <div class="msgs" id="msgsBox"></div>
     <div id="composer">
+      <div id="quoteBar" hidden><div class="qb-main"><div class="q-name"></div><div class="q-text"></div></div><button id="qbClose" title="取消引用">×</button></div>
       <button class="iconbtn" id="pickImg" title="发图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg></button>
       <input id="msgInput" type="text" placeholder="发消息…" autocomplete="off">
       <button class="iconbtn" id="micBtn" title="按住说话"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
@@ -729,10 +739,42 @@
   // ---------- 聊天室 ----------
   // 进房间只取最近 30 条；滑到顶部显示蓝色加载圈，再往上每次补 10 条
   var MSG_FIRST=30, MSG_STEP=10;
+  var quoteMsg=null;
+  function quoteSummary(m){
+    if(m.deleted)return '[消息已撤回]';
+    if(m.audio_url)return '[语音]';
+    if(m.image_url)return '[图片]';
+    return String(m.content||'').slice(0,80);
+  }
+  function quoteById(id){
+    for(var i=0;i<msgList.length;i++){
+      if(String(msgList[i].id)===String(id)){
+        setQuote({id:msgList[i].id,n:msgList[i].sender,t:quoteSummary(msgList[i])});
+        return;
+      }
+    }
+  }
+  function setQuote(q){
+    quoteMsg=q;
+    var bar=$('quoteBar');if(!bar)return;
+    bar.querySelector('.q-name').textContent=q.n||'';
+    bar.querySelector('.q-text').textContent=q.t||'';
+    bar.hidden=false;
+    syncComposerHeight();
+    var b=$('msgsBox');
+    if(b){b.scrollTop=b.scrollHeight;setTimeout(function(){if(b)b.scrollTop=b.scrollHeight;},60);}
+    var ip=$('msgInput');if(ip){try{ip.focus();}catch(e){}}
+  }
+  function clearQuote(){
+    quoteMsg=null;
+    var bar=$('quoteBar');if(bar)bar.hidden=true;
+    syncComposerHeight();
+  }
   var msgList=[], msgOldest=0, msgNewest=0, loadingOlder=false, noMoreOlder=false, moreState='idle';
   function openRoom(peer){
     var u=readUser();if(!u){loginWall($('msgsBox'),'消息');return;}
     curPeer=peer;
+    clearQuote();
     $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
     if(peer===RECV_GROUP){
       loadUsers().then(function(rows){var n=(rows||[]).length;if(n)$('topTitle').textContent=GROUP_NAME+' · '+n+'人';});
@@ -905,10 +947,11 @@
     }
     var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
     var showName=(curPeer===RECV_GROUP&&!mine);
+    var q=(m.quote&&(m.quote.n||m.quote.t))?('<div class="quote"><div class="q-name">'+esc(m.quote.n||'')+'</div><div class="q-text">'+esc(m.quote.t||'')+'</div></div>'):'';
     return '<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
       '<div class="bwrap">'+
         (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
-        '<div class="bubble'+(mine?' mine':'')+(isImg?' imgonly':'')+(isVoice?' voiceonly':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
+        '<div class="bubble'+(mine?' mine':'')+((isImg&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
         '<div class="bubble-time">'+ts+'</div>'+
       '</div></div>';
   }
@@ -924,7 +967,7 @@
     });
     Array.prototype.forEach.call(root.querySelectorAll('.bubble[data-mid]'),function(el){
       if(el._bd)return;el._bd=1;
-      bindSwipeRecall(el);
+      bindSwipeMsg(el);
     });
   }
   function renderMsgs(mode){
@@ -967,7 +1010,7 @@
   },false);
   function syncComposerHeight(){
     var c=$('composer'),m=$('msgsBox');
-    if(c&&m)m.style.bottom=(c.offsetHeight||54)+'px';
+    if(c&&m){var qb=$('quoteBar');var qh=(qb&&!qb.hidden)?qb.offsetHeight:0;m.style.bottom=((c.offsetHeight||54)+qh)+'px';}
   }
   function showLightbox(src){
     $('lightboxImg').src=src;
@@ -975,7 +1018,7 @@
     if(a){if(src){a.href=dlUrl(src);a.style.display='';}else{a.style.display='none';}}
     $('lightbox').hidden=false;
   }
-  function bindSwipeRecall(el){
+  function bindSwipeMsg(el){
     var sx=0,sy=0,dx=0,active=false,horizontal=false;
     function reset(){
       active=false;horizontal=false;dx=0;
@@ -998,13 +1041,21 @@
         if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy))horizontal=true;
         else if(Math.abs(dy)>12){reset();return;}
       }
-      if(horizontal&&dx<0)el.style.transform='translateX('+Math.max(dx,-80)+'px)';
+      if(horizontal){
+        var mine=el.getAttribute('data-mine')==='1';
+        if(mine)el.style.transform='translateX('+Math.max(Math.min(dx,80),-80)+'px)';
+        else if(dx<0)el.style.transform='translateX('+Math.max(dx,-80)+'px)';
+      }
     }
     function end(){
       if(!active)return;
-      var hit=(horizontal&&dx<-55);
+      var d=dx, mine=(el.getAttribute('data-mine')==='1');
+      var hit=(horizontal&&(d<-55||(mine&&d>55)));
       reset();
-      if(hit)askRecall(el.getAttribute('data-mid'));
+      if(!hit)return;
+      var mid=el.getAttribute('data-mid');
+      if(mine&&d<0)askRecall(mid);      // 自己发的：左滑撤回
+      else quoteById(mid);              // 对方左滑、自己右滑：引用
     }
     function onMM(e){move(e.clientX,e.clientY);}
     function onMU(){end();}
@@ -1045,7 +1096,7 @@
       .catch(function(e){toast('撤回失败：'+e.message);b.disabled=false;b.textContent='撤回';});
     };
   }
-  function closeRoom(){curPeer=null;msgList=[];stopRealtime();switchTab('chat');}
+  function closeRoom(){curPeer=null;msgList=[];clearQuote();stopRealtime();switchTab('chat');}
   function pushMsg(row){
     if(!row)return;
     for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(row.id))return;}
@@ -1054,8 +1105,10 @@
   function sendMessage(content,imageUrl){
     var u=readUser();if(!u||!curPeer)return;
     var peer=curPeer;
-    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})})
+    var q=quoteMsg?{id:quoteMsg.id,n:quoteMsg.n,t:quoteMsg.t}:null;
+    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false,quote:q})})
       .then(function(rows){
+        clearQuote();
         var ip=$('msgInput');if(ip)ip.value='';
         if(typeof refreshComposer==='function')refreshComposer();
         var row=rows&&rows[0];
@@ -1199,14 +1252,16 @@
     if(!curPeer)return;
     var u=readUser();if(!u)return;
     toast('正在发送语音…');
+    var q=quoteMsg?{id:quoteMsg.id,n:quoteMsg.n,t:quoteMsg.t}:null;
     var fname='voice_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+ext;
     fetch(IMG_BUCKET+encodeURIComponent(fname),{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':blob.type||('audio/'+ext)},body:blob})
       .then(function(r){if(!r.ok)throw new Error('上传失败 '+r.status);return SUPA+'/storage/v1/object/public/post-images/'+fname;})
       .then(function(url){
         return sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},
-          body:JSON.stringify({sender:u.name,receiver:curPeer,content:String(dur),image_url:null,audio_url:url,created_at:Date.now(),read:false})});
+          body:JSON.stringify({sender:u.name,receiver:curPeer,content:String(dur),image_url:null,audio_url:url,created_at:Date.now(),read:false,quote:q})});
       })
       .then(function(rows){
+        clearQuote();
         var row=rows&&rows[0];
         if(row&&curPeer){pushMsg(row);renderMsgs('bottom');}
         setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
@@ -1774,6 +1829,7 @@
     sendMessage(v,null);$('msgInput').value='';refreshComposer();
   }
   $('sendBtn').onclick=doSendText;
+  $('qbClose').onclick=clearQuote;
   $('msgInput').addEventListener('keydown',function(e){if(e.key==='Enter')doSendText();});
   // 按住说话
   $('micBtn').addEventListener('mousedown',function(e){e.preventDefault();startRecord(e);});
