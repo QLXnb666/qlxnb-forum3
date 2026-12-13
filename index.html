@@ -145,16 +145,19 @@
   /* 应用内网页：铺满整个屏幕，顶部返回栏 + 缩放按钮 */
   #webView{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;z-index:200;background:#fff;display:flex;flex-direction:column;}
   #webView[hidden]{display:none;}
-  .wv-bar{flex:none;display:flex;align-items:center;gap:4px;background:#f5f7fa;border-bottom:1px solid #e4e8ee;padding:8px 6px;padding-top:calc(8px + env(safe-area-inset-top));}
-  #wvClose{flex:none;width:32px;height:32px;border:0;background:transparent;color:#4a5566;font-size:20px;line-height:1;cursor:pointer;}
+  .wv-bar{flex:none;display:flex;align-items:center;gap:4px;background:#f5f7fa;border-bottom:1px solid #e4e8ee;padding:6px 6px;padding-top:calc(6px + env(safe-area-inset-top));}
+  #wvClose{flex:none;border:0;background:transparent;color:#2b5c8f;font-size:14px;line-height:1;padding:8px 6px;cursor:pointer;white-space:nowrap;}
   #wvHost{flex:1;min-width:30px;font-size:13px;color:#4a5566;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
   .wv-zoom{flex:none;display:flex;align-items:center;background:#fff;border:1px solid #dfe3e9;border-radius:7px;overflow:hidden;}
   .wv-zoom button{border:0;background:transparent;color:#4a5566;font-size:15px;line-height:1;width:26px;height:30px;cursor:pointer;padding:0;}
   .wv-zoom button:active{background:#eef1f5;}
   .wv-zoom span{font-size:11px;color:#6b7686;min-width:34px;text-align:center;}
-  #wvOpen{flex:none;border:0;background:transparent;color:#2b5c8f;font-size:12px;padding:6px 2px;cursor:pointer;white-space:nowrap;}
   .wv-body{flex:1;position:relative;overflow:hidden;background:#fff;}
   #wvFrame{display:block;width:100%;height:100%;border:0;background:#fff;transform-origin:top left;}
+  #wvFrame[hidden]{display:none;}
+  /* 图片：黑底铺满，双指捏合 / 双击缩放，单指拖动 */
+  #wvImg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;display:block;touch-action:none;-webkit-user-select:none;user-select:none;transition:transform .12s ease-out;}
+  #wvImg[hidden]{display:none;}
   .bubble-row .avatar[data-mention]{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
   .bubble-row .avatar[data-mention]:active{opacity:.55;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
@@ -339,17 +342,17 @@
 <div class="toast" id="toast" hidden></div>
 <div id="webView" hidden>
   <div class="wv-bar">
-    <button id="wvClose" aria-label="关闭">✕</button>
+    <button id="wvClose" aria-label="退出">✕ 退出</button>
     <div id="wvHost">网页</div>
     <div class="wv-zoom">
       <button id="wvMinus" aria-label="缩小">−</button>
       <span id="wvZoomVal">100%</span>
       <button id="wvPlus" aria-label="放大">＋</button>
     </div>
-    <button id="wvOpen">浏览器打开</button>
   </div>
   <div class="wv-body">
     <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
+    <img id="wvImg" alt="" hidden>
   </div>
 </div>
 
@@ -378,11 +381,17 @@
   function saveUser(u){try{localStorage.setItem(KEY_USER,JSON.stringify(u));}catch(e){}}
   function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(function(){t.hidden=true;},1800);}
   function hideToast(){var t=$('toast');if(t){clearTimeout(t._t);t.hidden=true;}}
-  // 应用内打开网页：全屏 iframe，顶部可返回 / 缩放 / 改用系统浏览器
-  var wvUrl='',wvZoom=1;
+  // 应用内打开：网页用全屏 iframe，图片用可捏合缩放的黑底查看器
+  var wvUrl='',wvZoom=1,wvImgMode=false,imgScale=1,imgX=0,imgY=0;
+  function wvIsImage(url){
+    try{
+      var p=new URL(url,location.href).pathname.toLowerCase();
+      return /\.(jpe?g|png|gif|webp|avif|bmp|svg)$/.test(p);
+    }catch(e){return false;}
+  }
   function wvApplyZoom(){
     var body=document.querySelector('#webView .wv-body'),fr=$('wvFrame');
-    if(!body||!fr)return;
+    if(!body||!fr||wvImgMode)return;
     var w=body.clientWidth||1,h=body.clientHeight||1;
     // 页面按“窄一点/宽一点”的视口重新排版，再整体缩放回去，字就跟着变大变小
     fr.style.width=(w/wvZoom)+'px';
@@ -391,31 +400,122 @@
     var v=$('wvZoomVal');if(v)v.textContent=Math.round(wvZoom*100)+'%';
   }
   function wvSetZoom(z){
+    if(wvImgMode)return;
     wvZoom=Math.min(2,Math.max(0.75,Math.round(z*100)/100));
     wvApplyZoom();
   }
-  function openWebView(url){
-    var wv=$('webView'),fr=$('wvFrame');if(!wv||!fr)return;
-    var host='网页';try{host=new URL(url,location.href).hostname.replace(/^www\./,'');}catch(e){}
-    $('wvHost').textContent=host;
-    wvUrl=url;wvZoom=1;wv.hidden=false;fr.src=url;
+  function imgApply(){
+    var im=$('wvImg');if(im)im.style.transform='translate('+imgX+'px,'+imgY+'px) scale('+imgScale+')';
+  }
+  function imgClamp(){
+    var body=document.querySelector('#webView .wv-body');if(!body)return;
+    var w=body.clientWidth||1,h=body.clientHeight||1;
+    var mx=(imgScale-1)*w/2,my=(imgScale-1)*h/2;
+    imgX=Math.min(mx,Math.max(-mx,imgX));
+    imgY=Math.min(my,Math.max(-my,imgY));
+  }
+  function imgReset(){imgScale=1;imgX=0;imgY=0;imgApply();}
+  var wvSeq=0;
+  function wvShowImage(url){
+    var fr=$('wvFrame'),im=$('wvImg');
+    fr.hidden=true;fr.src='about:blank';
+    im.hidden=false;im.src=url;imgReset();
+    wvImgMode=true;
+    var zt=document.querySelector('#webView .wv-zoom');if(zt)zt.style.display='none';
+  }
+  function wvShowPage(url){
+    var fr=$('wvFrame'),im=$('wvImg');
+    if(im){im.hidden=true;im.removeAttribute('src');}
+    fr.hidden=false;fr.style.transform='scale(1)';
+    fr.src=url;wvImgMode=false;
+    var zt=document.querySelector('#webView .wv-zoom');if(zt)zt.style.display='flex';
     wvApplyZoom();setTimeout(wvApplyZoom,80);
+  }
+  function openWebView(url){
+    var wv=$('webView'),fr=$('wvFrame'),im=$('wvImg');if(!wv||!fr||!im)return;
+    var host='';try{host=new URL(url,location.href).hostname.replace(/^www\./,'');}catch(e){}
+    $('wvHost').textContent=host||'网页';
+    wvUrl=url;wvZoom=1;wv.hidden=false;
+    var seq=++wvSeq;
+    if(wvIsImage(url)){wvShowImage(url);}
+    else if(/\.(html?|xhtml|pdf|txt|xml|json)(?:$|[?#])/i.test(url)){wvShowPage(url);}
+    else{
+      // 有些图片地址没有扩展名（比如 img.php），先试着当图片加载，成功就用图片查看器
+      var probe=new Image(),done=false;
+      var fin=function(ok){
+        if(done)return;done=true;clearTimeout(timer);
+        if(seq!==wvSeq)return;
+        if(ok)wvShowImage(url);else wvShowPage(url);
+      };
+      var timer=setTimeout(function(){fin(false);},2500);
+      probe.onload=function(){fin(true);};
+      probe.onerror=function(){fin(false);};
+      probe.src=url;
+    }
     try{history.pushState({wv:1},'');}catch(e){}
   }
   function closeWebView(fromPop){
     var wv=$('webView');if(!wv||wv.hidden)return;
-    wv.hidden=true;$('wvFrame').src='about:blank';wvUrl='';wvZoom=1;
+    wv.hidden=true;
+    wvSeq++;
+    $('wvFrame').src='about:blank';
+    var im=$('wvImg');if(im){im.hidden=true;im.removeAttribute('src');}
+    wvUrl='';wvZoom=1;imgScale=1;imgX=0;imgY=0;wvImgMode=false;
     if(!fromPop){try{if(history.state&&history.state.wv)history.back();}catch(e){}}
   }
   (function(){
     var wv=$('webView');if(!wv)return;
     $('wvClose').onclick=function(){closeWebView(false);};
-    $('wvOpen').onclick=function(){if(!wvUrl)return;try{window.open(wvUrl,'_blank','noopener');}catch(e){toast('打开失败，可长按链接复制到浏览器');}};
     $('wvMinus').onclick=function(){wvSetZoom(wvZoom-0.25);};
     $('wvPlus').onclick=function(){wvSetZoom(wvZoom+0.25);};
     $('wvZoomVal').onclick=function(){wvSetZoom(1);};
-    window.addEventListener('resize',function(){if(wv&&!wv.hidden)wvApplyZoom();});
-    window.addEventListener('orientationchange',function(){setTimeout(function(){if(wv&&!wv.hidden)wvApplyZoom();},250);});
+    // 图片手势：双指捏合放大缩小、单指拖动、双击切换 1x / 2.5x
+    var im=$('wvImg'),gt={mode:0,d0:0,s0:1,lx:0,ly:0,lastTap:0};
+    im.addEventListener('touchstart',function(e){
+      if(e.touches.length>=2){
+        var a=e.touches[0],b=e.touches[1];
+        gt.mode=2;gt.d0=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1;gt.s0=imgScale;
+        e.preventDefault();
+      }else if(e.touches.length===1){
+        gt.mode=1;gt.lx=e.touches[0].clientX;gt.ly=e.touches[0].clientY;
+      }
+    },{passive:false});
+    im.addEventListener('touchmove',function(e){
+      if(gt.mode===2&&e.touches.length>=2){
+        var a=e.touches[0],b=e.touches[1];
+        var d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1;
+        imgScale=Math.min(5,Math.max(1,gt.s0*d/gt.d0));
+        imgApply();imgClamp();e.preventDefault();
+      }else if(gt.mode===1&&e.touches.length===1&&imgScale>1.01){
+        var t=e.touches[0];
+        imgX+=t.clientX-gt.lx;imgY+=t.clientY-gt.ly;
+        gt.lx=t.clientX;gt.ly=t.clientY;
+        imgApply();imgClamp();e.preventDefault();
+      }
+    },{passive:false});
+    im.addEventListener('touchend',function(e){
+      if(gt.mode===2&&e.touches.length===1){gt.mode=1;gt.lx=e.touches[0].clientX;gt.ly=e.touches[0].clientY;}
+      if(!e.touches.length){
+        if(imgScale<1.05)imgReset();else imgClamp();
+        gt.mode=0;
+      }
+    });
+    im.addEventListener('touchcancel',function(){if(imgScale<1.05)imgReset();else imgClamp();gt.mode=0;});
+    im.addEventListener('click',function(){
+      if(!wvImgMode)return;
+      var now=Date.now();
+      if(now-gt.lastTap<320){
+        gt.lastTap=0;
+        if(imgScale>1.2)imgReset();else{imgScale=2.5;imgX=0;imgY=0;imgApply();}
+      }else gt.lastTap=now;
+    });
+    im.addEventListener('error',function(){
+      // 终归不是图片（或图片打不开）：退回网页模式，别停在黑屏
+      if(!wvImgMode||!wvUrl)return;
+      var u=wvUrl;setTimeout(function(){if(wvUrl===u&&wvImgMode)wvShowPage(u);},0);
+    });
+    window.addEventListener('resize',function(){if(wv&&!wv.hidden){if(wvImgMode)imgClamp();else wvApplyZoom();}});
+    window.addEventListener('orientationchange',function(){setTimeout(function(){if(wv&&!wv.hidden){if(wvImgMode)imgReset();else wvApplyZoom();}},250);});
     window.addEventListener('popstate',function(){if(wv&&!wv.hidden)closeWebView(true);});
     // 点消息里的链接：拦下来在应用内打开，别把整个页面跳走
     document.addEventListener('click',function(e){
