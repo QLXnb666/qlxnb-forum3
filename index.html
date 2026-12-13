@@ -129,6 +129,25 @@
   .iconbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
   .ic-ill{display:block;margin:0 auto 10px;}
   #sendBtn{background:#2b5c8f;color:#fff;}
+  /* 语音消息 */
+  #micBtn{background:#2b5c8f;}
+  #micBtn svg{stroke:#fff;fill:none;}
+  #micBtn.rec{background:#e5453f;}
+  #msgInput.has-text~#sendBtn{display:flex;}
+  .vvoice{display:flex;align-items:center;gap:8px;min-width:118px;cursor:pointer;user-select:none;}
+  .vvoice .vplay{width:18px;height:18px;flex:none;color:#2b5c8f;}
+  .vvoice .vwaves{display:flex;align-items:center;gap:2px;height:16px;flex:1;}
+  .vvoice .vwaves i{width:2px;background:#2b5c8f;border-radius:2px;display:block;opacity:.6;}
+  .vvoice.playing .vwaves i{-webkit-animation:vw .8s ease-in-out infinite alternate;animation:vw .8s ease-in-out infinite alternate;}
+  .vvoice .vdur{font-size:12px;color:#888;flex:none;}
+  @-webkit-keyframes vw{from{-webkit-transform:scaleY(.5);transform:scaleY(.5)}to{-webkit-transform:scaleY(1.2);transform:scaleY(1.2)}}
+  @keyframes vw{from{transform:scaleY(.5)}to{transform:scaleY(1.2)}}
+  .vwaves i:nth-child(1){height:5px}.vwaves i:nth-child(2){height:11px}.vwaves i:nth-child(3){height:15px}.vwaves i:nth-child(4){height:9px}.vwaves i:nth-child(5){height:13px}.vwaves i:nth-child(6){height:6px}.vwaves i:nth-child(7){height:10px}
+  #recTip{position:absolute;left:0;right:0;bottom:100%;margin-bottom:6px;text-align:center;font-size:13px;color:#fff;background:rgba(0,0,0,.75);padding:7px 10px;border-radius:8px;pointer-events:none;}
+  #recOverlay{position:absolute;left:10px;right:10px;bottom:8px;height:38px;border-radius:19px;background:#eef2f7;color:#2b5c8f;display:none;align-items:center;justify-content:center;font-size:15px;font-weight:600;z-index:6;}
+  #recOverlay.show{display:flex;}
+  #recOverlay.cancel{background:#fde2e2;color:#c0392b;}
+  .bubble.voiceonly{min-width:150px;}
 
   /* 底部 tab */
   #tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e2e2e2;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:20;}
@@ -212,7 +231,10 @@
     <div id="composer">
       <button class="iconbtn" id="pickImg" title="发图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg></button>
       <input id="msgInput" type="text" placeholder="发消息…" autocomplete="off">
-      <button class="iconbtn" id="sendBtn" title="发送"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6-8-2z"/></svg></button>
+      <button class="iconbtn" id="micBtn" title="按住说话"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
+      <button class="iconbtn" id="sendBtn" title="发送" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6-8-2z"/></svg></button>
+      <div id="recOverlay">按住说话 · 松手发送 · 上滑取消</div>
+      <div id="recTip" hidden>● 正在录音 00:00 · 上滑取消</div>
     </div>
     <input type="file" id="imgInput" accept="image/*" hidden>
   </section>
@@ -822,13 +844,26 @@
     var mine=m.sender===u.name;
     if(m.deleted)return '<div class="recall">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
     var isImg=!!m.image_url;
-    var body=isImg?('<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>'):esc(m.content||'');
+    var isVoice=!!m.audio_url;
+    var body;
+    if(isVoice){
+      var sec=parseInt(m.content,10)||0;
+      var waves='<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
+      body='<div class="vvoice" data-src="'+esc(m.audio_url)+'">'+
+        '<svg class="vplay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>'+
+        '<span class="vwaves">'+waves+'</span>'+
+        '<span class="vdur">'+sec+'″</span></div>';
+    }else if(isImg){
+      body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>';
+    }else{
+      body=esc(m.content||'');
+    }
     var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
     var showName=(curPeer===RECV_GROUP&&!mine);
     return '<div class="bubble-row'+(mine?' mine':'')+'">'+avatarHtml(m.sender,34)+
       '<div class="bwrap">'+
         (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
-        '<div class="bubble'+(mine?' mine':'')+(isImg?' imgonly':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
+        '<div class="bubble'+(mine?' mine':'')+(isImg?' imgonly':'')+(isVoice?' voiceonly':'')+'"'+(mine?' data-mid="'+m.id+'"':'')+'>'+body+'</div>'+
         '<div class="bubble-time">'+ts+'</div>'+
       '</div></div>';
   }
@@ -847,6 +882,9 @@
     else box.scrollTop=topBefore;
     Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
       el.onclick=function(){var u2=el.getAttribute('data-full');if(u2)showLightbox(u2);};
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.vvoice'),function(el){
+      el.onclick=function(){playVoice(el);};
     });
     Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
       bindSwipeRecall(el);
@@ -946,6 +984,7 @@
     sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false})})
       .then(function(rows){
         var ip=$('msgInput');if(ip)ip.value='';
+        if(typeof refreshComposer==='function')refreshComposer();
         var row=rows&&rows[0];
         if(curPeer===peer){
           if(row){msgList.push(row);msgNewest=row.created_at||msgNewest;renderMsgs('bottom');}
@@ -1000,6 +1039,95 @@
       reader.onerror=function(){done(file);};
       reader.readAsDataURL(file);
     });
+  }
+  // ---------- 语音消息 ----------
+  var audioPlayer=null, playingEl=null;
+  function playVoice(el){
+    var src=el.getAttribute('data-src');if(!src)return;
+    if(playingEl===el&&audioPlayer&&!audioPlayer.paused){audioPlayer.pause();el.classList.remove('playing');playingEl=null;return;}
+    if(playingEl){playingEl.classList.remove('playing');playingEl=null;}
+    if(!audioPlayer){audioPlayer=new Audio();}
+    audioPlayer.src=src;
+    audioPlayer.onended=function(){el.classList.remove('playing');if(playingEl===el)playingEl=null;};
+    audioPlayer.onerror=function(){el.classList.remove('playing');if(playingEl===el)playingEl=null;toast('语音加载失败');};
+    var p=audioPlayer.play();
+    if(p&&p.catch)p.catch(function(){toast('播放失败');});
+    el.classList.add('playing');playingEl=el;
+  }
+  function supportedMime(){
+    var list=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+    for(var i=0;i<list.length;i++){if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(list[i]))return list[i];}
+    return '';
+  }
+  var rec=null, recChunks=[], recStart=0, recTimer=null, recCancel=false, recMime='';
+  function recUI(on,t){
+    var ov=$('recOverlay'),tip=$('recTip'),mb=$('micBtn');
+    if(on){
+      ov.className='show'+(recCancel?' cancel':'');
+      tip.hidden=false;tip.textContent='● 正在录音 '+(t||'00:00')+' · 上滑取消';
+      mb.classList.add('rec');
+    }else{
+      ov.className='';ov.classList.remove('show','cancel');tip.hidden=true;mb.classList.remove('rec');
+    }
+  }
+  function startRecord(e){
+    if(!curPeer)return;
+    if(rec)return;
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('当前浏览器不支持语音');return;}
+    recMime=supportedMime();
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      try{
+        rec=recMime?new MediaRecorder(stream,{mimeType:recMime}):new MediaRecorder(stream);
+      }catch(err){rec=new MediaRecorder(stream);recMime=rec.mimeType||'';}
+      recChunks=[];recCancel=false;recStart=Date.now();
+      rec.ondataavailable=function(ev){if(ev.data&&ev.data.size>0)recChunks.push(ev.data);};
+      rec.onstop=function(){
+        try{stream.getTracks().forEach(function(t){t.stop();});}catch(err){}
+        if(recTimer){clearInterval(recTimer);recTimer=null;}
+        var dur=Math.max(1,Math.round((Date.now()-recStart)/1000));
+        if(recCancel||recChunks.length===0){recUI(false);rec=null;if(recCancel)toast('已取消');return;}
+        var ext=(recMime.indexOf('mp4')>=0)?'m4a':'opus';
+        var blob=new Blob(recChunks,{type:recMime||('audio/'+ext)});
+        recUI(false);rec=null;
+        if(dur>60){toast('语音最长 60 秒');return;}
+        uploadAndSendVoice(blob,ext,dur);
+      };
+      rec.start();
+      recTimer=setInterval(function(){
+        var s=Math.floor((Date.now()-recStart)/1000);
+        if(s>=60){try{rec.stop();}catch(err){}return;}
+        recUI(true,('0'+Math.floor(s/60)).slice(-2)+':'+('0'+(s%60)).slice(-2));
+      },300);
+      recUI(true,'00:00');
+      // 上滑取消
+      var ovY=$('recOverlay').getBoundingClientRect().top;
+      function mv(ev){var y=ev.touches?ev.touches[0].clientY:ev.clientY;var c=y<ovY-40;if(c!==recCancel){recCancel=c;recUI(true);}}
+      function up(){
+        document.removeEventListener('touchmove',mv);document.removeEventListener('touchend',up);
+        document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);
+        if(rec&&rec.state!=='inactive'){try{rec.stop();}catch(err){}}
+      }
+      document.addEventListener('touchmove',mv,{passive:false});document.addEventListener('touchend',up);
+      document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+    }).catch(function(){toast('无法使用麦克风，请检查权限');});
+  }
+  function uploadAndSendVoice(blob,ext,dur){
+    if(!curPeer)return;
+    var u=readUser();if(!u)return;
+    toast('正在发送语音…');
+    var fname='voice_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.'+ext;
+    fetch(IMG_BUCKET+encodeURIComponent(fname),{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':blob.type||('audio/'+ext)},body:blob})
+      .then(function(r){if(!r.ok)throw new Error('上传失败 '+r.status);return SUPA+'/storage/v1/object/public/post-images/'+fname;})
+      .then(function(url){
+        return sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},
+          body:JSON.stringify({sender:u.name,receiver:curPeer,content:String(dur),image_url:null,audio_url:url,created_at:Date.now(),read:false})});
+      })
+      .then(function(rows){
+        var row=rows&&rows[0];
+        if(row&&curPeer){msgList.push(row);msgNewest=row.created_at||msgNewest;renderMsgs('bottom');}
+        setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
+      })
+      .catch(function(e){toast('语音发送失败：'+e.message);});
   }
   function sendImage(file){
     if(!curPeer)return;
@@ -1513,8 +1641,22 @@
   for(var i=0;i<tabs.length;i++){(function(b){b.addEventListener('click',function(){switchTab(b.getAttribute('data-tab'));});})(tabs[i]);}
   $('backBtn').onclick=function(){if(backAction)backAction();else closeRoom();};
   window.addEventListener('resize',function(){syncComposerHeight();});
-  $('sendBtn').onclick=function(){var v=$('msgInput').value.trim();if(v)sendMessage(v,null);};
-  $('msgInput').addEventListener('keydown',function(e){if(e.key==='Enter'){var v=this.value.trim();if(v)sendMessage(v,null);}});
+  // 输入框有文字→显示发送按钮；空→显示麦克风
+  function refreshComposer(){
+    var has=$('msgInput').value.trim().length>0;
+    $('sendBtn').style.display=has?'flex':'none';
+    $('micBtn').style.display=has?'none':'flex';
+  }
+  $('msgInput').addEventListener('input',refreshComposer);
+  function doSendText(){
+    var v=$('msgInput').value.trim();if(!v)return;
+    sendMessage(v,null);$('msgInput').value='';refreshComposer();
+  }
+  $('sendBtn').onclick=doSendText;
+  $('msgInput').addEventListener('keydown',function(e){if(e.key==='Enter')doSendText();});
+  // 按住说话
+  $('micBtn').addEventListener('mousedown',function(e){e.preventDefault();startRecord(e);});
+  $('micBtn').addEventListener('touchstart',function(e){e.preventDefault();startRecord(e);},{passive:false});
   $('pickImg').onclick=function(){$('imgInput').click();};
   $('imgInput').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;this.value='';sendImage(f);});
 
