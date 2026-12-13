@@ -373,7 +373,7 @@
   }
   function avatarHtml(name,size,isAdmin){
     size=size||44;var m=usersMap[name]||{};var url=m.avatar||'';
-    var inner=url?('<img src="'+esc(url)+'" alt="">'):esc((name||'?').slice(0,1));
+    var inner=url?('<img src="'+esc(url)+'" alt="" loading="lazy" decoding="async">'):esc((name||'?').slice(0,1));
     return '<div class="avatar" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.43)+'px">'+inner+'</div>';
   }
   var lastUsersFetch=0;
@@ -433,7 +433,7 @@
   }
   function momCardHtml(r,u){
     var imgs=r.images||[];
-    var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){return '<div class="mi"><div class="mi-in"><img src="'+esc(url)+'" data-full="'+esc(url)+'" alt=""></div></div>';}).join('')+'</div>'):'';
+    var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){return '<div class="mi"><div class="mi-in"><img src="'+esc(url)+'" data-full="'+esc(url)+'" alt="" loading="lazy" decoding="async"></div></div>';}).join('')+'</div>'):'';
     var likes=Number(r.likes)||0, liked=isLiked(r.id);
     var cmts=r.comments||[];
     var cmtsHtml=cmts.map(function(c){
@@ -649,10 +649,23 @@
 
   // ---------- 会话列表 ----------
   function fetchAllFor(u){
-    return Promise.all([
-      sb('messages?sender='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000'),
-      sb('messages?receiver='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000')
-    ]).then(function(a){return (a[0]||[]).concat(a[1]||[]);});
+    // 服务端聚合：每个会话只回最后一条 + 未读数。函数未部署时自动退回旧查法。
+    return sb('rpc/my_conversations',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({me:u.name})})
+      .then(function(rows){
+        var out=(rows||[]).map(function(r){
+          return {peer:r.peer_name,unread:Number(r.unread_count)||0,
+            last:{content:r.msg_content,image_url:r.msg_image,audio_url:r.msg_audio,deleted:r.msg_deleted,created_at:r.msg_time}};
+        }).filter(function(x){return x.peer&&x.peer!==RECV_GROUP;});
+        out.sort(function(a,b){return ((b.last.created_at||0)-(a.last.created_at||0));});
+        return out;
+      })
+      .catch(function(){
+        return Promise.all([
+          sb('messages?sender='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000'),
+          sb('messages?receiver='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000')
+        ]).then(function(a){return buildConversations((a[0]||[]).concat(a[1]||[]),u);});
+      });
   }
   function buildConversations(all,u){
     var map={};
@@ -684,7 +697,7 @@
       loadUsers().catch(function(){return [];})
     ]).then(function(res){
       var all=res[0]||[],gLast=(res[1]&&res[1][0])||null,members=(res[2]||[]).length;
-      var rows=buildConversations(all,u);
+      var rows=all;
       var total=0;rows.forEach(function(r){total+=(r.unread||0);});setBadge(total);
       var gsub;
       if(gLast){
@@ -750,6 +763,7 @@
   function loadMessages(scrollBottom){
     if(!curPeer)return;
     msgList=[];msgOldest=0;msgNewest=0;noMoreOlder=false;loadingOlder=false;moreState='idle';
+    domCount=0;domIds=[];
     fetchMsgs('initial',MSG_FIRST).then(function(rows){
       rows.sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
       msgList=rows;
@@ -885,7 +899,7 @@
         '<span class="vplay"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h3.5v14H7z M13.5 5H17v14h-3.5z"/></svg></span>'+
         '<span class="vdur">'+dur+'</span></div>';
     }else if(isImg){
-      body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>';
+      body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="" decoding="async"></div>';
     }else{
       body=esc(m.content||'');
     }
@@ -898,8 +912,37 @@
         '<div class="bubble-time">'+ts+'</div>'+
       '</div></div>';
   }
+  var domCount=0, domIds=[];
+  function bindMsgNodes(root){
+    Array.prototype.forEach.call(root.querySelectorAll('.bimg'),function(el){
+      if(el._bd)return;el._bd=1;
+      el.onclick=function(){var u2=el.getAttribute('data-full');if(u2)showLightbox(u2);};
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('.vvoice'),function(el){
+      if(el._bd)return;el._bd=1;
+      el.onclick=function(){playVoice(el);};
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('.bubble[data-mid]'),function(el){
+      if(el._bd)return;el._bd=1;
+      bindSwipeRecall(el);
+    });
+  }
   function renderMsgs(mode){
     var u=readUser();var box=$('msgsBox');if(!box)return;
+    // 新消息只在末尾插入，已有气泡一个都不重建（老消息很多时不再整屏重绘）
+    if((mode==='keep'||mode==='bottom')&&domCount>0&&msgList.length>domCount&&
+       msgList[domCount-1]&&String(msgList[domCount-1].id)===domIds[domCount-1]){
+      var add=msgList.slice(domCount);
+      if(add.length){
+        var atBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<80;
+        box.insertAdjacentHTML('beforeend',add.map(function(m){return rowHtml(m,u);}).join(''));
+        bindMsgNodes(box);
+        if(mode==='bottom'||atBottom)box.scrollTop=box.scrollHeight;
+      }
+      domCount=msgList.length;
+      domIds=msgList.map(function(m){return String(m.id);});
+      return;
+    }
     var html=msgList.map(function(m){return rowHtml(m,u);}).join('');
     if(!msgList.length)html='<div class="room-empty">还没有消息，打个招呼吧</div>';
     var pre=box.scrollHeight-box.scrollTop;          // 距底距离，往上插的时候用它锚住视野
@@ -911,15 +954,9 @@
     else if(mode==='prepend')box.scrollTop=box.scrollHeight-pre;
     else if(atBottom)box.scrollTop=box.scrollHeight;
     else box.scrollTop=topBefore;
-    Array.prototype.forEach.call(box.querySelectorAll('.bimg'),function(el){
-      el.onclick=function(){var u2=el.getAttribute('data-full');if(u2)showLightbox(u2);};
-    });
-    Array.prototype.forEach.call(box.querySelectorAll('.vvoice'),function(el){
-      el.onclick=function(){playVoice(el);};
-    });
-    Array.prototype.forEach.call(box.querySelectorAll('.bubble[data-mid]'),function(el){
-      bindSwipeRecall(el);
-    });
+    domCount=msgList.length;
+    domIds=msgList.map(function(m){return String(m.id);});
+    bindMsgNodes(box);
     // 内容不够一屏时继续补历史，直到底部撑满
     if(mode!=='prepend'&&!noMoreOlder&&msgList.length&&box.scrollHeight<=box.clientHeight+4){
       setTimeout(loadOlder,0);
@@ -1009,6 +1046,11 @@
     };
   }
   function closeRoom(){curPeer=null;msgList=[];stopRealtime();switchTab('chat');}
+  function pushMsg(row){
+    if(!row)return;
+    for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(row.id))return;}
+    msgList.push(row);msgNewest=row.created_at||msgNewest;
+  }
   function sendMessage(content,imageUrl){
     var u=readUser();if(!u||!curPeer)return;
     var peer=curPeer;
@@ -1018,7 +1060,7 @@
         if(typeof refreshComposer==='function')refreshComposer();
         var row=rows&&rows[0];
         if(curPeer===peer){
-          if(row){msgList.push(row);msgNewest=row.created_at||msgNewest;renderMsgs('bottom');}
+          if(row){pushMsg(row);renderMsgs('bottom');}
           else loadMessages(true);
         }
         // 不再删历史；只把会话列表的最后一条刷新一下
@@ -1166,7 +1208,7 @@
       })
       .then(function(rows){
         var row=rows&&rows[0];
-        if(row&&curPeer){msgList.push(row);msgNewest=row.created_at||msgNewest;renderMsgs('bottom');}
+        if(row&&curPeer){pushMsg(row);renderMsgs('bottom');}
         setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
       })
       .catch(function(e){toast('语音发送失败：'+e.message);});
