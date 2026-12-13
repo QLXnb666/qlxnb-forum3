@@ -175,6 +175,14 @@
   .avatar.gavatar{background:#2b5c8f;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;}
   .bname{font-size:12px;color:#888;margin-bottom:3px;}
   #composer{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e2e2;display:flex;align-items:center;padding:8px 10px;min-height:54px;z-index:3;}
+  /* 加号展开的抽屉：只左右两片，无分割线，图标下带文字 */
+  #pickImg{transition:transform .2s ease;}
+  #pickImg.open{transform:rotate(45deg);}
+  #attachPanel{position:absolute;left:0;right:0;bottom:100%;z-index:2;display:flex;background:#f7f8fa;border-top:1px solid #ededed;padding:4px 0;transform:translateY(100%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .16s ease;}
+  #attachPanel.open{transform:translateY(0);opacity:1;pointer-events:auto;}
+  .ap-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:96px;border:0;background:transparent;color:#4a5566;font-size:12px;font-family:inherit;cursor:pointer;padding:10px 0;-webkit-tap-highlight-color:transparent;}
+  .ap-item svg{width:29px;height:29px;stroke:#2b5c8f;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+  .ap-item:active{background:#eef1f5;}
   #msgInput{flex:1;border:1px solid #e2e2e2;border-radius:18px;padding:8px 13px;font-size:15px;line-height:1.4;outline:none;background:#f7f7f7;resize:none;font-family:inherit;display:block;overflow-y:hidden;max-height:100px;}
   #msgInput:focus{border-color:#2b5c8f;background:#fff;}
   .iconbtn{width:36px;height:36px;flex:none;border:0;background:#f0f0f0;border-radius:50%;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
@@ -195,6 +203,15 @@
   .vvoice.playing .vplay .i-pause{display:block;}
   .vvoice .vdur{font-size:14px;color:#666;line-height:1;font-variant-numeric:tabular-nums;}
   .vvoice.playing .vdur{color:#2b5c8f;}
+  /* 文件消息：图标 + 文件名（含后缀）+ 大小，点一下直接下载 */
+  .bfile{display:flex;align-items:center;gap:10px;min-width:154px;max-width:212px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .bf-ico{width:36px;height:36px;flex:none;border-radius:9px;background:#eaf1f9;display:flex;align-items:center;justify-content:center;}
+  .bf-ico svg{width:19px;height:19px;stroke:#2b5c8f;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+  .bf-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;}
+  .bf-name{display:block;font-size:14px;color:#1f2430;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .bf-size{display:block;font-size:11px;color:#9aa3af;line-height:1.2;}
+  .bubble-row.mine .bf-ico{background:rgba(255,255,255,.75);}
+  .bubble-row.mine .bf-name{color:#1f2430;}
   /* 中央录音弹窗（参考图2录音中 / 图3取消态） */
   #recMask{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.32);z-index:40;display:none;}
   #recMask.show{display:block;}
@@ -303,12 +320,22 @@
     <div class="msgs" id="msgsBox"></div>
     <div id="composer">
       <div id="quoteBar" hidden><div class="qb-main"><div class="q-name"></div><div class="q-text"></div></div><button id="qbClose" title="取消引用">×</button></div>
-      <button class="iconbtn" id="pickImg" title="发图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg></button>
+      <button class="iconbtn" id="pickImg" title="更多"><svg viewBox="0 0 24 24"><path d="M12 5.6v12.8M5.6 12h12.8"/></svg></button>
       <textarea id="msgInput" rows="1" placeholder="发消息…" autocomplete="off"></textarea>
       <button class="iconbtn" id="micBtn" title="按住说话"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
       <button class="iconbtn" id="sendBtn" title="发送" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6-8-2z"/></svg></button>
       <div id="recOverlay">按住说话 · 松手发送 · 上滑取消</div>
       <div id="recTip" hidden>● 正在录音 00:00 · 上滑取消</div>
+      <div id="attachPanel" aria-hidden="true">
+        <button class="ap-item" id="apImg" type="button">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.2" cy="10" r="1.5"/><path d="M3.6 17.8l4.9-4.4 3.4 3 3.2-3.1 5.3 4.9"/></svg>
+          <span>图片</span>
+        </button>
+        <button class="ap-item" id="apFile" type="button">
+          <svg viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg>
+          <span>文件</span>
+        </button>
+      </div>
     </div>
     <div id="recMask"></div>
     <div id="recPop">
@@ -318,6 +345,7 @@
       <div class="rp-tip" id="recPTip">↑ 上滑或左滑取消</div>
     </div>
     <input type="file" id="imgInput" accept="image/*" hidden>
+    <input type="file" id="fileInput" multiple hidden>
   </section>
   <section class="panel" id="p-contacts" hidden><div id="contactsBox"></div></section>
   <section class="panel" id="p-me" hidden><div id="meBox"></div></section>
@@ -920,7 +948,7 @@
       .then(function(rows){
         var out=(rows||[]).map(function(r){
           return {peer:r.peer_name,unread:Number(r.unread_count)||0,
-            last:{content:r.msg_content,image_url:r.msg_image,audio_url:r.msg_audio,deleted:r.msg_deleted,created_at:r.msg_time}};
+            last:{content:r.msg_content,image_url:r.msg_image,audio_url:r.msg_audio,file_name:r.msg_file,deleted:r.msg_deleted,created_at:r.msg_time}};
         }).filter(function(x){return x.peer&&x.peer!==RECV_GROUP;});
         out.sort(function(a,b){return ((b.last.created_at||0)-(a.last.created_at||0));});
         return out;
@@ -958,7 +986,7 @@
     var panel=$('p-chat'),keep=panel?panel.scrollTop:0;
     Promise.all([
       fetchAllFor(u),
-      sb('messages?receiver=eq.'+RECV_GROUP+'&select=sender,content,image_url,created_at,deleted&order=created_at.desc&limit=1').catch(function(){return [];}),
+      sb('messages?receiver=eq.'+RECV_GROUP+'&select=sender,content,image_url,file_name,created_at,deleted&order=created_at.desc&limit=1').catch(function(){return [];}),
       loadUsers().catch(function(){return [];})
     ]).then(function(res){
       var all=res[0]||[],gLast=(res[1]&&res[1][0])||null,members=(res[2]||[]).length;
@@ -966,14 +994,14 @@
       var total=0;rows.forEach(function(r){total+=(r.unread||0);});setBadge(total);
       var gsub;
       if(gLast){
-        gsub=gLast.deleted?'[消息已撤回]':(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(gLast.sender+'：'))+(gLast.content||''));
+        gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(gLast.sender+'：'))+(gLast.content||'')));
       }else gsub=(members||1)+' 位同学';
       var gRow='<div class="row" data-peer="'+RECV_GROUP+'">'+
         '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
         '<div class="row-main"><div class="row-name">'+GROUP_NAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(gsub)+'</div></div>'+
         '<span class="arrow">›</span></div>';
       var list=rows.map(function(r){
-        var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.image_url?'[图片]':(lm.content||''));
+        var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':(lm.content||'')));
         var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
         return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
       }).join('');
@@ -999,6 +1027,7 @@
     if(m.deleted)return '[消息已撤回]';
     if(m.audio_url)return '[语音]';
     if(m.image_url)return '[图片]';
+    if(m.file_name)return '[文件] '+m.file_name;
     return String(m.content||'').slice(0,80);
   }
   // ==== 点击引用块 → 跳转到被引用的那条消息 ====
@@ -1145,6 +1174,7 @@
   function openRoom(peer){
     var u=readUser();if(!u){loginWall($('msgsBox'),'消息');return;}
     curPeer=peer;
+    if(typeof setAttachPanel==='function')setAttachPanel(false);
     clearQuote();
     $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
     if(peer===RECV_GROUP){
@@ -1324,6 +1354,7 @@
     if(m.deleted)return '<div class="recall" data-rid="'+m.id+'">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
     var isImg=!!m.image_url;
     var isVoice=!!m.audio_url;
+    var isFile=!!m.file_url;
     var body;
     if(isVoice){
       var sec=parseInt(m.content,10)||0;
@@ -1334,6 +1365,11 @@
         '<span class="vdur">'+dur+'</span></div>';
     }else if(isImg){
       body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="" decoding="async"></div>';
+    }else if(isFile){
+      body='<div class="bfile" data-href="'+esc(m.file_url)+'" data-name="'+esc(m.file_name||'文件')+'">'+
+        '<span class="bf-ico"><svg viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg></span>'+
+        '<span class="bf-main"><span class="bf-name">'+esc(m.file_name||'文件')+'</span>'+
+        '<span class="bf-size">'+fmtSize(m.file_size)+'</span></span></div>';
     }else{
       body=fmtText(m.content||'');
     }
@@ -1357,6 +1393,14 @@
     Array.prototype.forEach.call(root.querySelectorAll('.vvoice'),function(el){
       if(el._bd)return;el._bd=1;
       el.onclick=function(){playVoice(el);};
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('.bfile'),function(el){
+      if(el._bd)return;el._bd=1;
+      el.onclick=function(ev){
+        if(ev&&ev.stopPropagation)ev.stopPropagation();
+        var href=el.getAttribute('data-href');
+        if(href)downloadFile(href,el.getAttribute('data-name'));
+      };
     });
     Array.prototype.forEach.call(root.querySelectorAll('.bubble[data-mid]'),function(el){
       if(el._bd)return;el._bd=1;
@@ -1566,11 +1610,11 @@
     $('rcOk').onclick=function(){
       var b=$('rcOk');b.disabled=true;b.textContent='撤回中…';
       sb('messages?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},
-        body:JSON.stringify({deleted:true,content:null,image_url:null,audio_url:null})})
+        body:JSON.stringify({deleted:true,content:null,image_url:null,audio_url:null,file_url:null,file_name:null,file_size:null})})
       .then(function(){
         closeSheet();toast('已撤回');
         for(var i=0;i<msgList.length;i++){
-          if(String(msgList[i].id)===String(id)){msgList[i].deleted=true;msgList[i].content=null;msgList[i].image_url=null;msgList[i].audio_url=null;}
+          if(String(msgList[i].id)===String(id)){msgList[i].deleted=true;msgList[i].content=null;msgList[i].image_url=null;msgList[i].audio_url=null;msgList[i].file_url=null;msgList[i].file_name=null;msgList[i].file_size=null;}
         }
         renderMsgs('keep');loadChatList(true);
       })
@@ -1583,17 +1627,21 @@
     for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(row.id))return;}
     msgList.push(row);msgNewest=row.created_at||msgNewest;
   }
-  function sendMessage(content,imageUrl){
+  function sendMessage(content,imageUrl,file){
     var u=readUser();if(!u||!curPeer)return;
     // 兜底：任何路径都拦一次，非管理员发不出 @所有人
     if(content&&content.indexOf('@所有人')>=0&&!canAtAll(u.name)){toast('只有管理员可以 @所有人');return;}
     var peer=curPeer;
     var q=quoteMsg?{id:quoteMsg.id,n:quoteMsg.n,t:quoteMsg.t}:null;
-    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false,quote:q})})
+    var payload={sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false,quote:q};
+    if(file){payload.file_url=file.url||null;payload.file_name=file.name||null;payload.file_size=(file.size==null?null:Math.round(file.size));}
+    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify(payload)})
       .then(function(rows){
         clearQuote();
-        var ip=$('msgInput');if(ip)ip.value='';lastCaret=0;
-        if(typeof refreshComposer==='function')refreshComposer();
+        if(!file){
+          var ip=$('msgInput');if(ip)ip.value='';lastCaret=0;
+          if(typeof refreshComposer==='function')refreshComposer();
+        }
         var row=rows&&rows[0];
         if(curPeer===peer){
           if(row){pushMsg(row);renderMsgs('bottom');}
@@ -1603,6 +1651,56 @@
         setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
       })
       .catch(function(e){toast('发送失败：'+e.message);});
+  }
+  function fmtSize(n){
+    n=Number(n)||0;
+    if(n<1024)return n+' B';
+    if(n<1024*1024)return (n/1024).toFixed(1)+' KB';
+    if(n<1024*1024*1024)return (n/1024/1024).toFixed(1)+' MB';
+    return (n/1024/1024/1024).toFixed(2)+' GB';
+  }
+  // 任意文件上传到 yukiapi（免密钥、直链、支持 Range），仅存链接，不占我们自己的存储
+  function uploadAnyFile(file){
+    var fd=new FormData();fd.append('file',file,file.name);
+    return fetch('https://yukiapi.site/upload',{method:'POST',body:fd}).then(function(r){
+      return r.json().catch(function(){return {};}).then(function(j){
+        if(!r.ok||!j||!j.success||!j.url)throw new Error((j&&j.message)||('上传失败 '+r.status));
+        return j;
+      });
+    });
+  }
+  var fileSending=false;
+  function sendFileList(files){
+    files=Array.prototype.slice.call(files||[]);
+    if(!files.length||!curPeer||fileSending)return;
+    fileSending=true;
+    var i=0;
+    function step(){
+      if(i>=files.length){fileSending=false;return;}
+      var f=files[i++];
+      if(f.size>2*1024*1024*1024){toast(f.name+' 超过 2GB，无法上传');setTimeout(step,600);return;}
+      toast('正在上传 '+i+'/'+files.length+'：'+f.name+'（'+fmtSize(f.size)+'）');
+      uploadAnyFile(f).then(function(j){
+        sendMessage('',null,{url:j.url,name:f.name,size:f.size});
+        setTimeout(step,400);
+      }).catch(function(e){
+        toast(f.name+' 上传失败：'+e.message);
+        setTimeout(step,600);
+      });
+    }
+    step();
+  }
+  // 文件卡点击 = 触发浏览器下载（服务端是 attachment，会弹“下载/取消”）
+  function downloadFile(url,name){
+    try{
+      var a=document.createElement('a');
+      a.href=url;a.download=name||'';a.rel='noopener noreferrer';
+      a.style.position='fixed';a.style.left='-9999px';a.style.top='0';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1500);
+      toast('正在下载 '+(name||'文件')+'…');
+    }catch(e){toast('下载失败，可长按复制链接');}
   }
   function uploadBlob(blob,fname){
     var ct=(blob&&blob.type)||'image/jpeg';
@@ -2333,8 +2431,27 @@
   // 按住说话
   $('micBtn').addEventListener('mousedown',function(e){e.preventDefault();startRecord(e);});
   $('micBtn').addEventListener('touchstart',function(e){e.preventDefault();startRecord(e);},{passive:false});
-  $('pickImg').onclick=function(){$('imgInput').click();};
+  function setAttachPanel(open){
+    var p=$('attachPanel'),b=$('pickImg');
+    if(!p)return;
+    if(open)p.classList.add('open');else p.classList.remove('open');
+    p.setAttribute('aria-hidden',open?'false':'true');
+    if(b){if(open)b.classList.add('open');else b.classList.remove('open');}
+  }
+  $('pickImg').onclick=function(e){
+    if(e&&e.stopPropagation)e.stopPropagation();
+    setAttachPanel(!$('attachPanel').classList.contains('open'));
+  };
+  $('apImg').onclick=function(){setAttachPanel(false);$('imgInput').click();};
+  $('apFile').onclick=function(){setAttachPanel(false);$('fileInput').click();};
+  document.addEventListener('click',function(e){
+    var p=$('attachPanel');
+    if(!p||!p.classList.contains('open'))return;
+    if(p.contains(e.target)||e.target===$('pickImg'))return;
+    setAttachPanel(false);
+  });
   $('imgInput').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;this.value='';sendImage(f);});
+  $('fileInput').addEventListener('change',function(){var fs=this.files;if(!fs||!fs.length)return;var arr=Array.prototype.slice.call(fs);this.value='';sendFileList(arr);});
 
   // ==== 键盘弹起：只顶起输入框，底部导航栏不跟着上移 ====
   // WebView 设了 adjustResize 时，键盘会让整个视口变矮，fixed 的导航栏随之被推到键盘上方。
