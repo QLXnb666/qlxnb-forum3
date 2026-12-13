@@ -504,7 +504,27 @@
     wvShowImage(url);
     try{history.pushState({wv:1},'');}catch(e){}
   }
-  // 消息里的链接：不跳出应用。App 里用壳自带的 WebView 打开，普通浏览器里用应用内网页层打开
+  // 消息里的链接：不跳出应用。直链图/视频先进应用内查看器（右下角可下载），其余用壳自带 WebView 打开
+  function openLinkTarget(url){
+    if(/\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(url)){openVideo(url);return;}
+    if(wvIsImage(url)){openImageView(url);return;}
+    var last='';
+    try{last=new URL(url,location.href).pathname.split('/').pop()||'';}catch(e){}
+    // 没有扩展名的多半是图床直链：先试着当图片加载，成功就直接进查看器
+    if(last&&last.indexOf('.')<0){
+      var done=false,probe=new Image(),t=null;
+      var fin=function(ok){
+        if(done)return;done=true;if(t)clearTimeout(t);
+        if(ok)openImageView(url);else openExternal(url);
+      };
+      t=setTimeout(function(){fin(false);},800);
+      probe.onload=function(){fin(true);};
+      probe.onerror=function(){fin(false);};
+      probe.src=url;
+      return;
+    }
+    openExternal(url);
+  }
   function openExternal(url){
     if(window.QLXFile&&QLXFile.openWebView){
       try{if(QLXFile.openWebView(url))return;}catch(e){}
@@ -745,9 +765,8 @@
       e.preventDefault();e.stopPropagation();
       var href=a.getAttribute('href')||'';
       if(!/^https?:\/\//i.test(href))return;
-      // 直链视频直接全屏播放，其余在应用内打开网页
-      if(/\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(href)){openVideo(href);return;}
-      openExternal(href);
+      // 直链视频全屏播放、直链图片进手势查看器（都带右下角下载），其余在应用内打开网页
+      openLinkTarget(href);
     },true);
   })();
   // 收起输入法：光标一闪一闪的等待输入状态，点引用跳转时不该把它唤起来
