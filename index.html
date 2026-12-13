@@ -156,7 +156,7 @@
   #wvImg[hidden]{display:none;}
   #webView.img-mode .wv-bar{display:none;}
   #webView.img-mode .wv-body{background:#000;}
-  #wvImgClose{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  #wvImgClose{position:absolute;left:12px;top:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   #wvImgClose[hidden]{display:none;}
   /* 视频消息：第一帧当封面，中间一个圆形播放键 */
   .bvideo{position:relative;width:210px;height:140px;border-radius:6px;overflow:hidden;background:#0d1014;cursor:pointer;-webkit-tap-highlight-color:transparent;}
@@ -168,10 +168,10 @@
   #videoView{position:fixed;top:0;right:0;bottom:0;left:0;z-index:210;background:#000;display:flex;align-items:center;justify-content:center;}
   #videoView[hidden]{display:none;}
   #vvEl{display:block;width:100%;max-height:100%;background:#000;}
-  #vvClose{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:3;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  #vvClose{position:absolute;left:12px;top:12px;top:calc(12px + env(safe-area-inset-top));z-index:3;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
   /* 全屏看图/看视频时右下角的下载按钮，和存储库图片的“保存图片”同一位置同一长相 */
-  .view-dl{position:absolute;right:18px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;gap:7px;height:42px;padding:0 18px;border:0;border-radius:21px;background:rgba(255,255,255,.15);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:14px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
-  .view-dl svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none;}
+  .view-dl{position:absolute;right:18px;bottom:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;justify-content:center;min-width:92px;height:42px;padding:0 18px;border:0;border-radius:21px;background:rgba(255,255,255,.15);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:14px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
+  .view-dl svg{width:16px;height:16px;margin-right:7px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none;}
   .view-dl:active{background:rgba(255,255,255,.32);}
   .view-dl[disabled]{opacity:.6;}
   .view-dl[hidden]{display:none;}
@@ -261,7 +261,7 @@
   .bubble-row.mine .bubble.voiceonly{background:#dbeafe;}
 
   /* 底部 tab */
-  #tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e2e2e2;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:20;}
+  #tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e2e2e2;height:56px;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:0;padding-bottom:env(safe-area-inset-bottom);z-index:20;}
   .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:none;border:0;color:#999;font-size:11px;cursor:pointer;padding:4px 0;position:relative;}
   .tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
   .tab.on{color:#2b5c8f;}
@@ -310,7 +310,7 @@
   #lightbox img{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;}
   #lbBack{position:absolute;left:0;top:0;width:54px;height:54px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:2;border-radius:0 0 50% 0;text-shadow:0 1px 4px rgba(0,0,0,.5);}
   #lbBack:active{background:rgba(255,255,255,.12);}
-  #lbBar{flex:0 0 auto;display:flex;justify-content:flex-end;padding:8px 18px calc(16px + env(safe-area-inset-bottom));}
+  #lbBar{flex:0 0 auto;display:flex;justify-content:flex-end;padding:8px 18px 16px;padding:8px 18px calc(16px + env(safe-area-inset-bottom));}
   #lbDl{display:flex;align-items:center;gap:7px;height:42px;padding:0 18px;border-radius:21px;background:rgba(255,255,255,.15);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:14px;text-decoration:none;-webkit-tap-highlight-color:transparent;}
   #lbDl svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;}
   #lbDl:active{background:rgba(255,255,255,.32);}
@@ -397,12 +397,12 @@
 </nav>
 
 <div id="sheetMask" hidden><div class="sheet" id="sheet"></div></div>
-<div id="lightbox" hidden><span id="lbBack">✕</span><img id="lightboxImg" alt="图片"><div id="lbBar"><a id="lbDl" href="#" download><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></a></div></div>
+<div id="lightbox" hidden><span id="lbBack">✕</span><img id="lightboxImg" alt="图片"><div id="lbBar"><a id="lbDl" href="#" download><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>下载</span></a></div></div>
 <div class="toast" id="toast" hidden></div>
 <div id="videoView" hidden>
   <button id="vvClose" aria-label="退出">✕</button>
   <video id="vvEl" playsinline webkit-playsinline controls preload="metadata"></video>
-  <button id="vvDl" class="view-dl" aria-label="保存视频"><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存视频</span></button>
+  <button id="vvDl" class="view-dl" aria-label="保存视频"><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>下载</span></button>
 </div>
 <div id="webView" hidden>
   <div class="wv-bar">
@@ -413,7 +413,7 @@
     <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
     <img id="wvImg" alt="" hidden>
     <button id="wvImgClose" aria-label="退出" hidden>✕</button>
-    <button id="wvImgDl" class="view-dl" aria-label="保存图片" hidden><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></button>
+    <button id="wvImgDl" class="view-dl" aria-label="保存图片" hidden><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>下载</span></button>
   </div>
 </div>
 
@@ -484,7 +484,7 @@
     wvImgMode=true;
     if(wv)wv.classList.add('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=false;
-    var dl=$('wvImgDl');if(dl){dl.hidden=false;dl.disabled=false;var sp=dl.querySelector('span');if(sp)sp.textContent='保存图片';}
+    var dl=$('wvImgDl');if(dl){dl.hidden=false;dl.disabled=false;var sp=dl.querySelector('span');if(sp)sp.textContent='下载';}
   }
   function wvShowPage(url){
     var fr=$('wvFrame'),im=$('wvImg'),wv=$('webView');
@@ -538,6 +538,8 @@
     if(!src)return;
     var vv=$('videoView'),el=$('vvEl');if(!vv||!el)return;
     vvUrl=src;vv.hidden=false;
+    var vd=$('vvDl');
+    if(vd){vd.disabled=false;var vs=vd.querySelector('span');if(vs)vs.textContent='下载';}
     el.src=src;
     try{el.currentTime=0;}catch(e){}
     var pr=el.play();if(pr&&pr.catch)pr.catch(function(){});
@@ -595,19 +597,49 @@
       return true;
     }catch(e){return false;}
   }
+  function urlDownload(url,name){
+    try{
+      var a=document.createElement('a');
+      a.href=url;a.download=name||'';a.rel='noopener';
+      a.style.position='fixed';a.style.left='-9999px';a.style.top='0';
+      document.body.appendChild(a);a.click();
+      setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1500);
+      return true;
+    }catch(e){return false;}
+  }
+  // 带进度的取字节：老内核没有流式 fetch，用 XHR 的 onprogress 更稳
+  function dlBlob(url,onp){
+    return new Promise(function(res,rej){
+      try{
+        var x=new XMLHttpRequest();
+        x.open('GET',url,true);
+        x.responseType='blob';
+        x.onprogress=function(e){
+          if(e&&e.lengthComputable&&e.total>0)onp(e.loaded/e.total);
+        };
+        x.onload=function(){
+          if((x.status>=200&&x.status<300)||x.status===0){onp(1);res(x.response);}
+          else rej(new Error('HTTP '+x.status));
+        };
+        x.onerror=function(){rej(new Error('network'));};
+        x.ontimeout=function(){rej(new Error('timeout'));};
+        x.send();
+      }catch(e){rej(e);}
+    });
+  }
   function saveMedia(url,btn){
     if(!url)return;
-    var sp=btn?btn.querySelector('span'):null,txt=sp?sp.textContent:'';
+    if(btn&&btn.disabled)return;
+    var sp=btn?btn.querySelector('span'):null;
+    var set=function(t){if(sp)sp.textContent=t;};
     if(btn)btn.disabled=true;
-    if(sp)sp.textContent='保存中…';
-    var fin=function(ok){
-      if(btn)btn.disabled=false;
-      if(sp)sp.textContent=txt;
-      toast(ok?'已保存到手机下载目录':'保存失败，请重试');
-    };
-    fetch(url,{cache:'no-store'}).then(function(r){
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      return r.blob();
+    set('0.0%');
+    var last=-1;
+    dlBlob(url,function(p){
+      var v=Math.round(p*1000)/10;      // 精确到 0.1%
+      if(v>100)v=100;
+      if(v===last)return;last=v;
+      set(v.toFixed(1)+'%');
     }).then(function(b){
       var host=$('wvHost')?$('wvHost').textContent:'';
       var name=guessName(url,(b&&b.type)||'',host);
@@ -618,7 +650,26 @@
         });
       }
       return blobDownload(b,name);
-    }).then(fin).catch(function(){fin(false);});
+    }).then(function(ok){
+      if(btn)btn.disabled=false;
+      if(ok){
+        set('完成');
+        toast('已保存到手机下载目录');
+        setTimeout(function(){if(sp&&sp.textContent==='完成')set('下载');},1600);
+      }else{
+        set('下载');
+        toast('保存失败，请重试');
+      }
+    }).catch(function(){
+      if(btn)btn.disabled=false;
+      set('下载');
+      var host=$('wvHost')?$('wvHost').textContent:'';
+      var nm=guessName(url,'',host);
+      var ok=false;
+      try{if(window.QLXFile&&QLXFile.openUrl)ok=!!QLXFile.openUrl(url,nm,'');}catch(e){}
+      if(!ok)ok=urlDownload(url,nm);
+      toast(ok?'已交给系统下载':'保存失败，请重试');
+    });
   }
   (function(){
     var vb=$('vvClose'),vv=$('videoView');
