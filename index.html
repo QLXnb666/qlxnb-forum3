@@ -1827,19 +1827,24 @@
       }catch(e){rej(e);}
     });
   }
-  // 安卓壳里的原生桥：把字节直接写进手机“下载”目录；太大就不走桥，免得卡
+  // 安卓壳里的原生桥：字节写进手机“下载”，写成功后立刻用系统“打开方式”打开（安装包直接进安装器）
   function bridgeSave(name,type,blob){
-    if(!window.QLXFile||!window.QLXFile.beginSave)return;
-    if(!blob||blob.size>48*1024*1024)return;
-    blobToB64(blob).then(function(b64){
-      try{
-        var id=QLXFile.beginSave(name||'文件',type||'application/octet-stream');
-        if(!id)return;
-        var CH=256*1024;
-        for(var i=0;i<b64.length;i+=CH)QLXFile.chunk(id,b64.slice(i,i+CH));
-        QLXFile.endSave(id);
-      }catch(e){}
-    }).catch(function(){});
+    return new Promise(function(res){
+      if(!window.QLXFile||!blob||!QLXFile.beginSave||!QLXFile.endSave)return res(false);
+      if(blob.size>64*1024*1024)return res(false);   // 太大的走原生下载，别在内存里翻 base64
+      blobToB64(blob).then(function(b64){
+        try{
+          var id=QLXFile.beginSave(name||'文件',type||'application/octet-stream');
+          if(!id)return res(false);
+          var CH=256*1024;
+          for(var i=0;i<b64.length;i+=CH)QLXFile.chunk(id,b64.slice(i,i+CH));
+          var u=QLXFile.endSave(id);
+          if(!u)return res(false);
+          if(QLXFile.openSaved)QLXFile.openSaved(name||'文件',type||'');
+          res(true);
+        }catch(e){res(false);}
+      }).catch(function(){res(false);});
+    });
   }
   function dlPaint(el,p,total,got){
     p=Math.max(0,Math.min(100,p||0));
@@ -1857,7 +1862,7 @@
     if(el.classList.contains('done')){
       fsCacheGet(url).then(function(it){
         if(!it){markUndone(el);startDownload(el,url,name,Number(el.getAttribute('data-size'))||0);return;}
-        dlStore[url]={obj:URL.createObjectURL(it.blob),name:it.name||name,type:it.type||'',size:it.blob.size||0};
+        dlStore[url]={obj:URL.createObjectURL(it.blob),blob:it.blob,name:it.name||name,type:it.type||'',size:it.blob.size||0};
         openDownloaded(url);
       });
       return;
@@ -1884,9 +1889,12 @@
     if(/^(text\/|audio\/|video\/)/.test(t)||/\.(txt|json|xml|html?|mp3|m4a|wav|mp4|webm|ogg)$/i.test(n)){
       openBlobInApp(it,false);return;
     }
-    // 1) 装了带原生桥的壳：PDF、文档、安装包这些直接调系统“打开方式”
-    if(window.QLXFile&&window.QLXFile.openSaved){
-      try{if(QLXFile.openSaved(n,t||'application/octet-stream'))return;}catch(e){}
+    // 1) 带原生桥的壳：先打开已存过的；没存过就交给原生下载，下完自动调系统
+    if(window.QLXFile){
+      var done=false;
+      try{if(QLXFile.openSaved)done=!!QLXFile.openSaved(n,t||'application/octet-stream');}catch(e){done=false;}
+      if(done)return;
+      if(QLXFile.openUrl){try{if(QLXFile.openUrl(url,n,t||''))return;}catch(e){}}
     }
     if(/^application\/pdf/.test(t)||/\.pdf$/i.test(n)){openBlobInApp(it,false);return;}
     // 2) 老壳（有 BuxinApp 标记、没桥）：只能让系统重新下一次，落到手机下载目录
@@ -1945,7 +1953,7 @@
       });
     }).then(function(blob){
       var obj=URL.createObjectURL(blob);
-      dlStore[url]={obj:obj,name:name,type:(blob&&blob.type)||'',size:blob.size||0};dlOrder.push(url);
+      dlStore[url]={obj:obj,blob:blob,name:name,type:(blob&&blob.type)||'',size:blob.size||0};dlOrder.push(url);
       // 内存里最多留 24 个、150MB，超了从最旧的开始清（本机缓存里还在）
       var bytes=0;dlOrder.forEach(function(k){if(dlStore[k])bytes+=dlStore[k].size;});
       while(dlOrder.length&&(dlOrder.length>24||bytes>150*1024*1024)){
@@ -1954,7 +1962,11 @@
       }
       markDone(el);
       fsCachePut(url,blob,name);
-      bridgeSave(name,blob.type||'',blob);
+      if(window.QLXFile&&(QLXFile.beginSave||QLXFile.openUrl)){
+        bridgeSave(name,blob.type||'',blob).then(function(ok){
+          if(!ok&&QLXFile.openUrl){try{QLXFile.openUrl(url,name,blob.type||'');}catch(e){}}
+        });
+      }
     }).catch(function(e){
       el.classList.remove('dling','fail');
       if(e&&e.name==='AbortError'){toast('已取消下载');return;}
