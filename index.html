@@ -169,6 +169,12 @@
   #videoView[hidden]{display:none;}
   #vvEl{display:block;width:100%;max-height:100%;background:#000;}
   #vvClose{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:3;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:17px;line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  /* 全屏看图/看视频时右下角的下载按钮，和存储库图片的“保存图片”同一位置同一长相 */
+  .view-dl{position:absolute;right:18px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;gap:7px;height:42px;padding:0 18px;border:0;border-radius:21px;background:rgba(255,255,255,.15);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font-size:14px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
+  .view-dl svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none;}
+  .view-dl:active{background:rgba(255,255,255,.32);}
+  .view-dl[disabled]{opacity:.6;}
+  .view-dl[hidden]{display:none;}
   .bubble-row .avatar[data-mention]{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
   .bubble-row .avatar[data-mention]:active{opacity:.55;}
   #quoteBar{position:absolute;left:0;right:0;bottom:100%;display:flex;align-items:center;background:#eef1f5;border-top:1px solid #dde3ea;border-left:3px solid #2b5c8f;padding:7px 10px;}
@@ -324,7 +330,7 @@
   .tg-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:22px;text-align:center;padding:0;font-family:inherit;z-index:2;}
   .tg-del:active{background:#c00;}
   .tg-empty{grid-column:1/-1;text-align:center;color:#aaa;font-size:14px;padding:40px 10px;}
-  .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:9px 16px;border-radius:6px;font-size:14px;z-index:80;}
+  .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:9px 16px;border-radius:6px;font-size:14px;z-index:300;}
   .toast[hidden]{display:none;}
 </style>
 </head>
@@ -396,6 +402,7 @@
 <div id="videoView" hidden>
   <button id="vvClose" aria-label="退出">✕</button>
   <video id="vvEl" playsinline webkit-playsinline controls preload="metadata"></video>
+  <button id="vvDl" class="view-dl" aria-label="保存视频"><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存视频</span></button>
 </div>
 <div id="webView" hidden>
   <div class="wv-bar">
@@ -406,6 +413,7 @@
     <iframe id="wvFrame" title="网页" referrerpolicy="no-referrer" allow="clipboard-write; fullscreen; autoplay"></iframe>
     <img id="wvImg" alt="" hidden>
     <button id="wvImgClose" aria-label="退出" hidden>✕</button>
+    <button id="wvImgDl" class="view-dl" aria-label="保存图片" hidden><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>保存图片</span></button>
   </div>
 </div>
 
@@ -476,6 +484,7 @@
     wvImgMode=true;
     if(wv)wv.classList.add('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=false;
+    var dl=$('wvImgDl');if(dl){dl.hidden=false;dl.disabled=false;var sp=dl.querySelector('span');if(sp)sp.textContent='保存图片';}
   }
   function wvShowPage(url){
     var fr=$('wvFrame'),im=$('wvImg'),wv=$('webView');
@@ -484,6 +493,7 @@
     fr.src=url;wvImgMode=false;
     if(wv)wv.classList.remove('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=true;
+    var dl=$('wvImgDl');if(dl)dl.hidden=true;
     wvApplyZoom();setTimeout(wvApplyZoom,80);
   }
   // 点开图片：全屏黑底，双指捏合/双击缩放、单指拖动，左上角一个叉
@@ -515,6 +525,7 @@
     var wv=$('webView');if(!wv||wv.hidden)return;
     wv.hidden=true;wv.classList.remove('img-mode');
     var ic=$('wvImgClose');if(ic)ic.hidden=true;
+    var dl=$('wvImgDl');if(dl)dl.hidden=true;
     wvSeq++;
     $('wvFrame').src='about:blank';
     var im=$('wvImg');if(im){im.hidden=true;im.removeAttribute('src');}
@@ -541,9 +552,88 @@
     vvUrl='';
     if(!fromPop){try{if(history.state&&history.state.vv)history.back();}catch(e){}}
   }
+  // 全屏看图/看视频时右下角的“保存”：存进手机下载目录，不自动打开
+  function guessName(url,type,hint){
+    var n='';
+    if(hint&&/\.[a-z0-9]{2,5}$/i.test(hint))n=hint;
+    if(!n){
+      try{
+        var p=decodeURIComponent(new URL(url,location.href).pathname.split('/').pop()||'');
+        if(/\.[a-z0-9]{2,5}$/i.test(p))n=p;
+      }catch(e){}
+    }
+    if(!n){
+      var ext='bin';
+      if(/^image\//.test(type))ext=(type.split('/')[1]||'jpeg').replace('jpeg','jpg');
+      else if(/^video\//.test(type))ext=(type.split('/')[1]||'mp4').replace('quicktime','mov');
+      n='文件_'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14)+'.'+ext;
+    }
+    return n;
+  }
+  function bridgeSaveOnly(name,type,blob){
+    return new Promise(function(res){
+      if(!window.QLXFile||!blob||!QLXFile.beginSave||!QLXFile.endSave)return res(false);
+      if(blob.size>64*1024*1024)return res(false);
+      blobToB64(blob).then(function(b64){
+        try{
+          var id=QLXFile.beginSave(name||'文件',type||'application/octet-stream');
+          if(!id)return res(false);
+          var CH=256*1024;
+          for(var i=0;i<b64.length;i+=CH)QLXFile.chunk(id,b64.slice(i,i+CH));
+          res(!!QLXFile.endSave(id));
+        }catch(e){res(false);}
+      }).catch(function(){res(false);});
+    });
+  }
+  function blobDownload(blob,name){
+    try{
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=name;
+      a.style.position='fixed';a.style.left='-9999px';a.style.top='0';
+      document.body.appendChild(a);a.click();
+      setTimeout(function(){try{URL.revokeObjectURL(a.href);}catch(e){}if(a.parentNode)a.parentNode.removeChild(a);},2000);
+      return true;
+    }catch(e){return false;}
+  }
+  function saveMedia(url,btn){
+    if(!url)return;
+    var sp=btn?btn.querySelector('span'):null,txt=sp?sp.textContent:'';
+    if(btn)btn.disabled=true;
+    if(sp)sp.textContent='保存中…';
+    var fin=function(ok){
+      if(btn)btn.disabled=false;
+      if(sp)sp.textContent=txt;
+      toast(ok?'已保存到手机下载目录':'保存失败，请重试');
+    };
+    fetch(url,{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return r.blob();
+    }).then(function(b){
+      var host=$('wvHost')?$('wvHost').textContent:'';
+      var name=guessName(url,(b&&b.type)||'',host);
+      fsCachePut(url,b,name);
+      if(window.QLXFile&&QLXFile.beginSave){
+        return bridgeSaveOnly(name,(b&&b.type)||'',b).then(function(ok){
+          return ok?true:blobDownload(b,name);
+        });
+      }
+      return blobDownload(b,name);
+    }).then(fin).catch(function(){fin(false);});
+  }
   (function(){
     var vb=$('vvClose'),vv=$('videoView');
     if(vb)vb.onclick=function(){closeVideo(false);};
+    var vd=$('vvDl');
+    if(vd)vd.onclick=function(e){
+      if(e&&e.stopPropagation)e.stopPropagation();
+      saveMedia(vvUrl,vd);
+    };
+    var pd=$('wvImgDl');
+    if(pd)pd.onclick=function(e){
+      if(e&&e.stopPropagation)e.stopPropagation();
+      var im=$('wvImg');
+      saveMedia(im?im.src:'',pd);
+    };
   })();
   (function(){
     var wv=$('webView');if(!wv)return;
