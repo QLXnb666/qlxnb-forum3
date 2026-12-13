@@ -1,5 +1,5 @@
 /* 三班论坛 Service Worker —— 网络优先，缓存兜底，保证数据实时 */
-var CACHE = 'sanban-app-v14';
+var CACHE = 'sanban-app-v15';
 var SHELL = ['/', '/forum.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', function (e) {

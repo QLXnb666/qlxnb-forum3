@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="三班">
@@ -134,21 +137,15 @@
   #micBtn svg{stroke:none;fill:#fff;}
   #micBtn.rec{background:#e5453f;}
   #msgInput.has-text~#sendBtn{display:flex;}
-  /* 语音气泡：圆形播放键 + 波形 + 下方时长（参考图1） */
-  .vvoice{display:flex;align-items:center;gap:10px;min-width:150px;cursor:pointer;user-select:none;}
-  .vvoice .vplay{width:40px;height:40px;flex:none;border-radius:50%;background:#2b5c8f;display:flex;align-items:center;justify-content:center;}
-  .vvoice .vplay svg{width:20px;height:20px;fill:#fff;stroke:none;}
+  /* 语音气泡：圆形播放键 + 时长（真实音量波形暂不做，只显示时长） */
+  .vvoice{display:flex;align-items:center;gap:9px;min-width:96px;cursor:pointer;user-select:none;}
+  .vvoice .vplay{width:38px;height:38px;flex:none;border-radius:50%;background:#2b5c8f;display:flex;align-items:center;justify-content:center;}
+  .vvoice .vplay svg{width:19px;height:19px;fill:#fff;stroke:none;}
   .vvoice .vplay .i-pause{display:none;}
   .vvoice.playing .vplay .i-play{display:none;}
   .vvoice.playing .vplay .i-pause{display:block;}
-  .vvoice .vmeta{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;}
-  .vvoice .vwaves{display:flex;align-items:center;gap:2px;height:20px;}
-  .vvoice .vwaves i{width:3px;background:#2b5c8f;opacity:.45;border-radius:2px;display:block;}
-  .vvoice.playing .vwaves i{-webkit-animation:vw .7s ease-in-out infinite alternate;animation:vw .7s ease-in-out infinite alternate;opacity:.7;}
-  .vvoice .vdur{font-size:12px;color:#888;line-height:1;}
-  @-webkit-keyframes vw{from{-webkit-transform:scaleY(.4);transform:scaleY(.4)}to{-webkit-transform:scaleY(1.25);transform:scaleY(1.25)}}
-  @keyframes vw{from{transform:scaleY(.4)}to{transform:scaleY(1.25)}}
-  .vwaves i:nth-child(1){height:5px}.vwaves i:nth-child(2){height:10px}.vwaves i:nth-child(3){height:16px}.vwaves i:nth-child(4){height:20px}.vwaves i:nth-child(5){height:12px}.vwaves i:nth-child(6){height:18px}.vwaves i:nth-child(7){height:9px}.vwaves i:nth-child(8){height:15px}.vwaves i:nth-child(9){height:20px}.vwaves i:nth-child(10){height:11px}.vwaves i:nth-child(11){height:16px}.vwaves i:nth-child(12){height:7px}.vwaves i:nth-child(13){height:13px}.vwaves i:nth-child(14){height:18px}.vwaves i:nth-child(15){height:8px}
+  .vvoice .vdur{font-size:14px;color:#666;line-height:1;font-variant-numeric:tabular-nums;}
+  .vvoice.playing .vdur{color:#2b5c8f;}
   /* 中央录音弹窗（参考图2录音中 / 图3取消态） */
   #recMask{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.32);z-index:40;display:none;}
   #recMask.show{display:block;}
@@ -169,7 +166,7 @@
   /* 旧底部条保留但永不显示 */
   #recTip{display:none!important;}
   #recOverlay{display:none!important;}
-  .bubble.voiceonly{min-width:150px;background:#fff;}
+  .bubble.voiceonly{min-width:96px;background:#fff;}
   .bubble-row.mine .bubble.voiceonly{background:#dbeafe;}
 
   /* 底部 tab */
@@ -884,10 +881,9 @@
       var sec=parseInt(m.content,10)||0;
       var mm=Math.floor(sec/60),ss=sec%60;
       var dur=mm+':'+(ss<10?'0':'')+ss;
-      var waves='<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
       body='<div class="vvoice" data-src="'+esc(m.audio_url)+'">'+
         '<span class="vplay"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h3.5v14H7z M13.5 5H17v14h-3.5z"/></svg></span>'+
-        '<span class="vmeta"><span class="vwaves">'+waves+'</span><span class="vdur">'+dur+'</span></span></div>';
+        '<span class="vdur">'+dur+'</span></div>';
     }else if(isImg){
       body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt=""></div>';
     }else{
@@ -1441,7 +1437,7 @@
   }
 
   // ---------- 存储清理：找出没有任何记录引用的图片，只有「钱」能进 ----------
-  var TRASH_MIN_AGE=60*1000;   // 刚传上来的先放过：一张图从传完到消息写进库只要几秒，1 分钟窗口够用，也不至于让自己刚弄出来的孤儿看不见
+  var TRASH_MIN_AGE=5*1000;   // 刚传上来的先放过：从传完到消息写进库只要几秒，5 秒窗口够用，刚撤回的也能马上扫出来
   function fileOf(url){
     if(!url)return '';
     var s=String(url).split('?')[0];
@@ -1490,17 +1486,19 @@
         if(rs&&rs[0])mark(rs[0].value);
       }).catch(function(){})
     ]).then(function(){return storageList();}).then(function(objs){
-      var now=Date.now(),list=[];
+      var now=Date.now(),list=[],total=0;
       for(var i=0;i<objs.length;i++){
         var o=objs[i],n=o.name||'';
         if(!n||n.charAt(0)==='.')continue;       // 目录占位文件
         if(n===COVER_FILE)continue;              // 全站封面，永远不动
+        total++;
         if(used[n])continue;                     // 还有人引用
         var t=o.created_at?new Date(o.created_at).getTime():0;
-        if(!t||now-t<TRASH_MIN_AGE)continue;
+        if(!t||now-t<TRASH_MIN_AGE)continue;     // 刚上传的稍等几秒再扫
         list.push({name:n,size:(o.metadata&&o.metadata.size)||0,kind:(isAudioName(n)?'audio':'image'),
           url:SUPA+'/storage/v1/object/public/post-images/'+encodeURIComponent(n)});
       }
+      list.totalScanned=total;
       return list;
     });
   }
@@ -1533,12 +1531,17 @@
     function sum(){
       var s=0;for(var i=0;i<list.length;i++)s+=list[i].size;
       var el=$('tgSum');if(!el)return;
-      el.textContent=list.length?('共 '+list.length+' 个 · '+fmtSize(s)):'0 个';
+      var total=list.totalScanned||0;
+      if(list.length){
+        el.textContent='共 '+list.length+' 个 · '+fmtSize(s)+'（已扫描 '+total+' 个文件）';
+      }else{
+        el.textContent='没有可清理的文件（已扫描 '+total+' 个文件）';
+      }
       var all=$('tgAll');if(all)all.hidden=!list.length;
     }
     function draw(){
       var g=$('tgGrid');if(!g)return;
-      if(!list.length){g.innerHTML='<div class="tg-empty">没有可清理的文件</div>';sum();return;}
+      if(!list.length){g.innerHTML='<div class="tg-empty">没有可清理的文件<br><span style="font-size:12px;color:#bbb;margin-top:8px;display:inline-block">已扫描 '+(list.totalScanned||0)+' 个文件，都是正在被使用的</span></div>';sum();return;}
       g.innerHTML=list.map(function(x){
         if(x.kind==='audio'){
           return '<div class="tg-cell tg-audio" data-n="'+esc(x.name)+'">'+
