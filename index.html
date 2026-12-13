@@ -101,7 +101,7 @@
   /* 聊天面板本身不滚，消息区单独滚，输入框才不会跟着内容上下跑 */
   #p-room{overflow:hidden;background:#f4f5f6;}
   .badge{display:inline-block;background:#e5453f;color:#fff;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;padding:0 5px;}
-  .msgs{position:absolute;top:0;left:0;right:0;bottom:54px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;}
+  .msgs{position:absolute;top:0;left:0;right:0;bottom:54px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;transition:bottom .2s ease;}
   /* 顶部「加载更早」区域：蓝色转圈 */
   .more{height:42px;display:flex;align-items:center;justify-content:center;}
   .more .spin{width:20px;height:20px;border:2px solid rgba(43,92,143,.22);border-top-color:#2b5c8f;border-radius:50%;-webkit-animation:mspin .8s linear infinite;animation:mspin .8s linear infinite;}
@@ -174,14 +174,14 @@
   .room-empty{text-align:center;color:#aaa;padding:40px 10px;font-size:14px;}
   .avatar.gavatar{background:#2b5c8f;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;}
   .bname{font-size:12px;color:#888;margin-bottom:3px;}
-  #composer{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e2e2;display:flex;align-items:center;padding:8px 10px;min-height:54px;z-index:3;}
-  /* 加号展开的抽屉：只左右两片，无分割线，图标下带文字 */
+  #composer{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e2e2;display:flex;align-items:center;padding:8px 10px;min-height:54px;z-index:3;transition:bottom .2s ease;}
+  /* 加号展开的抽屉：从输入框下方升起，只左右两片，无分割线，图标下带文字 */
   #pickImg{transition:transform .2s ease;}
   #pickImg.open{transform:rotate(45deg);}
-  #attachPanel{position:absolute;left:0;right:0;bottom:100%;z-index:2;display:flex;background:#f7f8fa;border-top:1px solid #ededed;padding:4px 0;transform:translateY(100%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .16s ease;}
-  #attachPanel.open{transform:translateY(0);opacity:1;pointer-events:auto;}
-  .ap-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:96px;border:0;background:transparent;color:#4a5566;font-size:12px;font-family:inherit;cursor:pointer;padding:10px 0;-webkit-tap-highlight-color:transparent;}
-  .ap-item svg{width:29px;height:29px;stroke:#2b5c8f;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+  #attachPanel{position:absolute;left:0;right:0;bottom:0;z-index:2;height:0;overflow:hidden;display:flex;background:#f7f8fa;border-top:1px solid #ededed;transition:height .2s ease;}
+  #attachPanel.open{height:132px;}
+  .ap-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;height:132px;border:0;background:transparent;color:#4a5566;font-size:12px;font-family:inherit;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;}
+  .ap-item svg{width:33px;height:33px;stroke:#2b5c8f;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
   .ap-item:active{background:#eef1f5;}
   #msgInput{flex:1;border:1px solid #e2e2e2;border-radius:18px;padding:8px 13px;font-size:15px;line-height:1.4;outline:none;background:#f7f7f7;resize:none;font-family:inherit;display:block;overflow-y:hidden;max-height:100px;}
   #msgInput:focus{border-color:#2b5c8f;background:#fff;}
@@ -203,14 +203,28 @@
   .vvoice.playing .vplay .i-pause{display:block;}
   .vvoice .vdur{font-size:14px;color:#666;line-height:1;font-variant-numeric:tabular-nums;}
   .vvoice.playing .vdur{color:#2b5c8f;}
-  /* 文件消息：图标 + 文件名（含后缀）+ 大小，点一下直接下载 */
-  .bfile{display:flex;align-items:center;gap:10px;min-width:154px;max-width:212px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-  .bf-ico{width:36px;height:36px;flex:none;border-radius:9px;background:#eaf1f9;display:flex;align-items:center;justify-content:center;}
-  .bf-ico svg{width:19px;height:19px;stroke:#2b5c8f;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
-  .bf-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;}
-  .bf-name{display:block;font-size:14px;color:#1f2430;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .bf-size{display:block;font-size:11px;color:#9aa3af;line-height:1.2;}
-  .bubble-row.mine .bf-ico{background:rgba(255,255,255,.75);}
+  /* 文件消息：方形后缀图标 + 文件名 + 大小/状态 + 下载进度条（沿用主题蓝） */
+  .bfile{display:block;width:222px;max-width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .bf-top{display:flex;align-items:center;min-width:0;}
+  .bf-ico{width:42px;height:42px;flex:none;border-radius:10px;background:#2b5c8f;display:flex;align-items:center;justify-content:center;margin-right:10px;}
+  .bf-ext{font-size:10px;font-weight:700;letter-spacing:.3px;color:#fff;line-height:1;text-transform:uppercase;}
+  .bf-main{min-width:0;flex:1;}
+  .bf-name{display:block;font-size:14px;font-weight:600;color:#1f2430;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .bf-meta{display:flex;align-items:center;margin-top:2px;font-size:11px;color:#98a1ad;line-height:1.3;white-space:nowrap;min-width:0;}
+  .bf-size{flex:none;}
+  .bf-dot{flex:none;margin:0 4px;color:#c3cad3;}
+  .bf-state{overflow:hidden;text-overflow:ellipsis;}
+  .bfile.done .bf-state{color:#2b5c8f;}
+  .bfile.fail .bf-state{color:#d0443c;}
+  .bf-pct{display:none;flex:none;margin-left:auto;padding:2px 7px;border-radius:9px;background:#e8eff7;font-size:10px;font-weight:600;line-height:1.25;color:#2b5c8f;font-variant-numeric:tabular-nums;}
+  .bfile.dling .bf-pct{display:block;}
+  .bf-bar{display:none;height:5px;border-radius:3px;background:#e3e9f0;overflow:hidden;margin-top:9px;}
+  .bfile.dling .bf-bar{display:block;}
+  .bf-bar i{display:block;height:100%;width:0;border-radius:3px;background:#2b5c8f;transition:width .18s linear;}
+  .bf-status{display:none;margin-top:5px;font-size:11px;color:#7c8796;line-height:1.2;font-variant-numeric:tabular-nums;}
+  .bfile.dling .bf-status{display:block;}
+  .bubble-row.mine .bf-ico{background:#2b5c8f;}
+  .bubble-row.mine .bf-pct{background:rgba(255,255,255,.75);}
   .bubble-row.mine .bf-name{color:#1f2430;}
   /* 中央录音弹窗（参考图2录音中 / 图3取消态） */
   #recMask{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.32);z-index:40;display:none;}
@@ -326,16 +340,16 @@
       <button class="iconbtn" id="sendBtn" title="发送" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6-8-2z"/></svg></button>
       <div id="recOverlay">按住说话 · 松手发送 · 上滑取消</div>
       <div id="recTip" hidden>● 正在录音 00:00 · 上滑取消</div>
-      <div id="attachPanel" aria-hidden="true">
-        <button class="ap-item" id="apImg" type="button">
-          <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.2" cy="10" r="1.5"/><path d="M3.6 17.8l4.9-4.4 3.4 3 3.2-3.1 5.3 4.9"/></svg>
-          <span>图片</span>
-        </button>
-        <button class="ap-item" id="apFile" type="button">
-          <svg viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg>
-          <span>文件</span>
-        </button>
-      </div>
+    </div>
+    <div id="attachPanel" aria-hidden="true">
+      <button class="ap-item" id="apImg" type="button">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.2" cy="10" r="1.5"/><path d="M3.6 17.8l4.9-4.4 3.4 3 3.2-3.1 5.3 4.9"/></svg>
+        <span>图片</span>
+      </button>
+      <button class="ap-item" id="apFile" type="button">
+        <svg viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg>
+        <span>文件</span>
+      </button>
     </div>
     <div id="recMask"></div>
     <div id="recPop">
@@ -1366,10 +1380,20 @@
     }else if(isImg){
       body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="" decoding="async"></div>';
     }else if(isFile){
-      body='<div class="bfile" data-href="'+esc(m.file_url)+'" data-name="'+esc(m.file_name||'文件')+'">'+
-        '<span class="bf-ico"><svg viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg></span>'+
-        '<span class="bf-main"><span class="bf-name">'+esc(m.file_name||'文件')+'</span>'+
-        '<span class="bf-size">'+fmtSize(m.file_size)+'</span></span></div>';
+      var fname=m.file_name||'文件';
+      var fsz=Number(m.file_size)||0;
+      var fx=String(fname).match(/\.([A-Za-z0-9]{1,5})$/);
+      var fext=fx?fx[1].toUpperCase():'FILE';
+      var fmeta=(fsz>0?('<span class="bf-size">'+fmtSize(fsz)+'</span><span class="bf-dot">·</span>'):'')+
+        '<span class="bf-state">点击下载</span><span class="bf-pct">0%</span>';
+      body='<div class="bfile" data-href="'+esc(m.file_url)+'" data-name="'+esc(fname)+'" data-size="'+fsz+'">'+
+        '<div class="bf-top">'+
+          '<span class="bf-ico"><span class="bf-ext">'+esc(fext)+'</span></span>'+
+          '<span class="bf-main"><span class="bf-name">'+esc(fname)+'</span>'+
+          '<span class="bf-meta">'+fmeta+'</span></span>'+
+        '</div>'+
+        '<span class="bf-bar"><i></i></span>'+
+        '<span class="bf-status">下载中 0%</span></div>';
     }else{
       body=fmtText(m.content||'');
     }
@@ -1398,9 +1422,14 @@
       if(el._bd)return;el._bd=1;
       el.onclick=function(ev){
         if(ev&&ev.stopPropagation)ev.stopPropagation();
-        var href=el.getAttribute('data-href');
-        if(href)downloadFile(href,el.getAttribute('data-name'));
+        handleFileTap(el);
       };
+      // 本次会话里已经下过的，直接显示“已下载 · 点击打开”
+      var hu=el.getAttribute('data-href');
+      if(hu&&dlStore[hu]){
+        el.classList.add('done');
+        var s0=el.querySelector('.bf-state');if(s0)s0.textContent='已下载 · 点击打开';
+      }
     });
     Array.prototype.forEach.call(root.querySelectorAll('.bubble[data-mid]'),function(el){
       if(el._bd)return;el._bd=1;
@@ -1522,7 +1551,11 @@
   },false);
   function syncComposerHeight(){
     var c=$('composer'),m=$('msgsBox');
-    if(c&&m){var qb=$('quoteBar');var qh=(qb&&!qb.hidden)?qb.offsetHeight:0;m.style.bottom=((c.offsetHeight||54)+qh)+'px';}
+    if(c&&m){
+      var qb=$('quoteBar');var qh=(qb&&!qb.hidden)?qb.offsetHeight:0;
+      var ap=$('attachPanel');var ah=(ap&&ap.classList.contains('open'))?132:0;
+      m.style.bottom=((c.offsetHeight||54)+qh+ah)+'px';
+    }
   }
   // 输入框随内容长高（最多 5 行），回车只换行不发送
   function autoGrow(){
@@ -1690,17 +1723,97 @@
     }
     step();
   }
-  // 文件卡点击 = 触发浏览器下载（服务端是 attachment，会弹“下载/取消”）
-  function downloadFile(url,name){
+  // 文件卡：边下边显示进度，下完留在内存里，再点一下打开（打不开就落盘保存）
+  var dlStore={},dlOrder=[];
+  function dlPaint(el,p,total,got){
+    p=Math.max(0,Math.min(100,p||0));
+    var f=el.querySelector('.bf-bar i');if(f)f.style.width=p+'%';
+    var pc=el.querySelector('.bf-pct');if(pc)pc.textContent=p+'%';
+    var st=el.querySelector('.bf-status');if(st)st.textContent=total?('下载中 '+p+'%'):('下载中 '+fmtSize(got));
+  }
+  function handleFileTap(el){
+    var url=el.getAttribute('data-href');if(!url)return;
+    var name=el.getAttribute('data-name')||'文件';
+    if(el.classList.contains('dling')){toast('正在下载…');return;}
+    if(el.classList.contains('fail')){el.classList.remove('fail');}
+    if(dlStore[url]){openDownloaded(url);return;}
+    startDownload(el,url,name,Number(el.getAttribute('data-size'))||0);
+  }
+  // 下完再点：能预览的（图片/PDF/文本/音视频）直接进应用内查看器，安装包这类交给系统
+  function openBlobInApp(it,isImg){
+    var wv=$('webView');if(!wv)return;
+    $('wvHost').textContent=it.name||'文件';
+    wv.hidden=false;wvZoom=1;wvUrl='';wvSeq++;
+    if(isImg)wvShowImage(it.obj);else wvShowPage(it.obj);
+    try{history.pushState({wv:1},'');}catch(e){}
+  }
+  function openDownloaded(url){
+    var it=dlStore[url];if(!it)return;
+    var t=String(it.type||'').toLowerCase(),n=String(it.name||'');
+    if(/^image\//.test(t)){openBlobInApp(it,true);return;}
+    if(/^(application\/pdf|text\/|audio\/|video\/)/.test(t)||/\.(pdf|txt|json|xml|html?|mp3|m4a|wav|mp4|webm|ogg)$/i.test(n)){
+      openBlobInApp(it,false);return;
+    }
+    var w=null;
+    try{w=window.open(it.obj,'_blank');}catch(e){}
+    if(w)return;
     try{
       var a=document.createElement('a');
-      a.href=url;a.download=name||'';a.rel='noopener noreferrer';
+      a.href=it.obj;a.download=it.name||'';
       a.style.position='fixed';a.style.left='-9999px';a.style.top='0';
-      document.body.appendChild(a);
-      a.click();
+      document.body.appendChild(a);a.click();
       setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1500);
-      toast('正在下载 '+(name||'文件')+'…');
-    }catch(e){toast('下载失败，可长按复制链接');}
+      toast('已保存到下载目录');
+    }catch(e2){toast('该文件无法在应用内打开');}
+  }
+  function startDownload(el,url,name,size){
+    var ctrl=null;
+    try{ctrl=new AbortController();}catch(e){}
+    el.classList.remove('done','fail');el.classList.add('dling');
+    var s0=el.querySelector('.bf-state');if(s0)s0.textContent='下载中';
+    dlPaint(el,0,size,0);
+    fetch(url,{cache:'no-store',signal:ctrl?ctrl.signal:undefined}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var total=Number(r.headers.get('content-length'))||size||0;
+      var ct=r.headers.get('content-type')||'application/octet-stream';
+      // 老内核没有流式读取：退化成一次性下载，进度直接到 100%
+      if(!r.body||typeof r.body.getReader!=='function'){
+        return r.blob().then(function(b){dlPaint(el,100,total,total);return b;});
+      }
+      var reader=r.body.getReader(),chunks=[],got=0;
+      function pump(){
+        return reader.read().then(function(res){
+          if(res.done)return;
+          if(res.value&&res.value.length){
+            chunks.push(res.value);got+=res.value.length;
+            dlPaint(el,total?Math.floor(got/total*100):0,total,got);
+          }
+          return pump();
+        });
+      }
+      return pump().then(function(){
+        dlPaint(el,100,total,got);
+        return new Blob(chunks,{type:ct});
+      });
+    }).then(function(blob){
+      var obj=URL.createObjectURL(blob);
+      dlStore[url]={obj:obj,name:name,type:(blob&&blob.type)||'',size:blob.size||0};dlOrder.push(url);
+      // 内存里最多留 24 个、150MB，超了从最旧的开始清
+      var bytes=0;dlOrder.forEach(function(k){if(dlStore[k])bytes+=dlStore[k].size;});
+      while(dlOrder.length&&(dlOrder.length>24||bytes>150*1024*1024)){
+        var old=dlOrder.shift(),it0=dlStore[old];
+        if(it0){bytes-=it0.size||0;try{URL.revokeObjectURL(it0.obj);}catch(e){}delete dlStore[old];}
+      }
+      el.classList.remove('dling','fail');el.classList.add('done');
+      var st=el.querySelector('.bf-state');if(st)st.textContent='已下载 · 点击打开';
+    }).catch(function(e){
+      el.classList.remove('dling');
+      if(e&&e.name==='AbortError'){toast('已取消下载');return;}
+      el.classList.add('fail');
+      var sf=el.querySelector('.bf-state');if(sf)sf.textContent='下载失败，点击重试';
+      var st=el.querySelector('.bf-state');if(st)st.textContent='下载失败，点击重试';
+      toast('下载失败：'+((e&&e.message)||'网络错误'));
+    });
   }
   function uploadBlob(blob,fname){
     var ct=(blob&&blob.type)||'image/jpeg';
@@ -2432,16 +2545,40 @@
   $('micBtn').addEventListener('mousedown',function(e){e.preventDefault();startRecord(e);});
   $('micBtn').addEventListener('touchstart',function(e){e.preventDefault();startRecord(e);},{passive:false});
   function setAttachPanel(open){
-    var p=$('attachPanel'),b=$('pickImg');
-    if(!p)return;
-    if(open)p.classList.add('open');else p.classList.remove('open');
-    p.setAttribute('aria-hidden',open?'false':'true');
-    if(b){if(open)b.classList.add('open');else b.classList.remove('open');}
+    var p=$('attachPanel'),b=$('pickImg'),c=$('composer'),room=$('p-room');
+    if(!p||!c)return;
+    if(open){
+      p.classList.add('open');p.setAttribute('aria-hidden','false');
+      c.style.bottom='132px';
+      if(b)b.classList.add('open');
+    }else{
+      p.classList.remove('open');p.setAttribute('aria-hidden','true');
+      c.style.bottom='0px';
+      if(b)b.classList.remove('open');
+    }
+    syncComposerHeight();
+    var box=$('msgsBox');
+    if(box){
+      var atBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<90;
+      if(atBottom)setTimeout(function(){box.scrollTop=box.scrollHeight;},230);
+    }
   }
   $('pickImg').onclick=function(e){
     if(e&&e.stopPropagation)e.stopPropagation();
-    setAttachPanel(!$('attachPanel').classList.contains('open'));
+    var open=!$('attachPanel').classList.contains('open');
+    if(open){
+      var kb=document.body.getAttribute('data-kb')==='1';
+      hideKeyboard();
+      // 键盘正开着：等它落下去再把抽屉顶上来，不然会闪一下
+      if(kb){setAttachPanel(false);setTimeout(function(){setAttachPanel(true);},170);}
+      else setAttachPanel(true);
+    }else setAttachPanel(false);
   };
+  // 点回输入框：收起抽屉，让键盘正常弹起
+  $('msgInput').addEventListener('focus',function(){
+    var p=$('attachPanel');
+    if(p&&p.classList.contains('open'))setAttachPanel(false);
+  });
   $('apImg').onclick=function(){setAttachPanel(false);$('imgInput').click();};
   $('apFile').onclick=function(){setAttachPanel(false);$('fileInput').click();};
   document.addEventListener('click',function(e){
