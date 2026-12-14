@@ -3088,6 +3088,15 @@
     mine:false             // 我方是不是主叫
   };
   var CALL_CHANNEL='callbox-all';   // 全员订阅同一个常驻频道，靠 payload.to 判断发给谁
+  // 把 getUserMedia 的真实失败原因翻成可读提示，方便定位是权限没给还是没设备
+  function mediaErr(e){
+    var n=(e&&e.name)||'Error';
+    if(n==='NotAllowedError'||n==='PermissionDeniedError'||n==='SecurityError')return '麦克风/摄像头权限被拒绝';
+    if(n==='NotFoundError'||n==='DevicesNotFoundError')return '没找到麦克风/摄像头设备';
+    if(n==='NotReadableError'||n==='TrackStartError')return '设备被占用或打不开';
+    if(n==='OverconstrainedError')return '设备不支持该清晰度';
+    return '无法打开('+n+')';
+  }
   function ensureRt(){
     if(!rtClient&&window.supabase&&window.supabase.createClient){
       try{rtClient=window.supabase.createClient(SUPA,KEY,{auth:{persistSession:false}});}catch(e){}
@@ -3120,7 +3129,9 @@
     var u=readUser();if(!u){openLogin();return;}
     if(peer===u.name){toast('不能和自己通话');return;}
     if(call.state!=='idle'){toast('你正在通话中');return;}
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('当前环境不支持音视频通话');return;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      toast(window.isSecureContext?('当前环境不支持音视频通话'):'页面非安全环境(需HTTPS)');return;
+    }
     openSheet('<h3>和 '+esc(peer)+' 通话</h3><div style="font-size:14px;color:#666;margin-bottom:16px">原生 WebRTC · 同一网络下免费直连</div>'+
       '<button class="ok" id="ckVideo">视频通话</button><button class="cancel" id="ckVoice">语音通话</button>');
     $('ckVideo').onclick=function(){closeSheet();startCall(peer,'video');};
@@ -3201,7 +3212,7 @@
           sendSig({kind:'invite',mode:call.mode,sdp:call.pc.localDescription,peer:call.peer});
         });
       });
-    }).catch(function(e){toast('无法打开摄像头/麦克风');endCall(false);});
+    }).catch(function(e){toast(mediaErr(e));endCall(false);});
   }
   // 被叫收到 invite：响铃界面，等接听
   function onSig(m){
@@ -3258,7 +3269,7 @@
           activate();
         });
       });
-    }).catch(function(e){toast('无法打开摄像头/麦克风');endCall(false);});
+    }).catch(function(e){toast(mediaErr(e));endCall(false);});
   }
   function activate(){
     if(call.state==='active')return;
