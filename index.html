@@ -334,6 +334,42 @@
   .tg-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:22px;text-align:center;padding:0;font-family:inherit;z-index:2;}
   .tg-del:active{background:#c00;}
   .tg-empty{grid-column:1/-1;text-align:center;color:#aaa;font-size:14px;padding:40px 10px;}
+  /* ---- 1v1 音视频通话（原生 WebRTC）---- */
+  .call-icon{display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin-right:-6px;}
+  .call-icon svg{width:22px;height:22px;fill:#fff;}
+  #callUI{position:fixed;inset:0;z-index:500;background:#000;display:flex;flex-direction:column;}
+  #callUI[hidden]{display:none;}
+  #callRemote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;}
+  #callLocalWrap{position:absolute;right:12px;top:calc(52px + env(safe-area-inset-top));width:96px;height:132px;border-radius:10px;overflow:hidden;background:#111;box-shadow:0 4px 16px rgba(0,0,0,.5);z-index:2;}
+  #callLocal{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
+  #callLocalWrap.mirror #callLocal{transform:none;}
+  #callLocalWrap[hidden]{display:none;}
+  #callTop{position:relative;z-index:3;padding:calc(14px + env(safe-area-inset-top)) 16px 0;text-align:center;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);}
+  #callPeerName{font-size:17px;font-weight:600;}
+  #callTime{display:block;font-size:13px;opacity:.85;margin-top:3px;font-variant-numeric:tabular-nums;}
+  #callCtrls{position:relative;z-index:4;margin-top:auto;padding:0 26px calc(30px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-around;}
+  .cbtn{width:58px;height:58px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(4px);}
+  .cbtn svg{width:25px;height:25px;fill:#fff;}
+  .cbtn.off{background:rgba(255,255,255,.9);}
+  .cbtn.off svg{fill:#222;}
+  .cbtn.hang{background:#e5484d;}
+  .cbtn:active{opacity:.7;}
+  #callUI.incoming{background:linear-gradient(160deg,#2b5c8f,#16293f);align-items:center;justify-content:center;}
+  #callUI.incoming #callRemote,#callUI.incoming #callLocalWrap,#callUI.incoming #callTop,#callUI.incoming #callCtrls{display:none;}
+  #callUI.outgoing{background:linear-gradient(160deg,#2b5c8f,#16293f);align-items:center;justify-content:center;}
+  #callUI.outgoing #callRemote,#callUI.outgoing #callLocalWrap,#callUI.outgoing #callTop,#callUI.outgoing #callCtrls{display:none;}
+  .call-center{display:flex;flex-direction:column;align-items:center;color:#fff;text-align:center;}
+  .call-center .avatar{margin-bottom:16px;box-shadow:0 6px 22px rgba(0,0,0,.3);}
+  .call-center .cn{font-size:21px;font-weight:600;}
+  .call-center .cs{font-size:14px;opacity:.85;margin-top:8px;}
+  .call-acts{display:flex;gap:34px;margin-top:56px;}
+  .call-acts[hidden]{display:none!important;}
+  .call-acts .act{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:#fff;}
+  .call-acts .act button{width:62px;height:62px;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .call-acts .act button svg{width:27px;height:27px;fill:#fff;}
+  .call-acts .yes button{background:#2fb56c;}
+  .call-acts .no button{background:#e5484d;}
+  #callMsg{position:absolute;left:50%;top:62%;transform:translateX(-50%);color:#fff;font-size:14px;opacity:.9;white-space:nowrap;}
   .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:9px 16px;border-radius:6px;font-size:14px;z-index:300;}
   .toast[hidden]{display:none;}
 </style>
@@ -419,6 +455,32 @@
     <div id="wvImgTip" hidden><b>这张图片没能加载出来</b><em>可以点右下角「下载」保存到手机</em></div>
     <button id="wvImgClose" aria-label="退出" hidden>✕</button>
     <button id="wvImgDl" class="view-dl" aria-label="保存图片" hidden><svg viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7.8 10.8l4.2 4.2 4.2-4.2"/><path d="M5.5 19.5h13"/></svg><span>下载</span></button>
+  </div>
+</div>
+
+<!-- 1v1 音视频通话层 -->
+<div id="callUI" hidden>
+  <video id="callRemote" autoplay playsinline></video>
+  <div id="callLocalWrap"><video id="callLocal" autoplay playsinline muted></video></div>
+  <div id="callTop"><span id="callPeerName"></span><span id="callTime"></span></div>
+  <!-- 来电 / 去电 居中卡片 -->
+  <div id="callCenter" class="call-center">
+    <div id="callAvatar"></div>
+    <div class="cn" id="callCenterName"></div>
+    <div class="cs" id="callCenterStatus"></div>
+    <div class="call-acts" id="callIncomingActs">
+      <div class="act no"><button id="callReject" aria-label="拒绝"><svg viewBox="0 0 24 24"><path d="M12 9c-3.3 0-6.3.8-8.9 2.2L2 9.6C5.1 7.8 8.6 7 12 7s6.9.8 10 2.6l-1.1 1.6C18.3 9.8 15.3 9 12 9z"/><path d="M3.5 12.5l1.6 4.2c.2.5.7.8 1.2.8h.4c.6 0 1.1-.4 1.2-1l.3-1.7M20.5 12.5l-1.6 4.2c-.2.5-.7.8-1.2.8h-.4c-.6 0-1.1-.4-1.2-1l-.3-1.7"/></svg></button><span>拒绝</span></div>
+      <div class="act yes"><button id="callAccept" aria-label="接听"><svg viewBox="0 0 24 24"><path d="M12 7c3.4 0 6.9.8 10 2.6l1.1-1.6C18.9 6.2 15.4 5.4 12 5.4S5.1 6.2 2 8l1.1 1.6C5.1 7.8 8.6 7 12 7z"/><path d="M3.5 12.5l1.6 4.2c.2.5.7.8 1.2.8h.4c.6 0 1.1-.4 1.2-1l.3-1.7M20.5 12.5l-1.6 4.2c-.2.5-.7.8-1.2.8h-.4c-.6 0-1.1-.4-1.2-1l-.3-1.7"/></svg></button><span>接听</span></div>
+    </div>
+    <div class="call-acts" id="callOutgoingActs">
+      <div class="act no"><button id="callCancel" aria-label="取消"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.4" fill="none"/></svg></button><span>取消</span></div>
+    </div>
+  </div>
+  <div id="callMsg"></div>
+  <div id="callCtrls">
+    <button class="cbtn" id="callMute" aria-label="静音"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
+    <button class="cbtn" id="callCam" aria-label="摄像头"><svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-9l-4 4z"/></svg></button>
+    <button class="cbtn hang" id="callHang" aria-label="挂断"><svg viewBox="0 0 24 24"><path d="M12 9c-3.3 0-6.3.8-8.9 2.2L2 9.6C5.1 7.8 8.6 7 12 7s6.9.8 10 2.6l-1.1 1.6C18.3 9.8 15.3 9 12 9z"/><path d="M3.5 12.5l1.6 4.2c.2.5.7.8 1.2.8h.4c.6 0 1.1-.4 1.2-1l.3-1.7M20.5 12.5l-1.6 4.2c-.2.5-.7.8-1.2.8h-.4c-.6 0-1.1-.4-1.2-1l-.3-1.7"/></svg></button>
   </div>
 </div>
 
@@ -1422,7 +1484,14 @@
     }
     $('backBtn').hidden=false;setBack(closeRoom);showPanel('room');syncComposerHeight();loadMessages(true);
     if(peer!==RECV_GROUP){
+      var ta=$('topAction');
+      ta.hidden=false;
+      ta.innerHTML='<span class="call-icon"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.2 1.1l-2.3 2z"/></svg></span>';
+      ta.setAttribute('title','通话');
+      ta.onclick=function(e){e.stopPropagation();pickCall(peer);};
       sb('messages?sender='+eq(peer)+'&receiver='+eq(u.name)+'&read=eq.false',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({read:true})}).catch(function(){});
+    }else{
+      $('topAction').hidden=true;
     }
     startRealtime(peer);
   }
@@ -2410,7 +2479,7 @@
           var u=rows&&rows[0];
           if(!u){$('lgErr').textContent='帐号不存在';return;}
           if(u.password_hash!==h)$('lgErr').textContent='密码不对，再试一次';
-          else{saveUser({name:u.nickname,hash:h,id:u.id});closeSheet();toast('欢迎回来，'+u.nickname+'！');resetPanels();loadUsers(true).then(function(){refreshCurrentTab();});}
+          else{saveUser({name:u.nickname,hash:h,id:u.id});closeSheet();toast('欢迎回来，'+u.nickname+'！');resetPanels();loadUsers(true).then(function(){refreshCurrentTab();});if(typeof initCallInbox==='function')initCallInbox();}
         });
       }).catch(function(e){$('lgErr').textContent='登录失败：'+e.message;});
     };
@@ -3000,8 +3069,245 @@
     baseH=vh();baseW=window.innerWidth||0;
   })();
 
+  // ==================== 1v1 音视频通话（原生 WebRTC + Supabase Realtime 信令）====================
+  // 信令走 Supabase 的 broadcast：双方订阅同一个以两人昵称拼出来的频道，谁打给谁都往这个频道发。
+  // 这个频道常驻，不随 switchTab/stopRealtime 断开，所以在任何页面都能接到来电。
+  var CALL_STUN=[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun1.l.google.com:19302'},
+    {urls:'stun:stun2.l.google.com:19302'},
+    {urls:'stun:stun.cloudflare.com:3478'}
+  ];
+  var call={
+    state:'idle',          // idle / calling(主叫等接) / incoming(被叫响铃) / active(通话中)
+    peer:'', mode:'video', // video / voice
+    pc:null, local:null, remote:null,
+    chan:null, chName:'', callId:'',
+    pending:[],            // 远端描述设置前先攒着 ICE
+    t0:0, timer:null, ringTimer:null,
+    mine:false             // 我方是不是主叫
+  };
+  var CALL_CHANNEL='callbox-all';   // 全员订阅同一个常驻频道，靠 payload.to 判断发给谁
+  function ensureRt(){
+    if(!rtClient&&window.supabase&&window.supabase.createClient){
+      try{rtClient=window.supabase.createClient(SUPA,KEY,{auth:{persistSession:false}});}catch(e){}
+    }
+    return rtClient;
+  }
+  // 订阅通话频道（常驻，不随切页断开）。任何页面都能收到打给自己的电话。
+  function joinCallChannel(){
+    if(call.chan)return;
+    var u=readUser();if(!u)return;
+    var c=ensureRt();if(!c)return;
+    try{
+      var ch=c.channel(CALL_CHANNEL);
+      ch.on('broadcast',{event:'sig'},function(p){onSig(p.payload);});
+      ch.subscribe();
+      call.chan=ch;call.chName=CALL_CHANNEL;
+    }catch(e){}
+  }
+  function sendSig(obj){
+    if(!call.chan)return;
+    try{
+      var u=readUser();
+      obj.from=u?u.name:'';
+      if(!obj.to)obj.to=call.peer;
+      if(obj.cid===undefined)obj.cid=call.callId;   // busy 等回复可显式带对方 cid
+      call.chan.send({type:'broadcast',event:'sig',payload:obj});
+    }catch(e){}
+  }
+  function pickCall(peer){
+    var u=readUser();if(!u){openLogin();return;}
+    if(peer===u.name){toast('不能和自己通话');return;}
+    if(call.state!=='idle'){toast('你正在通话中');return;}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('当前环境不支持音视频通话');return;}
+    openSheet('<h3>和 '+esc(peer)+' 通话</h3><div style="font-size:14px;color:#666;margin-bottom:16px">原生 WebRTC · 同一网络下免费直连</div>'+
+      '<button class="ok" id="ckVideo">视频通话</button><button class="cancel" id="ckVoice">语音通话</button>');
+    $('ckVideo').onclick=function(){closeSheet();startCall(peer,'video');};
+    $('ckVoice').onclick=function(){closeSheet();startCall(peer,'voice');};
+  }
+  function setLocalPreview(stream){
+    var box=$('callLocalWrap'),v=$('callLocal');
+    if(!v)return;
+    v.srcObject=stream||null;
+    box.hidden=(call.mode!=='video'||!stream);
+  }
+  function showCallUI(mode){
+    var ui=$('callUI');ui.hidden=false;ui.className=mode||'';
+    $('callCenter').hidden=(mode==='active');
+    $('callTop').hidden=(mode!=='active');
+    $('callCtrls').hidden=(mode!=='active');
+    $('callIncomingActs').hidden=(mode!=='incoming');
+    $('callOutgoingActs').hidden=(mode!=='outgoing');
+    if(mode==='active'){
+      $('callLocalWrap').hidden=(call.mode!=='video'||!call.local);
+      $('callPeerName').textContent=call.peer;
+    }else{
+      $('callCenterName').textContent=call.peer;
+      $('callCenterStatus').textContent=(mode==='incoming')?(call.mode==='video'?'邀请你视频通话…':'邀请你语音通话…'):'正在呼叫…';
+      $('callMsg').textContent='';
+      $('callAvatar').innerHTML=avatarHtml(call.peer,72,(usersMap[call.peer]||{}).is_admin);
+    }
+  }
+  function hideCallUI(){
+    var ui=$('callUI');ui.hidden=true;ui.className='';
+    $('callMsg').textContent='';
+  }
+  function fmtDur(s){var m=Math.floor(s/60),ss=s%60;return (m<10?'0':'')+m+':'+(ss<10?'0':'')+ss;}
+  function startTimer(){
+    clearInterval(call.timer);call.t0=Date.now();
+    var el=$('callTime');
+    call.timer=setInterval(function(){if(el)el.textContent=fmtDur(Math.floor((Date.now()-call.t0)/1000));},1000);
+    if(el)el.textContent='00:00';
+  }
+  function getUserStream(){
+    var v=call.mode==='video';
+    return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:v?{facingMode:'user',width:{ideal:640},height:{ideal:480}}:false});
+  }
+  function makePC(){
+    var pc=new RTCPeerConnection({iceServers:CALL_STUN});
+    pc.onicecandidate=function(e){
+      if(e.candidate)sendSig({kind:'ice',candidate:e.candidate});
+    };
+    pc.ontrack=function(e){
+      var v=$('callRemote');if(!v)return;
+      if(e.streams&&e.streams[0])v.srcObject=e.streams[0];
+      else{ if(!call.remote)call.remote=new MediaStream(); call.remote.addTrack(e.track); v.srcObject=call.remote; }
+      try{v.play();}catch(err){}
+    };
+    pc.onconnectionstatechange=function(){
+      if(pc.connectionState==='failed'){toast('连接中断');endCall(false);}
+    };
+    return pc;
+  }
+  function flushPending(){
+    if(!call.pc||!call.pc.remoteDescription)return;
+    var q=call.pending;call.pending=[];
+    q.forEach(function(c){try{call.pc.addIceCandidate(c);}catch(e){}});
+  }
+  // 主叫：拿媒体 → 建 PC → offer → 发 invite → 等 answer
+  function startCall(peer,mode){
+    call.peer=peer;call.mode=mode;call.callId=String(Date.now())+'-'+Math.floor(Math.random()*1e6);
+    call.mine=true;call.state='calling';call.pending=[];
+    joinCallChannel();
+    showCallUI('outgoing');
+    getUserStream().then(function(st){
+      if(call.state!=='calling'){try{st.getTracks().forEach(function(t){t.stop();});}catch(e){}return;}
+      call.local=st;setLocalPreview(st);
+      call.pc=makePC();
+      st.getTracks().forEach(function(t){call.pc.addTrack(t,st);});
+      return call.pc.createOffer().then(function(o){
+        return call.pc.setLocalDescription(o).then(function(){
+          sendSig({kind:'invite',mode:call.mode,sdp:call.pc.localDescription,peer:call.peer});
+        });
+      });
+    }).catch(function(e){toast('无法打开摄像头/麦克风');endCall(false);});
+  }
+  // 被叫收到 invite：响铃界面，等接听
+  function onSig(m){
+    if(!m||!m.kind||!m.from)return;
+    var u=readUser();if(!u)return;
+    if(m.to&&m.to!==u.name)return;                      // 不是打给自己的，忽略
+    if(call.callId&&m.cid&&m.cid!==call.callId)return;   // 不处理别的通话
+    if(m.kind==='invite'){
+      if(call.state!=='idle'){ sendSig({kind:'busy',to:m.from,cid:m.cid}); return; }
+      call.peer=m.from;call.mode=m.mode||'video';call.callId=m.cid||String(Date.now());
+      call.mine=false;call.state='incoming';call.pending=[];
+      joinCallChannel();
+      call._offer=m.sdp;
+      showCallUI('incoming');
+      startRing();
+    }else if(m.kind==='answer'){
+      if(call.state!=='calling'||!call.pc)return;
+      call.pc.setRemoteDescription(m.sdp).then(function(){
+        flushPending();activate();
+      }).catch(function(){toast('接听失败');endCall(false);});
+    }else if(m.kind==='ice'){
+      if(!call.pc)return;
+      var c=m.candidate;
+      if(!call.pc.remoteDescription)call.pending.push(c);
+      else try{call.pc.addIceCandidate(c);}catch(e){}
+    }else if(m.kind==='bye'){
+      if(call.state!=='idle'){toast(call.state==='calling'&&call.mine?'对方拒接':'对方已挂断');endCall(false);}
+    }else if(m.kind==='busy'){
+      if(call.state==='calling'){toast('对方正在通话中');endCall(false);}
+    }
+  }
+  function stopRing(){clearInterval(call.ringTimer);call.ringTimer=null;try{if(call._audio){call._audio.pause();call._audio=null;}}catch(e){}}
+  function startRing(){
+    stopRing();
+    // 用一段极短的静音 audio 触发 WebView 允许播放，再用系统振动提示；没铃声文件就靠振动/提示
+    try{if(navigator.vibrate)navigator.vibrate([300,200,300]);}catch(e){}
+    call.ringTimer=setInterval(function(){try{if(navigator.vibrate)navigator.vibrate([300,200,300]);}catch(e){}},1600);
+  }
+  // 被叫接听
+  function acceptCall(){
+    if(call.state!=='incoming')return;
+    stopRing();
+    getUserStream().then(function(st){
+      if(call.state!=='incoming'){try{st.getTracks().forEach(function(t){t.stop();});}catch(e){}return;}
+      call.local=st;setLocalPreview(st);
+      call.pc=makePC();
+      st.getTracks().forEach(function(t){call.pc.addTrack(t,st);});
+      return call.pc.setRemoteDescription(call._offer).then(function(){
+        flushPending();
+        return call.pc.createAnswer();
+      }).then(function(a){
+        return call.pc.setLocalDescription(a).then(function(){
+          sendSig({kind:'answer',sdp:call.pc.localDescription});
+          activate();
+        });
+      });
+    }).catch(function(e){toast('无法打开摄像头/麦克风');endCall(false);});
+  }
+  function activate(){
+    if(call.state==='active')return;
+    call.state='active';
+    showCallUI('active');
+    startTimer();
+  }
+  function endCall(notify){
+    if(call.state==='idle')return;
+    if(notify)sendSig({kind:'bye'});
+    stopRing();clearInterval(call.timer);call.timer=null;
+    try{if(call.pc)call.pc.close();}catch(e){}
+    try{if(call.local)call.local.getTracks().forEach(function(t){t.stop();});}catch(e){}
+    var v=$('callRemote');if(v)v.srcObject=null;
+    setLocalPreview(null);
+    call.pc=null;call.local=null;call.remote=null;call._offer=null;
+    call.state='idle';call.peer='';call.callId='';call.pending=[];
+    hideCallUI();
+  }
+  // 按钮绑定
+  $('callAccept').onclick=acceptCall;
+  $('callReject').onclick=function(){sendSig({kind:'bye'});endCall(false);};
+  $('callCancel').onclick=function(){sendSig({kind:'bye'});endCall(false);};
+  $('callHang').onclick=function(){endCall(true);};
+  $('callMute').onclick=function(){
+    if(!call.local)return;
+    var on=true,tracks=call.local.getAudioTracks();
+    if(!tracks.length)return;
+    tracks.forEach(function(t){on=(t.enabled===false);t.enabled=on;});
+    this.classList.toggle('off',!on);
+    toast(on?'已取消静音':'已静音');
+  };
+  $('callCam').onclick=function(){
+    if(!call.local)return;
+    var tracks=call.local.getVideoTracks();
+    if(!tracks.length){toast('语音通话没有摄像头');return;}
+    var on=(tracks[0].enabled===false);tracks.forEach(function(t){t.enabled=on;});
+    this.classList.toggle('off',!on);
+  };
+  // 登录 / 启动后订阅自己的收件频道：任意页面都能收到别人打来的电话
+  function initCallInbox(){
+    var u=readUser();if(!u)return;
+    joinCallChannel();
+  }
+  // 登录后调用：openLogin 成功分支里会调 initCallInbox
+
   ensureCover();                     // 开机就把封面取好，进朋友圈时不再先闪一下渐变
   switchTab('chat');   // 每次打开都停在「消息」，不自动钻进上次的群
+  initCallInbox();
 })();
 </script>
 </body>
