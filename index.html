@@ -493,6 +493,21 @@
   var KEY='sb_publishable_VjHccnLiYbyczyvr3Ycyvg_ke8j9_hk';
   var KEY_USER='cg3z_forum_user';
   var KEY_LIKED='cg3z_forum_liked';
+  var KEY_CONVS='cg3z_convs_cache';     // 会话列表本地缓存（启动秒开、省流量）
+  var KEY_USERS='cg3z_users_cache';     // 用户名单本地缓存
+  // 带时间戳的本地缓存：写入 {t:时间戳, d:数据}，读取时校验年龄和账号
+  function cacheGet(key,maxAge,account){
+    try{
+      var o=JSON.parse(localStorage.getItem(key)||'null');
+      if(!o||!o.d)return null;
+      if(maxAge&&Date.now()-(o.t||0)>maxAge)return null;
+      if(account&&o.a&&o.a!==account)return null;   // 账号变了就不复用，避免串号
+      return o.d;
+    }catch(e){return null;}
+  }
+  function cacheSet(key,data,account){
+    try{localStorage.setItem(key,JSON.stringify({t:Date.now(),a:account||'',d:data}));}catch(e){}
+  }
   var IMG_BUCKET=SUPA+'/storage/v1/object/post-images/';
   var SB=SUPA+'/rest/v1/';
   var SBH={'apikey':KEY,'Authorization':'Bearer '+KEY,'Accept':'application/json'};
@@ -952,9 +967,18 @@
     if(!force&&Date.now()-lastUsersFetch<30000&&Object.keys(usersMap).length){
       return Promise.resolve(Object.keys(usersMap).map(function(k){return usersMap[k];}));
     }
+    // 内存没有：立刻用本地缓存装填，避免头像/昵称空白，同时后台刷新
+    if(!force&&!Object.keys(usersMap).length){
+      var cached=cacheGet(KEY_USERS,0,'');
+      if(cached&&cached.length){
+        usersMap={};cached.forEach(function(u){if(u.nickname)usersMap[u.nickname]=u;});
+      }
+    }
     lastUsersFetch=Date.now();
     return sb('users?select=nickname,avatar,is_admin').then(function(rows){
-      usersMap={};(rows||[]).forEach(function(u){if(u.nickname)usersMap[u.nickname]=u;});return rows;
+      usersMap={};(rows||[]).forEach(function(u){if(u.nickname)usersMap[u.nickname]=u;});
+      cacheSet(KEY_USERS,rows||[],'');   // 落本地，下次启动零请求
+      return rows;
     }).catch(function(){});
   }
   function isAdmin(name){return !!(usersMap[name]&&usersMap[name].is_admin);}
@@ -1041,7 +1065,7 @@
     if(!ready)box.innerHTML=coverHtml()+'<div class="m-state">加载中…</div>';
     var panel=$('p-moments'),keep=panel?panel.scrollTop:0;
     Promise.all([loadUsers(),ensureCover()]).then(function(){
-      return sb('posts?select=id,author,content,images,likes,liked_by,comments,created_at&author=neq.__ABOUT__&order=created_at.desc&limit=100');
+      return sb('posts?select=id,author,content,images,likes,liked_by,comments,created_at&author=neq.__ABOUT__&order=created_at.desc&limit=50');
     }).then(function(rows){
       var cover=coverHtml();
       if(!u){box.removeAttribute('data-ready');box.innerHTML=cover+'<div class="m-state"><svg class="ic-ill" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>请登录后再看朋友圈哦！<br><button class="btn" id="mLogin">去登录</button></div>';$('mLogin').onclick=openLogin;return;}
@@ -1271,45 +1295,59 @@
     });
   }
   var lastChatFetch=0;
+  function renderChatListInto(box,res,u,keep){
+    var all=res.all||[],gLast=res.gLast||null,members=res.members||0;
+    var total=0;all.forEach(function(r){total+=(r.unread||0);});setBadge(total);
+    var gsub;
+    if(gLast){
+      gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(gLast.sender+'：'))+(gLast.content||'')));
+    }else gsub=(members||1)+' 位同学';
+    var gRow='<div class="row" data-peer="'+RECV_GROUP+'">'+
+      '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
+      '<div class="row-main"><div class="row-name">'+GROUP_NAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(gsub)+'</div></div>'+
+      '<span class="arrow">›</span></div>';
+    var list=all.map(function(r){
+      var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':(lm.content||'')));
+      var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
+      return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
+    }).join('');
+    var nextHtml='<div class="page-hd">最近消息</div><div class="list">'+gRow+list+'</div>';
+    if(nextHtml===box.innerHTML){box.setAttribute('data-ready','1');return;}
+    box.innerHTML=nextHtml;
+    box.setAttribute('data-ready','1');
+    var els=box.querySelectorAll('.row[data-peer]');
+    for(var i=0;i<els.length;i++){(function(el){el.onclick=function(){openRoom(el.getAttribute('data-peer'));};})(els[i]);}
+  }
   function loadChatList(force){
     var box=$('chatListBox');var u=readUser();
     if(!u){box.removeAttribute('data-ready');loginWall(box,'消息');return;}
-    // 已经渲染过就不再清屏重来：老内容原地留着，后台拉完只在有变化时替换
     var ready=box.getAttribute('data-ready')==='1';
-    if(ready&&!force&&Date.now()-lastChatFetch<15000)return;   // 15 秒内来回点不重复请求
+    var panel=$('p-chat'),keep=panel?panel.scrollTop:0;
+    // ① 本地缓存：启动先用上次数据秒渲染，零请求
+    if(!ready){
+      var cached=cacheGet(KEY_CONVS,0,u.name);
+      if(cached){
+        renderChatListInto(box,cached,u,keep);
+        if(panel)panel.scrollTop=keep;
+        ready=true;
+      }
+    }
+    // ② 15 秒内已刷新过就不重复请求
+    if(ready&&!force&&Date.now()-lastChatFetch<15000)return;
     lastChatFetch=Date.now();
     if(!ready)box.innerHTML='<div class="page-hd">最近消息 · 加载中…</div><div class="list"><div class="m-state">加载中…</div></div>';
-    var panel=$('p-chat'),keep=panel?panel.scrollTop:0;
+    // ③ 后台静默刷新，成功后落本地缓存
     Promise.all([
       fetchAllFor(u),
       sb('messages?receiver=eq.'+RECV_GROUP+'&select=sender,content,image_url,file_name,created_at,deleted&order=created_at.desc&limit=1').catch(function(){return [];}),
       loadUsers().catch(function(){return [];})
     ]).then(function(res){
-      var all=res[0]||[],gLast=(res[1]&&res[1][0])||null,members=(res[2]||[]).length;
-      var rows=all;
-      var total=0;rows.forEach(function(r){total+=(r.unread||0);});setBadge(total);
-      var gsub;
-      if(gLast){
-        gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(gLast.sender+'：'))+(gLast.content||'')));
-      }else gsub=(members||1)+' 位同学';
-      var gRow='<div class="row" data-peer="'+RECV_GROUP+'">'+
-        '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
-        '<div class="row-main"><div class="row-name">'+GROUP_NAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(gsub)+'</div></div>'+
-        '<span class="arrow">›</span></div>';
-      var list=rows.map(function(r){
-        var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':(lm.content||'')));
-        var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
-        return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
-      }).join('');
-      var nextHtml='<div class="page-hd">最近消息</div><div class="list">'+gRow+list+'</div>';
-      box.setAttribute('data-ready','1');
-      if(nextHtml===box.innerHTML)return;          // 内容没变，一个节点都不动
-      box.innerHTML=nextHtml;
+      var result={all:res[0]||[],gLast:(res[1]&&res[1][0])||null,members:(res[2]||[]).length};
+      cacheSet(KEY_CONVS,result,u.name);   // 落本地，下次启动零请求秒开
+      renderChatListInto(box,result,u,keep);
       if(panel)panel.scrollTop=keep;
-      var els=box.querySelectorAll('.row[data-peer]');
-      for(var i=0;i<els.length;i++){(function(el){el.onclick=function(){openRoom(el.getAttribute('data-peer'));};})(els[i]);}
     }).catch(function(e){
-      if(ready)return;   // 后台刷新失败就沿用旧内容，不打断使用
+      if(ready)return;   // 有缓存/旧内容就沿用，不打断使用
       box.innerHTML='<div class="state">加载失败：'+esc(e.message)+'<br><button class="btn" id="retryChat">重试</button></div>';$('retryChat').onclick=loadChatList;
     });
   }
@@ -1847,9 +1885,9 @@
   }
   function renderMsgs(mode){
     var u=readUser();var box=$('msgsBox');if(!box)return;
-    // 聊得久了消息会越堆越多，光留 DOM 就会一直吃内存：超过 600 条只保留最近 300 条
-    if(msgList.length>600){
-      msgList=msgList.slice(-300);
+    // 聊得久了消息会越堆越多，光留 DOM 就会一直吃内存：超过 200 条只保留最近 120 条
+    if(msgList.length>200){
+      msgList=msgList.slice(-120);
       domCount=0;domIds=[];
       mode='bottom';
     }
@@ -2071,10 +2109,20 @@
       catch(e){rej(e);}
     });
   }
+  var FILE_CACHE_MAX=30;   // 本地最多留 30 个下载文件，超了就删最旧的，避免无限吃存储
+  function fsCacheTrim(c){
+    try{
+      c.keys().then(function(keys){
+        if(keys.length<=FILE_CACHE_MAX)return;
+        var extra=keys.slice(0,keys.length-FILE_CACHE_MAX);   // keys() 按插入顺序，最旧的在前
+        extra.forEach(function(k){try{c.delete(k);}catch(e){}});
+      }).catch(function(){});
+    }catch(e){}
+  }
   function fsCachePut(url,blob,name){
     return fsCacheOpen().then(function(c){
       var h={'Content-Type':blob.type||'application/octet-stream','X-File-Name':encodeURIComponent(name||'')};
-      return c.put(url,new Response(blob,{headers:h})).then(function(){return true;});
+      return c.put(url,new Response(blob,{headers:h})).then(function(){fsCacheTrim(c);return true;});
     }).catch(function(){return false;});
   }
   function fsCacheGet(url){
@@ -2917,6 +2965,8 @@
       var el=$(id);if(el){el.removeAttribute('data-ready');el.innerHTML='';}
     });
     momPosts=[];meSig='';meTried=false;lastMomFetch=0;lastContactFetch=0;lastChatFetch=0;lastUsersFetch=0;
+    // 账号切换/退出时清掉本地缓存，避免看到上一个账号的数据
+    try{localStorage.removeItem(KEY_CONVS);localStorage.removeItem(KEY_USERS);}catch(e){}
   }
 
   // ---------- 切页 ----------
@@ -3316,9 +3366,10 @@
   }
   // 登录后调用：openLogin 成功分支里会调 initCallInbox
 
-  ensureCover();                     // 开机就把封面取好，进朋友圈时不再先闪一下渐变
+  // 启动只做必要的事，让首屏尽快出来：不再开机取封面、不再开机订阅通话频道
   switchTab('chat');   // 每次打开都停在「消息」，不自动钻进上次的群
-  initCallInbox();
+  // 通话收件订阅延后到空闲时再做，且不阻塞首屏渲染（来电照样能收到，只是晚一两秒挂上）
+  setTimeout(function(){ if(readUser()) initCallInbox(); }, 1500);
 })();
 </script>
 </body>
