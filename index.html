@@ -95,6 +95,29 @@
   .avatar{border-radius:4px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:#2b5c8f;overflow:hidden;flex:0 0 auto;}
   .avatar img{width:100%;height:100%;object-fit:cover;}
   .tag{display:inline-block;background:#ffe9c9;color:#a86a00;font-size:11px;border-radius:3px;padding:1px 4px;margin-left:6px;vertical-align:middle;}
+  /* ===== 个人主页（蓝色主题，不照搬参考图）===== */
+  #p-profile{overflow:auto;background:#f4f5f6;}
+  .pf-hero{background:#2b5c8f;height:120px;position:relative;}
+  .pf-card{margin:-52px 12px 0;background:#fff;border-radius:10px;padding:16px 16px 18px;position:relative;box-shadow:0 2px 10px rgba(0,0,0,.06);text-align:center;}
+  .pf-avatar{width:82px;height:82px;border-radius:10px;margin:-52px auto 10px;border:3px solid #fff;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.15);font-size:34px;display:flex;align-items:center;justify-content:center;background:#e8edf3;color:#2b5c8f;cursor:pointer;}
+  .pf-avatar img{width:100%;height:100%;object-fit:cover;}
+  .pf-name{font-size:20px;font-weight:700;color:#222;}
+  .pf-name .tag{margin-left:8px;}
+  .pf-uid{display:inline-block;margin-top:8px;background:#eef3f9;color:#2b5c8f;font-size:12px;border-radius:12px;padding:3px 12px;}
+  .pf-online{font-size:12px;margin-top:7px;}
+  .pf-sig{font-size:14px;color:#666;margin-top:10px;line-height:1.5;word-break:break-word;min-height:20px;}
+  .pf-sig.none{color:#aaa;}
+  .pf-acts{display:flex;gap:10px;margin:14px 0 4px;}
+  .pf-acts button{flex:1;height:40px;border-radius:6px;font-size:15px;border:none;cursor:pointer;}
+  .pf-msg{background:#2b5c8f;color:#fff;}
+  .pf-remark{background:#fff;color:#2b5c8f;border:1px solid #2b5c8f!important;}
+  .pf-sec{margin-top:12px;background:#fff;}
+  .pf-sec .sec-hd{padding:12px 16px 4px;font-size:13px;color:#888;}
+  .pf-row{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #eee;font-size:15px;cursor:pointer;}
+  .pf-row:last-child{border-bottom:none;}
+  .pf-row .pf-l{flex:1;}
+  .pf-row .pf-r{color:#999;font-size:14px;max-width:55%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pf-row .arrow{color:#ccc;font-size:20px;margin-left:6px;}
 
   /* 聊天室 */
   #p-chat,#p-contacts,#p-me{overflow:auto;}
@@ -415,6 +438,7 @@
   <section class="panel" id="p-contacts" hidden><div id="contactsBox"></div></section>
   <section class="panel" id="p-me" hidden><div id="meBox"></div></section>
   <section class="panel" id="p-mypost" hidden><div id="myPostsBox"></div></section>
+  <section class="panel" id="p-profile" hidden><div id="profileBox"></div></section>
 </div>
 
 <nav id="tabbar">
@@ -495,6 +519,14 @@
   var KEY_LIKED='cg3z_forum_liked';
   var KEY_CONVS='cg3z_convs_cache';     // 会话列表本地缓存（启动秒开、省流量）
   var KEY_USERS='cg3z_users_cache';     // 用户名单本地缓存
+  // 备注/UID/在线：remarkMap[我][对方]=备注文字；uidMap[昵称]=UID；onlineSet=当前在线昵称集合
+  var remarkMap={}, uidMap={}, onlineSet={}, settingsLoaded=false;
+  function dispName(real){return remarkMap[real]||real;}   // 显示名：有备注就显示备注
+  function realOf(disp){                                   // 显示名反查真昵称（@/进主页用）
+    if(usersMap[disp])return disp;
+    for(var k in remarkMap){if(remarkMap[k]===disp&&usersMap[k])return k;}
+    return disp;
+  }
   // 带时间戳的本地缓存：写入 {t:时间戳, d:数据}，读取时校验年龄和账号
   function cacheGet(key,maxAge,account){
     try{
@@ -956,9 +988,9 @@
   }
   function avatarHtml(name,size,isAdmin){
     size=size||44;var m=usersMap[name]||{};var url=m.avatar||'';
-    var inner=url?('<img src="'+esc(url)+'" alt="" loading="lazy" decoding="async">'):esc((name||'?').slice(0,1));
-    // data-mention：聊天里这个头像支持双击艾特（其它地方的头像不带，靠它区分）
-    var mtag=(arguments.length>3&&arguments[3])?' data-uname="'+esc(name||'')+'" data-mention="1"':'';
+    var inner=url?('<img src="'+esc(url)+'" alt="" loading="lazy" decoding="async">'):esc(dispName(name||'?').slice(0,1));
+    // data-uname=真昵称：点头像进主页；聊天里的头像额外带 data-mention=长按可艾特
+    var mtag=' data-uname="'+esc(name||'')+'"'+((arguments.length>3&&arguments[3])?' data-mention="1"':'');
     return '<div class="avatar"'+mtag+' style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.43)+'px">'+inner+'</div>';
   }
   var lastUsersFetch=0;
@@ -975,13 +1007,77 @@
       }
     }
     lastUsersFetch=Date.now();
-    return sb('users?select=nickname,avatar,is_admin').then(function(rows){
+    return sb('users?select=nickname,avatar,is_admin,signature').then(function(rows){
       usersMap={};(rows||[]).forEach(function(u){if(u.nickname)usersMap[u.nickname]=u;});
       cacheSet(KEY_USERS,rows||[],'');   // 落本地，下次启动零请求
       return rows;
     }).catch(function(){});
   }
   function isAdmin(name){return !!(usersMap[name]&&usersMap[name].is_admin);}
+  // ---------- 设置：备注 / UID（存在 app_settings，key=rm_我_对方 / uid_昵称）----------
+  function loadSettings(force){
+    if(settingsLoaded&&!force)return Promise.resolve();
+    settingsLoaded=true;
+    var u=readUser();
+    return sb('app_settings?select=key,value&limit=1000').then(function(rows){
+      remarkMap={};uidMap={};
+      (rows||[]).forEach(function(r){
+        var k=r.key||'',v=r.value||'';
+        if(k.indexOf('uid_')===0)uidMap[k.slice(4)]=v;                 // uid_昵称
+        else if(k.indexOf('rm_')===0&&u){                             // rm_我_对方
+          var rest=k.slice(3),me=(u.name+'|'),idx=rest.indexOf('|');
+          if(idx===rest.indexOf(me)&&idx===0){remarkMap[rest.slice(idx+me.length)]=v;}
+        }
+      });
+      // 落本地缓存：离线也能显示备注/UID
+      cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap},u?u.name:'');
+      return rows;
+    }).catch(function(){
+      var c=cacheGet('cg3z_settings',0,u?u.name:'');
+      if(c){remarkMap=c.rm||{};uidMap=c.uid||{};}
+      settingsLoaded=false;
+    });
+  }
+  function seedSettingsLocal(){
+    var u=readUser();var c=cacheGet('cg3z_settings',0,u?u.name:'');
+    if(c){remarkMap=c.rm||{};uidMap=c.uid||{};}
+  }
+  // 写备注：只改我自己的那条
+  function saveRemark(target,text){
+    var u=readUser();if(!u)return Promise.reject(new Error('未登录'));
+    var key='rm_'+u.name+'|'+target;
+    if(text)remarkMap[target]=text;else delete remarkMap[target];
+    cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap},u.name);
+    return sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+      body:JSON.stringify({key:key,value:text,updated_at:new Date().toISOString()})});
+  }
+  // ---------- 在线状态（Realtime Presence，复用长连接，几乎零流量）----------
+  var presChannel=null;
+  function initPresence(){
+    var u=readUser();if(!u||!window.supabase||!window.supabase.createClient)return;
+    try{
+      if(!rtClient)rtClient=window.supabase.createClient(SUPA,KEY,{auth:{persistSession:false}});
+      if(presChannel)return;
+      presChannel=rtClient.channel('presence-online');
+      presChannel.on('presence',{event:'sync'},function(){
+        var state=presChannel.presenceState();onlineSet={};
+        for(var k in state){(state[k]||[]).forEach(function(m){if(m&&m.user)onlineSet[m.user]=1;});}
+        refreshOnlineUI();
+      });
+      presChannel.subscribe(function(status){
+        if(status==='SUBSCRIBED')presChannel.track({user:u.name});
+      });
+    }catch(e){}
+  }
+  function isOnline(name){return !!onlineSet[name];}
+  function refreshOnlineUI(){
+    // 通讯录 / 主页上的在线标记统一刷新（不重建整页，只改文字和颜色）
+    Array.prototype.forEach.call(document.querySelectorAll('[data-online]'),function(el){
+      var n=el.getAttribute('data-online');var on=isOnline(n);
+      el.textContent=on?'在线':'离线';
+      el.style.color=on?'#2b5c8f':'#9aa0a6';
+    });
+  }
   function loginWall(box,what){
     box.innerHTML='<div class="state"><svg class="ic-ill" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>请登录后再查看'+what+'哦！<br><button class="btn go-login" type="button">去登录</button></div>';
     var gb=box.querySelector('.go-login');
@@ -1055,7 +1151,7 @@
       '<div class="m-cmts" data-cmts="'+esc(r.id)+'">'+cmtsHtml+'</div>'+
     '</div></div>';
   }
-  var lastMomFetch=0;
+  var lastMomFetch=0, momentFilter=null;   // momentFilter=某人的昵称时，朋友圈只显示 TA 的动态
   function loadMoments(force){
     var box=$('momentsBox');var u=readUser();
     // 已经渲染过：保留当前画面，后台静默刷新，只有数据真的变了才重绘
@@ -1065,7 +1161,9 @@
     if(!ready)box.innerHTML=coverHtml()+'<div class="m-state">加载中…</div>';
     var panel=$('p-moments'),keep=panel?panel.scrollTop:0;
     Promise.all([loadUsers(),ensureCover()]).then(function(){
-      return sb('posts?select=id,author,content,images,likes,liked_by,comments,created_at&author=neq.__ABOUT__&order=created_at.desc&limit=50');
+      var q='posts?select=id,author,content,images,likes,liked_by,comments,created_at&author=neq.__ABOUT__&order=created_at.desc&limit=50';
+      if(momentFilter)q='posts?select=id,author,content,images,likes,liked_by,comments,created_at&author='+eq(momentFilter)+'&order=created_at.desc&limit=50';
+      return sb(q);
     }).then(function(rows){
       var cover=coverHtml();
       if(!u){box.removeAttribute('data-ready');box.innerHTML=cover+'<div class="m-state"><svg class="ic-ill" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c8cdd4" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>请登录后再看朋友圈哦！<br><button class="btn" id="mLogin">去登录</button></div>';$('mLogin').onclick=openLogin;return;}
@@ -1300,7 +1398,7 @@
     var total=0;all.forEach(function(r){total+=(r.unread||0);});setBadge(total);
     var gsub;
     if(gLast){
-      gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(gLast.sender+'：'))+(gLast.content||'')));
+      gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(dispName(gLast.sender)+'：'))+(gLast.content||'')));
     }else gsub=(members||1)+' 位同学';
     var gRow='<div class="row" data-peer="'+RECV_GROUP+'">'+
       '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
@@ -1309,7 +1407,7 @@
     var list=all.map(function(r){
       var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':(lm.content||'')));
       var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
-      return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(r.peer)+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
+      return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(dispName(r.peer))+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
     }).join('');
     var nextHtml='<div class="page-hd">最近消息</div><div class="list">'+gRow+list+'</div>';
     if(nextHtml===box.innerHTML){box.setAttribute('data-ready','1');return;}
@@ -1516,7 +1614,8 @@
     try{localStorage.setItem('cg3z_last_room',String(peer));}catch(e){}
     if(typeof setAttachPanel==='function')setAttachPanel(false);
     clearQuote();
-    $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:peer);
+    $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:dispName(peer));
+    loadSettings();   // 确保备注/UID 已加载，标题用的是备注名
     if(peer===RECV_GROUP){
       loadUsers().then(function(rows){var n=(rows||[]).length;if(n)$('topTitle').textContent=GROUP_NAME+' · '+n+'人';});
     }
@@ -1760,7 +1859,7 @@
     var q=(m.quote&&(m.quote.n||m.quote.t))?('<div class="quote"'+(qid?' data-qid="'+esc(qid)+'"':'')+'><div class="q-name">'+esc(m.quote.n||'')+'</div><div class="q-text">'+esc(m.quote.t||'')+'</div></div>'):'';
     return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+avatarHtml(m.sender,34,isAdmin(m.sender),true)+
       '<div class="bwrap">'+
-        (showName?'<div class="bname">'+esc(m.sender)+'</div>':'')+
+        (showName?'<div class="bname">'+esc(dispName(m.sender))+'</div>':'')+
         '<div class="bubble'+(mine?' mine':'')+(((isImg||fileImg||isVid)&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
         '<div class="bubble-time">'+ts+'</div>'+
       '</div></div>';
@@ -1815,43 +1914,60 @@
         if(qid)jumpToQuote(qid);
       };
     });
-    Array.prototype.forEach.call(root.querySelectorAll('.avatar[data-mention]'),function(el){
+    Array.prototype.forEach.call(root.querySelectorAll('.avatar[data-uname]'),function(el){
       if(el._bd)return;el._bd=1;
-      bindAvatarDblTap(el);
+      bindAvatarTap(el);
     });
   }
-  // 双击头像 = 艾特这个人；自己的头像双击 = @所有人（仅管理员）
-  function bindAvatarDblTap(el){
-    var last=0,lastTouch=0,st=null;
-    function hit(){
-      var now=Date.now();
-      if(now-last<380){
-        last=0;
-        var name=el.getAttribute('data-uname')||'';
-        if(name)mentionWho(name);
-        return true;
-      }
-      last=now;return false;
+  // 单击头像 = 进主页；长按头像（聊天里带 data-mention）= 艾特这个人
+  function bindAvatarTap(el){
+    var timer=null,longFired=false,st=null,moved=false;
+    var canMention=el.getAttribute('data-mention')==='1';
+    function openProfileOf(){
+      var name=el.getAttribute('data-uname')||'';
+      if(name)showProfile(name);
     }
-    // 按下时不抢输入框焦点，键盘不会先收再弹（闪一下）
+    function startLong(){
+      longFired=false;moved=false;
+      timer=setTimeout(function(){
+        if(moved)return;
+        longFired=true;
+        if(canMention){var name=el.getAttribute('data-uname')||'';if(name)mentionWho(name);}
+        else openProfileOf();
+      },520);
+    }
+    function cancelLong(){if(timer){clearTimeout(timer);timer=null;}}
+    // 按下不抢输入框焦点，键盘不闪
     el.addEventListener('mousedown',function(ev){ev.preventDefault();});
     el.addEventListener('touchstart',function(ev){
+      el._touching=true;
+      var t=ev.touches&&ev.touches[0];st=t?{x:t.clientX,y:t.clientY}:null;
+      startLong();
+    },{passive:true});
+    el.addEventListener('touchmove',function(ev){
       var t=ev.touches&&ev.touches[0];
-      st=t?{x:t.clientX,y:t.clientY}:null;
+      if(st&&t&&(Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10)){moved=true;cancelLong();}
     },{passive:true});
     el.addEventListener('touchend',function(ev){
-      var t=ev.changedTouches&&ev.changedTouches[0];
-      if(st&&t&&(Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10))return;  // 在滑动，不算点
+      cancelLong();
       if(ev.cancelable)ev.preventDefault();
       ev.stopPropagation();
-      lastTouch=Date.now();
-      hit();
+      if(moved||longFired)return;
+      openProfileOf();
     },{passive:false});
-    el.addEventListener('click',function(ev){
-      ev.stopPropagation();
-      if(Date.now()-lastTouch<600)return;   // 手机上的这次点击已由 touchend 处理
-      hit();
+    el.addEventListener('touchcancel',function(){cancelLong();});
+    // 桌面端（无 touch）：mousedown 起长按计时，mouseup 短按进主页
+    el.addEventListener('mousedown',function(){
+      if(el._touching)return;
+      startLong();
     });
+    el.addEventListener('mouseup',function(){
+      if(el._touching){el._touching=false;return;}
+      cancelLong();
+      if(!longFired&&!moved)openProfileOf();
+    });
+    el.addEventListener('mouseleave',function(){cancelLong();});
+    el.addEventListener('click',function(ev){ev.stopPropagation();});
   }
   // 只有管理员（钱）能 @所有人；别人双击管理员头像只是 @钱
   function canAtAll(name){return name==='钱';}
@@ -2033,6 +2149,79 @@
     };
   }
   function closeRoom(){curPeer=null;msgList=[];clearQuote();stopRealtime();try{localStorage.removeItem('cg3z_last_room');}catch(e){}switchTab('chat');}
+
+  // ---------- 个人主页 ----------
+  var profileName=null;
+  function showProfile(name){
+    if(!name)return;
+    var u=readUser();
+    loadUsers().then(function(){loadSettings();renderProfile(name);});
+    profileName=name;
+    $('topTitle').textContent='个人主页';
+    $('topAction').hidden=true;
+    setBack(function(){switchTab(u&&u.name===name?'me':'contacts');});
+    $('backBtn').hidden=false;
+    showPanel('profile');
+  }
+  function renderProfile(name){
+    var u=readUser();var m=usersMap[name]||{};
+    var me=u&&u.name===name;
+    var sig=m.signature||'';
+    var on=isOnline(name);
+    var uid=uidMap[name];
+    var remark=remarkMap[name]||'';
+    var adm=m.is_admin?'<span class="tag">管理员</span>':'';
+    var avatarInner=m.avatar?('<img src="'+esc(m.avatar)+'" alt="">'):esc(dispName(name).slice(0,1));
+    var box=$('profileBox');
+    box.innerHTML=
+      '<div class="pf-hero"></div>'+
+      '<div class="pf-card">'+
+        '<div class="pf-avatar" id="pfAv">'+avatarInner+'</div>'+
+        '<div class="pf-name">'+esc(dispName(name))+adm+'</div>'+
+        (uid!=null?('<div class="pf-uid">UID '+esc(uid)+'</div>'):'')+
+        '<div class="pf-online"><span data-online="'+esc(name)+'" style="color:'+(on?'#2b5c8f':'#9aa0a6')+'">'+(on?'在线':'离线')+'</span></div>'+
+        '<div class="pf-sig'+(sig?'':' none')+'">'+(sig?esc(sig):'暂无个性签名')+'</div>'+
+        (me?'':('<div class="pf-acts"><button class="pf-msg" id="pfMsg">发消息</button><button class="pf-remark" id="pfRemark">'+(remark?'改备注':'设备注')+'</button></div>'))+
+      '</div>'+
+      '<div class="pf-sec"><div class="sec-hd">详细资料</div>'+
+        '<div class="pf-row" id="pfMoments"><span class="pf-l">TA 的朋友圈</span><span class="pf-r">查看动态与互动</span><span class="arrow">›</span></div>'+
+        '<div class="pf-row"><span class="pf-l">用户名</span><span class="pf-r">'+esc(name)+'</span></div>'+
+        '<div class="pf-row"><span class="pf-l">个性签名</span><span class="pf-r">'+(sig?esc(sig):'暂无个性签名')+'</span></div>'+
+      '</div>'+
+      '<div style="height:24px"></div>';
+    if(me)$('pfAv').onclick=function(){switchTab('me');};
+    if(!me){
+      $('pfMsg').onclick=function(){openRoom(name);};
+      $('pfRemark').onclick=function(){openSetRemark(name);};
+    }
+    $('pfMoments').onclick=function(){openProfileMoments(name);};
+  }
+  // 看某个人的朋友圈：复用朋友圈面板，过滤 author
+  function openProfileMoments(name){
+    // 用全局过滤变量，让 loadMoments 只渲染这个人的动态
+    momentFilter=name;
+    $('topTitle').textContent=dispName(name)+'的朋友圈';
+    setBack(function(){momentFilter=null;showProfile(name);});
+    $('backBtn').hidden=false;
+    showPanel('moments');
+    lastMomFetch=0;loadMoments(true);
+  }
+  // 改备注弹窗
+  function openSetRemark(name){
+    var cur=remarkMap[name]||'';
+    openSheet('<h3>'+(cur?'修改备注':'设置备注')+'</h3>'+
+      '<div class="fld"><label>备注名（留空则取消备注）</label><input id="rmText" maxlength="30" value="'+esc(cur)+'" placeholder="给 TA 起个只有自己能看到的名字"></div>'+
+      '<div class="err" id="rmErr"></div><button class="ok" id="rmOk">保存</button><button class="cancel" id="rmCancel">取消</button>');
+    $('rmCancel').onclick=closeSheet;
+    $('rmOk').onclick=function(){
+      var text=$('rmText').value.trim();$('rmErr').textContent='';
+      var btn=$('rmOk');btn.disabled=true;btn.textContent='保存中…';
+      saveRemark(name,text).then(function(){
+        closeSheet();toast(text?('备注已设为 '+text):'已取消备注');
+        renderProfile(name);refreshCurrentTab();
+      }).catch(function(e){$('rmErr').textContent='保存失败：'+e.message;btn.disabled=false;btn.textContent='保存';});
+    };
+  }
   function pushMsg(row){
     if(!row)return;
     for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(row.id))return;}
@@ -2470,14 +2659,19 @@
       var list=(rows||[]).filter(function(x){return x.nickname!==u.name;});
       var next;
       if(!list.length)next='<div class="page-hd">全部同学</div><div class="state">还没有同学注册</div>';
-      else next='<div class="page-hd">全部同学 · 共 '+list.length+' 人（点击聊天）</div><div class="list">'+
+      else next='<div class="page-hd">全部同学 · 共 '+list.length+' 人（点头像看主页·点行聊天）</div><div class="list">'+
         list.map(function(x){var ad=x.is_admin?'<span class="tag">管理</span>':'';
-          return '<div class="row" data-peer="'+esc(x.nickname)+'">'+avatarHtml(x.nickname,44)+'<div class="row-main"><div class="row-name">'+esc(x.nickname)+ad+'</div><div class="row-sub">点击发送私聊</div></div></div>';
+          var on=isOnline(x.nickname);
+          return '<div class="row" data-peer="'+esc(x.nickname)+'">'+avatarHtml(x.nickname,44)+'<div class="row-main"><div class="row-name">'+esc(dispName(x.nickname))+ad+'</div><div class="row-sub">点击发送私聊</div></div><span class="online-txt" data-online="'+esc(x.nickname)+'" style="font-size:13px;color:'+(on?'#2b5c8f':'#9aa0a6')+'">'+(on?'在线':'离线')+'</span></div>';
         }).join('')+'</div>';
       box.setAttribute('data-ready','1');
       if(next===box.innerHTML)return;
       box.innerHTML=next;
       if(panel)panel.scrollTop=keep;
+      // 头像单独绑定：点头像进主页（阻止冒泡，不让整行的"进聊天"触发）
+      Array.prototype.forEach.call(box.querySelectorAll('.avatar[data-uname]'),function(el){
+        if(el._bd)return;el._bd=1;bindAvatarTap(el);
+      });
       var els=box.querySelectorAll('.row[data-peer]');
       for(var i=0;i<els.length;i++){(function(el){el.onclick=function(){openRoom(el.getAttribute('data-peer'));};})(els[i]);}
     }).catch(function(){
@@ -2523,11 +2717,19 @@
       var name=$('lgName').value.trim(),pwd=$('lgPwd').value;$('lgErr').textContent='';
       if(!name||!pwd){$('lgErr').textContent='请输入帐号和密码';return;}
       hashPwd(pwd).then(function(h){
+        // 先按昵称查；查不到再当 UID 反查（app_settings.uid_昵称 = 输入值）
         return sb('users?nickname='+eq(name)+'&select=id,nickname,password_hash').then(function(rows){
-          var u=rows&&rows[0];
+          if(rows&&rows[0])return rows[0];
+          return loadSettings(true).then(function(){
+            var hit=null;
+            for(var nick in uidMap){if(uidMap[nick]===name){hit=nick;break;}}
+            if(!hit)return null;
+            return sb('users?nickname='+eq(hit)+'&select=id,nickname,password_hash').then(function(r){return r&&r[0];});
+          });
+        }).then(function(u){
           if(!u){$('lgErr').textContent='帐号不存在';return;}
           if(u.password_hash!==h)$('lgErr').textContent='密码不对，再试一次';
-          else{saveUser({name:u.nickname,hash:h,id:u.id});closeSheet();toast('欢迎回来，'+u.nickname+'！');resetPanels();loadUsers(true).then(function(){refreshCurrentTab();});if(typeof initCallInbox==='function')initCallInbox();}
+          else{saveUser({name:u.nickname,hash:h,id:u.id});closeSheet();toast('欢迎回来，'+u.nickname+'！');resetPanels();loadUsers(true).then(function(){refreshCurrentTab();});if(typeof initCallInbox==='function')initCallInbox();if(typeof initPresence==='function')initPresence();}
         });
       }).catch(function(e){$('lgErr').textContent='登录失败：'+e.message;});
     };
@@ -2562,6 +2764,51 @@
         if(!nh)return;return sb('users?id='+eq(u.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({password_hash:nh})}).then(function(){return nh;});
       }).then(function(nh){if(!nh)return;u.hash=nh;saveUser(u);closeSheet();toast('密码已修改');})
       .catch(function(e){$('pwErr').textContent='修改失败：'+e.message;});
+    };
+  }
+  // 修改个性签名（users.signature，≤50字）
+  function openSignature(){
+    var u=readUser();if(!u){loginWall($('meBox'),'修改签名');return;}
+    var cur=(usersMap[u.name]&&usersMap[u.name].signature)||'';
+    openSheet('<h3>修改个性签名</h3><div class="fld"><label>签名（50 字以内）</label><textarea id="sgText" maxlength="50" rows="3" placeholder="写点什么介绍自己…">'+esc(cur)+'</textarea></div>'+
+      '<div class="err" id="sgErr"></div><button class="ok" id="sgOk">保存</button><button class="cancel" id="sgCancel">取消</button>');
+    $('sgCancel').onclick=closeSheet;
+    $('sgOk').onclick=function(){
+      var text=$('sgText').value.trim();$('sgErr').textContent='';
+      if(text.length>50){$('sgErr').textContent='签名不能超过 50 字';return;}
+      var btn=$('sgOk');btn.disabled=true;btn.textContent='保存中…';
+      sb('users?id='+eq(u.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({signature:text})}).then(function(){
+        usersMap[u.name]=usersMap[u.name]||{};usersMap[u.name].signature=text;
+        closeSheet();toast('签名已更新');renderMe();if(profileName)renderProfile(profileName);
+      }).catch(function(e){$('sgErr').textContent='保存失败：'+e.message;btn.disabled=false;btn.textContent='保存';});
+    };
+  }
+  // 修改 UID（app_settings.uid_昵称，≤13位、全局唯一、可随时改）
+  function openUid(){
+    var u=readUser();if(!u){loginWall($('meBox'),'修改UID');return;}
+    var cur=uidMap[u.name]||'';
+    openSheet('<h3>修改 UID</h3><div class="fld"><label>UID（13 位以内，只能用数字/字母）</label><input id="uidText" maxlength="13" value="'+esc(cur)+'" placeholder="例如 10086"></div>'+
+      '<div class="err" id="uidErr"></div><button class="ok" id="uidOk">保存</button><button class="cancel" id="uidCancel">取消</button>');
+    $('uidCancel').onclick=closeSheet;
+    $('uidOk').onclick=function(){
+      var val=$('uidText').value.trim();$('uidErr').textContent='';
+      if(!val){$('uidErr').textContent='UID 不能为空';return;}
+      if(val.length>13){$('uidErr').textContent='UID 不能超过 13 位';return;}
+      if(!/^[A-Za-z0-9]+$/.test(val)){$('uidErr').textContent='UID 只能用数字或字母';return;}
+      if(val===cur){closeSheet();return;}
+      var btn=$('uidOk');btn.disabled=true;btn.textContent='检查中…';
+      // 查全部 uid 配置，判断是否被别人占用
+      sb('app_settings?select=key,value&key=like.uid_%25&limit=1000').then(function(rows){
+        var used=false;
+        (rows||[]).forEach(function(r){if(r.value===val&&r.key!==('uid_'+u.name))used=true;});
+        if(used){$('uidErr').textContent='该UID已被使用';btn.disabled=false;btn.textContent='保存';return null;}
+        return sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+          body:JSON.stringify({key:'uid_'+u.name,value:val,updated_at:new Date().toISOString()})});
+      }).then(function(r){
+        if(r===null)return;
+        uidMap[u.name]=val;cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap},u.name);
+        closeSheet();toast('UID 已修改为 '+val);renderMe();if(profileName)renderProfile(profileName);
+      }).catch(function(e){$('uidErr').textContent='保存失败：'+e.message;btn.disabled=false;btn.textContent='保存';});
     };
   }
   function openAvatar(){
@@ -2927,14 +3174,17 @@
       return;
     }
     var info=usersMap[u.name];
-    var sig=u.name+'|'+((info&&info.avatar)||'')+'|'+(isAdmin(u.name)?1:0);
+    var myUid=uidMap[u.name],mySig=(info&&info.signature)||'';
+    var sig=u.name+'|'+((info&&info.avatar)||'')+'|'+(isAdmin(u.name)?1:0)+'|'+myUid+'|'+mySig;
     if(meSig===sig&&box.getAttribute('data-ready')==='1')return;   // 内容没变，一个节点都不动
     var adm=isAdmin(u.name)?'<span class="tag">管理员</span>':'';
     box.innerHTML='<div class="me-top" style="background:#fff;margin-top:12px;padding:20px 16px;display:flex;align-items:center;border-bottom:1px solid #e2e2e2">'+
-      avatarHtml(u.name,60)+'<div><div style="font-size:19px;font-weight:700">'+esc(u.name)+adm+'</div><div style="font-size:12px;color:#888;margin-top:4px">2025级三班 · 已登录</div></div></div>'+
+      avatarHtml(u.name,60)+'<div><div style="font-size:19px;font-weight:700">'+esc(u.name)+adm+'</div><div style="font-size:12px;color:#888;margin-top:4px">UID '+(myUid!=null?esc(myUid):'—')+' · 已登录</div></div></div>'+
       '<div class="page-hd">设置</div><div class="list">'+
       '<div class="row" id="mAvatar"><div class="row-main"><div class="row-name">修改头像</div></div><span class="arrow">›</span></div>'+
       '<div class="row" id="mRename"><div class="row-main"><div class="row-name">修改昵称</div></div><span class="arrow">›</span></div>'+
+      '<div class="row" id="mSignature"><div class="row-main"><div class="row-name">修改签名</div><div class="row-sub">'+(mySig?esc(mySig):'暂无个性签名')+'</div></div><span class="arrow">›</span></div>'+
+      '<div class="row" id="mUid"><div class="row-main"><div class="row-name">修改UID</div><div class="row-sub">当前 UID：'+(myUid!=null?esc(myUid):'未设置')+'</div></div><span class="arrow">›</span></div>'+
       '<div class="row" id="mPass"><div class="row-main"><div class="row-name">修改密码</div></div><span class="arrow">›</span></div>'+
       (u.name==='钱'?'<div class="row" id="mCover"><div class="row-main"><div class="row-name">朋友圈背景图</div></div><span class="arrow">›</span></div>':'')+
       (u.name==='钱'?'<div class="row" id="mTrash"><div class="row-main"><div class="row-name">存储清理</div><div class="row-sub">清理没人用的文件</div></div><span class="arrow">›</span></div>':'')+
@@ -2945,6 +3195,7 @@
       '<div class="row" id="mLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div></div>';
     meSig=sig;box.setAttribute('data-ready','1');
     $('mAvatar').onclick=openAvatar;$('mRename').onclick=openRename;$('mPass').onclick=openPass;
+    $('mSignature').onclick=openSignature;$('mUid').onclick=openUid;
     if($('mCover'))$('mCover').onclick=openCover;
     if($('mTrash'))$('mTrash').onclick=openTrash;
     if($('mAcc'))$('mAcc').onclick=openAccounts;
@@ -2972,7 +3223,7 @@
   // ---------- 切页 ----------
   var backAction=null;
   function setBack(fn){backAction=fn||null;$('backBtn').hidden=!fn;}
-  function showPanel(name){['moments','chat','room','contacts','me','mypost'].forEach(function(t){var el=$('p-'+t);if(el)el.hidden=(t!==name);});}
+  function showPanel(name){['moments','chat','room','contacts','me','mypost','profile'].forEach(function(t){var el=$('p-'+t);if(el)el.hidden=(t!==name);});}
   function openMyPosts(){
     var u=readUser();if(!u){openLogin();return;}
     stopRealtime();
@@ -2989,8 +3240,8 @@
     showPanel(name);setBack(null);$('topAction').hidden=true;
     stopRealtime();
     if(titles[name])$('topTitle').textContent=titles[name];
-    if(name==='moments'){var ta=$('topAction');ta.textContent='＋';ta.hidden=false;ta.onclick=openCompose;}
-    if(name==='moments')loadMoments();if(name==='chat')loadChatList();if(name==='contacts')loadContacts();if(name==='me')renderMe();
+    if(name==='moments'){momentFilter=null;var ta=$('topAction');ta.textContent='＋';ta.hidden=false;ta.onclick=openCompose;}
+    if(name==='moments'){lastMomFetch=0;loadMoments();}if(name==='chat')loadChatList();if(name==='contacts')loadContacts();if(name==='me')renderMe();
   }
   var tabs=document.querySelectorAll('.tab');
   for(var i=0;i<tabs.length;i++){(function(b){b.addEventListener('click',function(){switchTab(b.getAttribute('data-tab'));});})(tabs[i]);}
@@ -3366,10 +3617,20 @@
   }
   // 登录后调用：openLogin 成功分支里会调 initCallInbox
 
-  // 启动只做必要的事，让首屏尽快出来：不再开机取封面、不再开机订阅通话频道
-  switchTab('chat');   // 每次打开都停在「消息」，不自动钻进上次的群
-  // 通话收件订阅延后到空闲时再做，且不阻塞首屏渲染（来电照样能收到，只是晚一两秒挂上）
-  setTimeout(function(){ if(readUser()) initCallInbox(); }, 1500);
+  // 启动只做必要的事，让首屏尽快出来
+  seedSettingsLocal();          // 先用本地缓存的备注/UID 秒渲染，不阻塞
+  switchTab('chat');            // 每次打开都停在「消息」，不自动钻进上次的群
+  // 空闲时再做：刷新备注/UID、订阅通话、挂上在线状态（都不阻塞首屏）
+  setTimeout(function(){
+    if(!readUser())return;
+    loadSettings().then(function(){refreshCurrentTab();});
+    initCallInbox();
+    initPresence();
+  }, 1500);
+  // 回到前台时重新挂在线状态（长连接可能被系统断过）
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden&&readUser()&&typeof initPresence==='function')initPresence();
+  });
 })();
 </script>
 </body>

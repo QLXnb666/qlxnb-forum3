@@ -115,11 +115,20 @@
     sb('users?select=nickname&nickname='+eq(name)).then(function(rows){
       if(rows&&rows.length){$('err').textContent='这个昵称已经有人用了，换一个吧';btn.disabled=false;btn.textContent='注册';return;}
       var hash=sha256js(p1);
-      return sb('users',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},
-        body:JSON.stringify({nickname:name,password_hash:hash,signature:'',created_at:new Date().toISOString()})
-      }).then(function(rs){
-        try{localStorage.setItem(KEY_USER,JSON.stringify({name:name,hash:hash,id:rs&&rs[0]?rs[0].id:''}));}catch(e){}
-        success(name);
+      // 分配 UID：按现有 uid_ 配置数量 +1（钱=0，之后依次递增）
+      return sb('app_settings?select=key&key=like.uid_%25&limit=1000').then(function(cfgs){
+        var nextUid=(cfgs?cfgs.length:0);
+        return sb('users',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},
+          body:JSON.stringify({nickname:name,password_hash:hash,signature:'',created_at:new Date().toISOString()})
+        }).then(function(rs){
+          // 写入该账号的 UID（失败也不影响注册本身）
+          return sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+            body:JSON.stringify({key:'uid_'+name,value:String(nextUid),updated_at:new Date().toISOString()})
+          }).catch(function(){}).then(function(){
+            try{localStorage.setItem(KEY_USER,JSON.stringify({name:name,hash:hash,id:rs&&rs[0]?rs[0].id:''}));}catch(e){}
+            success(name);
+          });
+        });
       });
     }).catch(function(e){
       $('err').textContent='注册失败：'+(e.message||'请稍后重试');
