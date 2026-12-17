@@ -520,11 +520,23 @@
   var KEY_CONVS='cg3z_convs_cache';     // 会话列表本地缓存（启动秒开、省流量）
   var KEY_USERS='cg3z_users_cache';     // 用户名单本地缓存
   // 备注/UID/在线：remarkMap[我][对方]=备注文字；uidMap[昵称]=UID；onlineSet=当前在线昵称集合
-  var remarkMap={}, uidMap={}, onlineSet={}, settingsLoaded=false;
-  function dispName(real){return remarkMap[real]||real;}   // 显示名：有备注就显示备注
+  var remarkMap={}, uidMap={}, aliasMap={}, onlineSet={}, settingsLoaded=false;
+  // 改名映射：alias_旧昵称=新昵称。消息里存的是发送当时的昵称，改名后靠它解析到当前昵称
+  function curName(real){
+    var seen={},cur=real||'',guard=0;
+    while(aliasMap[cur]&&!seen[cur]&&guard++<16){seen[cur]=1;cur=aliasMap[cur];}
+    return cur;
+  }
+  function normalizeAliases(){
+    // 把备注/UID 的 key 顺着改名链迁到当前昵称：改名后备注不丢、UID 还在
+    function migrate(map){var out={},k;for(k in map){out[curName(k)]=map[k];}return out;}
+    remarkMap=migrate(remarkMap);uidMap=migrate(uidMap);
+  }
+  function dispName(real){var c=curName(real);return remarkMap[c]||remarkMap[real]||c;}  // 显示名：备注优先，否则当前昵称
   function realOf(disp){                                   // 显示名反查真昵称（@/进主页用）
     if(usersMap[disp])return disp;
-    for(var k in remarkMap){if(remarkMap[k]===disp&&usersMap[k])return k;}
+    for(var k in remarkMap){if(remarkMap[k]===disp&&usersMap[curName(k)])return curName(k);}
+    if(usersMap[curName(disp)])return curName(disp);
     return disp;
   }
   // 带时间戳的本地缓存：写入 {t:时间戳, d:数据}，读取时校验年龄和账号
@@ -1015,39 +1027,50 @@
   }
   function isAdmin(name){return !!(usersMap[name]&&usersMap[name].is_admin);}
   // ---------- 设置：备注 / UID（存在 app_settings，key=rm_我_对方 / uid_昵称）----------
+  function applySettingsRows(rows,u){
+    remarkMap={};uidMap={};aliasMap={};
+    rows=rows||[];
+    // 第一遍先把改名链读全，第二遍解析备注时才好按链归一
+    rows.forEach(function(r){
+      var k=r.key||'',v=r.value||'';
+      if(k.indexOf('uid_')===0)uidMap[k.slice(4)]=v;                 // uid_昵称
+      else if(k.indexOf('alias_')===0)aliasMap[k.slice(6)]=v;        // alias_旧昵称=新昵称（改名链）
+    });
+    rows.forEach(function(r){
+      var k=r.key||'',v=r.value||'';
+      if(k.indexOf('rm_')===0&&u){                                  // rm_我|对方
+        var rest=k.slice(3),bar=rest.indexOf('|');
+        if(bar<0)return;
+        var owner=rest.slice(0,bar),target=rest.slice(bar+1);
+        if(curName(owner)===u.name)remarkMap[target]=v;              // 「我」改名后，旧 key 仍归到我名下
+      }
+    });
+    normalizeAliases();
+    cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap,alias:aliasMap},u?u.name:'');
+  }
   function loadSettings(force){
+    // 缓存优先：任何情况下先把本地缓存摊开，界面立刻有名字，不等网络
+    if(!settingsLoaded)seedSettingsLocal();
     if(settingsLoaded&&!force)return Promise.resolve();
     settingsLoaded=true;
     var u=readUser();
     return sb('app_settings?select=key,value&limit=1000').then(function(rows){
-      remarkMap={};uidMap={};
-      (rows||[]).forEach(function(r){
-        var k=r.key||'',v=r.value||'';
-        if(k.indexOf('uid_')===0)uidMap[k.slice(4)]=v;                 // uid_昵称
-        else if(k.indexOf('rm_')===0&&u){                             // rm_我|对方
-          var rest=k.slice(3),me=(u.name+'|');
-          if(rest.indexOf(me)===0){remarkMap[rest.slice(me.length)]=v;}
-        }
-      });
-      // 落本地缓存：离线也能显示备注/UID
-      cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap},u?u.name:'');
+      applySettingsRows(rows,u);   // 服务器数据覆盖缓存，并顺带修正改名链
       return rows;
     }).catch(function(){
-      var c=cacheGet('cg3z_settings',0,u?u.name:'');
-      if(c){remarkMap=c.rm||{};uidMap=c.uid||{};}
-      settingsLoaded=false;
+      settingsLoaded=false;        // 网络失败就继续用刚摊开的缓存，不清空
     });
   }
   function seedSettingsLocal(){
     var u=readUser();var c=cacheGet('cg3z_settings',0,u?u.name:'');
-    if(c){remarkMap=c.rm||{};uidMap=c.uid||{};}
+    if(c){remarkMap=c.rm||{};uidMap=c.uid||{};aliasMap=c.alias||{};normalizeAliases();}
   }
   // 写备注：只改我自己的那条
   function saveRemark(target,text){
     var u=readUser();if(!u)return Promise.reject(new Error('未登录'));
     var key='rm_'+u.name+'|'+target;
     if(text)remarkMap[target]=text;else delete remarkMap[target];
-    cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap},u.name);
+    cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap,alias:aliasMap},u.name);
     return sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
       body:JSON.stringify({key:key,value:text,updated_at:new Date().toISOString()})});
   }
@@ -1068,6 +1091,38 @@
         if(status==='SUBSCRIBED')presChannel.track({user:u.name});
       });
     }catch(e){}
+  }
+  // ---------- 昵称改名实时同步（走 broadcast 频道，app_settings 无实时复制）----------
+  var aliasChan=null;
+  function ensureAliasChannel(){
+    if(aliasChan)return aliasChan;
+    var u=readUser();if(!u||!window.supabase||!window.supabase.createClient)return null;
+    try{
+      if(!rtClient)rtClient=window.supabase.createClient(SUPA,KEY,{auth:{persistSession:false}});
+      aliasChan=rtClient.channel('alias-sync-all');   // 全员常驻，靠 payload 判断
+      aliasChan.on('broadcast',{event:'renamed'},function(p){
+        var d=p.payload||{},old=d.old,nn=d.nn;
+        if(!old||!nn||old===nn)return;
+        if(aliasMap[old]===nn)return;                // 本地已是最新，忽略
+        aliasMap[old]=nn;normalizeAliases();
+        var me=readUser();
+        cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap,alias:aliasMap},me?me.name:'');
+        refreshAliasUI();
+      });
+      aliasChan.subscribe();
+    }catch(e){aliasChan=null;}
+    return aliasChan;
+  }
+  function broadcastAlias(oldName,newName){
+    var ch=ensureAliasChannel();if(!ch)return;
+    try{ch.send({type:'broadcast',event:'renamed',payload:{old:oldName,new:newName}});}catch(e){}
+  }
+  // 收到改名广播后：只更新名字文字，不重建整页（主页/会话/通讯录/聊天标题）
+  function refreshAliasUI(){
+    if(profileName)renderProfile(profileName);
+    if(curPeer&&curPeer!==RECV_GROUP)$('topTitle').textContent=dispName(curPeer);
+    if(msgList.length)renderMsgs('keep');
+    refreshCurrentTab();
   }
   function isOnline(name){return !!onlineSet[name];}
   function refreshOnlineUI(){
@@ -1791,7 +1846,7 @@
     var s=esc(txt==null?'':txt);
     // @昵称 只有对应账号真实存在时才标成主题蓝；手打的、或用户已被删除的，保持普通文字
     s=s.replace(/(^|[^A-Za-z0-9._\/-])@([^\s\u00a0\u3000@&<>，。！？、；：,.:;!?]{1,20})/g,function(all,pre,name){
-      if(name==='所有人'||usersMap[name])return pre+'<span class="mention">@'+name+'</span>';
+      if(name==='所有人'||usersMap[name]||usersMap[curName(name)])return pre+'<span class="mention">@'+name+'</span>';
       return all;
     });
     return linkify(s);
@@ -1974,6 +2029,7 @@
   function mentionWho(name){
     if(curPeer!==RECV_GROUP)return;          // 只有群聊能艾特，私聊双击头像没反应
     var u=readUser();if(!u)return;
+    name=curName(name);                      // @ 用当前真昵称，不用改名前的旧名
     if(name!==u.name){insertMention(name);return;}
     if(!canAtAll(u.name)){toast('只有管理员可以 @所有人');return;}
     insertMention('所有人');
@@ -2154,6 +2210,7 @@
   var profileName=null;
   function showProfile(name){
     if(!name)return;
+    name=curName(name);   // 旧昵称统一解析到当前昵称，主页取资料/UID/在线状态都用当前名
     var u=readUser();
     loadUsers().then(function(){loadSettings();renderProfile(name);});
     profileName=name;
@@ -2185,7 +2242,7 @@
       '</div>'+
       '<div class="pf-sec"><div class="sec-hd">详细资料</div>'+
         '<div class="pf-row" id="pfMoments"><span class="pf-l">TA 的朋友圈</span><span class="pf-r">查看动态与互动</span><span class="arrow">›</span></div>'+
-        '<div class="pf-row"><span class="pf-l">用户名</span><span class="pf-r">'+esc(name)+'</span></div>'+
+        '<div class="pf-row"><span class="pf-l">用户名</span><span class="pf-r">'+esc(curName(name))+'</span></div>'+
         '<div class="pf-row"><span class="pf-l">个性签名</span><span class="pf-r">'+(sig?esc(sig):'暂无个性签名')+'</span></div>'+
       '</div>'+
       '<div style="height:24px"></div>';
@@ -2729,7 +2786,7 @@
         }).then(function(u){
           if(!u){$('lgErr').textContent='帐号不存在';return;}
           if(u.password_hash!==h)$('lgErr').textContent='密码不对，再试一次';
-          else{saveUser({name:u.nickname,hash:h,id:u.id});closeSheet();toast('欢迎回来，'+u.nickname+'！');resetPanels();loadUsers(true).then(function(){refreshCurrentTab();});if(typeof initCallInbox==='function')initCallInbox();if(typeof initPresence==='function')initPresence();}
+          else{saveUser({name:u.nickname,hash:h,id:u.id});closeSheet();toast('欢迎回来，'+u.nickname+'！');resetPanels();loadSettings(true).then(function(){loadUsers(true).then(function(){refreshCurrentTab();});});if(typeof initCallInbox==='function')initCallInbox();if(typeof initPresence==='function')initPresence();if(typeof ensureAliasChannel==='function')ensureAliasChannel();}
         });
       }).catch(function(e){$('lgErr').textContent='登录失败：'+e.message;});
     };
@@ -2743,7 +2800,23 @@
       sb('users?nickname='+eq(nn)+'&select=nickname').then(function(rows){
         if(rows&&rows.length&&rows[0].nickname!==u.name){$('rnErr').textContent='这个昵称已经有人用了';return null;}
         return sb('users?id='+eq(u.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({nickname:nn})}).then(function(){return 1;});
-      }).then(function(ok){if(ok!==1)return;var old=u.name;u.name=nn;saveUser(u);if(usersMap[old]){usersMap[nn]=usersMap[old];delete usersMap[old];}closeSheet();toast('昵称已修改为 '+nn);resetPanels();refreshCurrentTab();})
+      }).then(function(ok){
+        if(ok!==1)return;
+        var old=u.name;
+        // 记下改名链：服务器只存一条 alias_旧名=新名，所有人加载时据此把旧昵称显示成新昵称
+        // 备注 key 里的「我」、UID key 里的旧名，都在 applySettingsRows/normalizeAliases 里按链自动归一，无需逐条迁库
+        aliasMap[old]=nn;normalizeAliases();
+        var save=sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+          body:JSON.stringify({key:'alias_'+old,value:nn,updated_at:new Date().toISOString()})}).catch(function(){});
+        cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap,alias:aliasMap},nn);
+        u.name=nn;saveUser(u);
+        if(usersMap[old]){usersMap[nn]=usersMap[old];delete usersMap[old];}
+        return save;
+      }).then(function(){
+        closeSheet();toast('昵称已修改为 '+nn);resetPanels();refreshCurrentTab();
+        // 通知所有在线端：旧昵称现在叫新昵称，界面瞬间更新
+        broadcastAlias(old,nn);
+      })
       .catch(function(e){$('rnErr').textContent='修改失败：'+e.message;});
     };
   }
@@ -2807,7 +2880,7 @@
           body:JSON.stringify({key:'uid_'+u.name,value:val,updated_at:new Date().toISOString()})}).then(function(){return true;});
       }).then(function(ok){
         if(ok!==true)return;   // 被占用时上面已提示，这里不动作
-        uidMap[u.name]=val;cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap},u.name);
+        uidMap[u.name]=val;cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap,alias:aliasMap},u.name);
         closeSheet();toast('UID 已修改为 '+val);renderMe();if(profileName)renderProfile(profileName);
       }).catch(function(e){$('uidErr').textContent='保存失败：'+e.message;btn.disabled=false;btn.textContent='保存';});
     };
@@ -3627,6 +3700,7 @@
     loadSettings().then(function(){refreshCurrentTab();});
     initCallInbox();
     initPresence();
+    ensureAliasChannel();   // 常驻订阅改名广播，别人改名时界面瞬间更新
   }, 1500);
   // 回到前台时重新挂在线状态（长连接可能被系统断过）
   document.addEventListener('visibilitychange',function(){
