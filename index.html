@@ -1024,9 +1024,9 @@
       (rows||[]).forEach(function(r){
         var k=r.key||'',v=r.value||'';
         if(k.indexOf('uid_')===0)uidMap[k.slice(4)]=v;                 // uid_昵称
-        else if(k.indexOf('rm_')===0&&u){                             // rm_我_对方
-          var rest=k.slice(3),me=(u.name+'|'),idx=rest.indexOf('|');
-          if(idx===rest.indexOf(me)&&idx===0){remarkMap[rest.slice(idx+me.length)]=v;}
+        else if(k.indexOf('rm_')===0&&u){                             // rm_我|对方
+          var rest=k.slice(3),me=(u.name+'|');
+          if(rest.indexOf(me)===0){remarkMap[rest.slice(me.length)]=v;}
         }
       });
       // 落本地缓存：离线也能显示备注/UID
