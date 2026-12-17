@@ -2801,11 +2801,12 @@
       sb('app_settings?select=key,value&key=like.uid_%25&limit=1000').then(function(rows){
         var used=false;
         (rows||[]).forEach(function(r){if(r.value===val&&r.key!==('uid_'+u.name))used=true;});
-        if(used){$('uidErr').textContent='该UID已被使用';btn.disabled=false;btn.textContent='保存';return null;}
+        if(used){$('uidErr').textContent='该UID已被使用';btn.disabled=false;btn.textContent='保存';return false;}
+        // return=minimal 保存成功时响应体为空、sb() 返回 null，这里统一转成 true，避免和上面"占用"的 null 混淆导致卡在"检查中"
         return sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
-          body:JSON.stringify({key:'uid_'+u.name,value:val,updated_at:new Date().toISOString()})});
-      }).then(function(r){
-        if(r===null)return;
+          body:JSON.stringify({key:'uid_'+u.name,value:val,updated_at:new Date().toISOString()})}).then(function(){return true;});
+      }).then(function(ok){
+        if(ok!==true)return;   // 被占用时上面已提示，这里不动作
         uidMap[u.name]=val;cacheSet('cg3z_settings',{rm:remarkMap,uid:uidMap},u.name);
         closeSheet();toast('UID 已修改为 '+val);renderMe();if(profileName)renderProfile(profileName);
       }).catch(function(e){$('uidErr').textContent='保存失败：'+e.message;btn.disabled=false;btn.textContent='保存';});
