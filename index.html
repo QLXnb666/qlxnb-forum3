@@ -1579,7 +1579,7 @@
     if(peer===RECV_GROUP)return;   // 官方群永不可删除：双保险
     var nm=dispName(peer);
     openSheet('<h3>删除该聊天</h3>'+
-      '<div style="font-size:14px;color:#666;line-height:1.6;margin:-2px 0 16px">将「'+esc(nm)+'」从消息列表移除。<br>不会删除聊天记录、不影响对方；对方再发消息时会自动回到列表。</div>'+
+      '<div style="font-size:14px;color:#666;line-height:1.6;margin:-2px 0 16px">删除与「'+esc(nm)+'」的聊天？</div>'+
       '<div class="ask-row"><button class="cancel" id="dcCancel">取消</button><button class="ok btn-del-chat" id="dcOk">删除</button></div>','ask');
     $('dcCancel').onclick=closeSheet;
     $('dcOk').onclick=function(){
