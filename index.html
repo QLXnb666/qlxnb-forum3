@@ -326,6 +326,8 @@
   .cv-pick:active{opacity:.7;}
   .sheet .ok{width:100%;background:#2b5c8f;color:#fff;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:4px;}
   .sheet .cancel{width:100%;background:#f0f0f0;color:#555;border:0;border-radius:7px;padding:11px;font-size:15px;margin-top:8px;}
+  .sheet .btn-del-chat{background:#e64545;color:#fff;}
+  .sheet .btn-del-chat:active{background:#c83636;}
   .acc-row{display:flex;align-items:center;padding:10px 2px;border-bottom:1px solid #e2e2e2;}
   .acc-row .an{flex:1;font-size:15px;word-break:break-all;}
   .acc-row button{border:0;border-radius:5px;padding:6px 9px;font-size:12px;cursor:pointer;}
@@ -551,6 +553,26 @@
   }
   function cacheSet(key,data,account){
     try{localStorage.setItem(key,JSON.stringify({t:Date.now(),a:account||'',d:data}));}catch(e){}
+  }
+  // ---------- 「删除该聊天」：只隐藏自己这边的会话（微信式），不动服务器消息/对方/官方群 ----------
+  var hiddenPeers={};   // peer -> 删除时刻(ms)。对方此后发来新消息(时间>删除时刻)会自动恢复会话
+  function loadHiddenPeers(){
+    var u=readUser();if(!u){hiddenPeers={};return;}
+    var c=cacheGet('cg3z_hidden',0,u.name);
+    hiddenPeers=(c&&typeof c==='object'&&!Array.isArray(c))?c:{};
+  }
+  function saveHiddenPeers(){
+    var u=readUser();if(!u)return;
+    cacheSet('cg3z_hidden',hiddenPeers,u.name);
+  }
+  // 该会话是否应隐藏：删除后若对方又发来更新的消息则自动显示（跟微信一样）
+  function isPeerHidden(peer,lastTime){
+    var t=hiddenPeers[peer];
+    if(t==null)return false;
+    return !lastTime||Number(lastTime)<=Number(t);   // 有新消息(时间更晚)就不再隐藏
+  }
+  function hidePeer(peer){
+    hiddenPeers[peer]=Date.now();saveHiddenPeers();
   }
   var IMG_BUCKET=SUPA+'/storage/v1/object/post-images/';
   var SB=SUPA+'/rest/v1/';
@@ -1449,7 +1471,12 @@
   }
   var lastChatFetch=0;
   function renderChatListInto(box,res,u,keep){
+    loadHiddenPeers();
     var all=res.all||[],gLast=res.gLast||null,members=res.members||0;
+    // 过滤掉本地删掉的会话；对方之后发来新消息(时间>删除时刻)的会自动回来
+    all=all.filter(function(r){
+      return !isPeerHidden(r.peer,(r.last&&r.last.created_at)||0);
+    });
     var total=0;all.forEach(function(r){total+=(r.unread||0);});setBadge(total);
     var gsub;
     if(gLast){
@@ -1459,17 +1486,60 @@
       '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
       '<div class="row-main"><div class="row-name">'+GROUP_NAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(gsub)+'</div></div>'+
       '<span class="arrow">›</span></div>';
+    // 群永远在最上面（gRow 单独置顶）；普通会话按最后一条消息时间倒序：越新的越靠上
+    all.sort(function(a,b){return Number((b.last&&b.last.created_at)||0)-Number((a.last&&a.last.created_at)||0);});
     var list=all.map(function(r){
       var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':(lm.content||'')));
       var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
-      return '<div class="row" data-peer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(dispName(r.peer))+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
+      return '<div class="row" data-peer="'+esc(r.peer)+'" data-delpeer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(dispName(r.peer))+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
     }).join('');
     var nextHtml='<div class="page-hd">最近消息</div><div class="list">'+gRow+list+'</div>';
     if(nextHtml===box.innerHTML){box.setAttribute('data-ready','1');return;}
     box.innerHTML=nextHtml;
     box.setAttribute('data-ready','1');
     var els=box.querySelectorAll('.row[data-peer]');
-    for(var i=0;i<els.length;i++){(function(el){el.onclick=function(){openRoom(el.getAttribute('data-peer'));};})(els[i]);}
+    for(var i=0;i<els.length;i++){(function(el){
+      var peer=el.getAttribute('data-peer');
+      var isGroup=(peer===RECV_GROUP);
+      var timer=null,st=null,moved=false,longFired=false;
+      function clear(){
+        if(timer){clearTimeout(timer);timer=null;}
+      }
+      function begin(){
+        moved=false;longFired=false;
+        if(isGroup)return;    // 官方群不可删除，也不弹菜单
+        timer=setTimeout(function(){
+          if(moved)return;
+          longFired=true;
+          if(navigator.vibrate)try{navigator.vibrate(15);}catch(e){}
+          askDeleteChat(peer);
+        },560);
+      }
+      el.addEventListener('touchstart',function(ev){
+        var t=ev.touches&&ev.touches[0];st=t?{x:t.clientX,y:t.clientY}:null;
+        begin();
+      },{passive:true});
+      el.addEventListener('touchmove',function(ev){
+        var t=ev.touches&&ev.touches[0];
+        if(st&&t&&(Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10)){moved=true;clear();}
+      },{passive:true});
+      el.addEventListener('touchend',function(ev){
+        clear();
+        if(longFired){if(ev.cancelable)ev.preventDefault();ev.stopPropagation();}
+      },{passive:false});
+      el.addEventListener('touchcancel',clear);
+      el.addEventListener('mousedown',function(){begin();});
+      el.addEventListener('mouseup',clear);
+      el.addEventListener('mouseleave',clear);
+      el.addEventListener('contextmenu',function(ev){
+        if(isGroup)return;
+        ev.preventDefault();clear();askDeleteChat(peer);   // 桌面右键也能删
+      });
+      el.onclick=function(ev){
+        if(longFired){longFired=false;return;}   // 长按后不进会话
+        openRoom(peer);
+      };
+    })(els[i]);}
   }
   function loadChatList(force){
     var box=$('chatListBox');var u=readUser();
@@ -1503,6 +1573,31 @@
       if(ready)return;   // 有缓存/旧内容就沿用，不打断使用
       box.innerHTML='<div class="state">加载失败：'+esc(e.message)+'<br><button class="btn" id="retryChat">重试</button></div>';$('retryChat').onclick=loadChatList;
     });
+  }
+  // 长按会话 → 删除该聊天（微信式：只隐藏自己这边，不动消息/对方）
+  function askDeleteChat(peer){
+    if(peer===RECV_GROUP)return;   // 官方群永不可删除：双保险
+    var nm=dispName(peer);
+    openSheet('<h3>删除该聊天</h3>'+
+      '<div style="font-size:14px;color:#666;line-height:1.6;margin:-2px 0 16px">将「'+esc(nm)+'」从消息列表移除。<br>不会删除聊天记录、不影响对方；对方再发消息时会自动回到列表。</div>'+
+      '<div class="ask-row"><button class="cancel" id="dcCancel">取消</button><button class="ok btn-del-chat" id="dcOk">删除</button></div>','ask');
+    $('dcCancel').onclick=closeSheet;
+    $('dcOk').onclick=function(){
+      hidePeer(peer);
+      closeSheet();toast('已删除该聊天');
+      // 立即从列表移除这一行，不重建整页
+      var box=$('chatListBox');
+      var row=box?box.querySelector('.row[data-delpeer="'+CSS.escape(peer)+'"]'):null;
+      if(row&&row.parentNode)row.parentNode.removeChild(row);
+      // 如果正停留在这个会话里，退回消息列表
+      if(curPeer===peer){try{closeRoom();}catch(e){}}
+      // 重算未读角标
+      if(box){
+        var unread=0;
+        Array.prototype.forEach.call(box.querySelectorAll('.badge'),function(b){unread+=(parseInt(b.textContent,10)||0);});
+        setBadge(unread);
+      }
+    };
   }
   function setBadge(n){var tab=document.querySelector('.tab[data-tab="chat"]');var old=tab.querySelector('.dot');if(old)old.remove();if(n>0){var d=document.createElement('span');d.className='dot';d.textContent=n>99?'99+':n;tab.appendChild(d);}}
 
