@@ -66,6 +66,7 @@
   .m-imgs .mi{float:left;width:33.3333%;padding:0 5px 5px 0;}
   .m-imgs .mi-in{position:relative;width:100%;height:0;padding-top:100%;background:#eee;border-radius:4px;overflow:hidden;}
   .m-imgs img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:4px;}
+  .m-imgs .m-vid{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:4px;background:#000;}
   .m-time{color:#999;font-size:12px;margin-top:9px;}
   .m-actbar{display:flex;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid #f2f2f2;}
   .m-act{font-size:13px;color:#576b95;cursor:pointer;padding:6px 4px;border-radius:4px;user-select:none;-webkit-tap-highlight-color:transparent;}
@@ -306,8 +307,9 @@
   .sheet textarea{min-height:90px;resize:vertical;}
   .cmp-imgs{display:flex;flex-wrap:wrap;margin:2px 0 0 -6px;}
   .cmp-imgs .ci{position:relative;width:64px;height:64px;border-radius:5px;overflow:hidden;background:#eee;}
-  .cmp-imgs .ci img{width:100%;height:100%;object-fit:cover;}
+  .cmp-imgs .ci img,.cmp-imgs .ci video{width:100%;height:100%;object-fit:cover;}
   .cmp-imgs .ci span{position:absolute;top:1px;right:1px;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:17px;height:17px;line-height:17px;text-align:center;font-size:12px;cursor:pointer;}
+  .cmp-imgs .ci .ci-vid{top:auto;bottom:1px;left:1px;right:auto;width:auto;height:auto;padding:1px 5px;border-radius:8px;line-height:1.4;font-size:10px;}
   .cmp-add{width:64px;height:64px;border:1px dashed #bbb;border-radius:5px;background:#fafafa;color:#999;font-size:24px;cursor:pointer;}
   .sheet .err{color:#c00;font-size:13px;min-height:18px;}
   .sheet .ask-row{display:flex;}
@@ -628,6 +630,8 @@
   var wvSeq=0;
   // 页面是 https 时，http 图片会被内核按“混合内容”拦掉，先换 https 试，不行再回原地址
   function imgCandidates(url){
+    // 支持双存字段：无损在前、压缩在后，逐个回退
+    if(url&&String(url).indexOf(IMG_SEP)>=0)return imgCandidatesPacked(url);
     var list=[url];
     try{
       if(location.protocol==='https:'&&/^http:\/\//i.test(url)){
@@ -636,6 +640,18 @@
     }catch(e){}
     return list;
   }
+  // 取某个打包字段里"实际可下载"的地址：优先无损（查看器加载成功后会回写 wvUrl）
+  function displayFirst(v){var p=splitImg(v);return p.lossless||p.backup;}
+  // 图片缩略图加载失败时回退到备用地址（纯内联，绕开 IIFE 作用域）
+  function fbAttr(fb){
+    return fb?(' data-fb2="'+esc(fb)+'" onerror="this.onerror=null;var f=this.getAttribute(\'data-fb2\');if(f)this.src=f"'):'';
+  }
+  // 朋友圈视频用 'VIDEO:' 前缀存进 images 数组，与图片区分
+  var VID_TAG='VIDEO:';
+  function isVideoUrl(v){return typeof v==='string'&&v.indexOf(VID_TAG)===0;}
+  function packVideo(url){return VID_TAG+url;}
+  function videoUrlOf(v){return String(v).slice(VID_TAG.length);}
+
   var imgSeq=0;
   function loadImg(url,im){
     var list=imgCandidates(url),seq=++imgSeq,k=0;
@@ -972,6 +988,38 @@
   }
   function eq(v){return 'eq.'+encodeURIComponent(v==null?'':v);}
 
+  // ===== 图片双存：无损(yukiapi 原图) + 压缩(Supabase) 打包进一个字段 =====
+  // 存：'L'+无损URL+'||'+压缩URL；显示：无损优先，挂了自动回退压缩。旧数据单个URL原样兼容。
+  var IMG_SEP='||';
+  function packImg(lossless,backup){
+    if(lossless&&backup)return lossless+IMG_SEP+backup;
+    return lossless||backup||'';
+  }
+  function splitImg(v){
+    if(!v)return {lossless:'',backup:''};
+    var s=String(v),i=s.indexOf(IMG_SEP);
+    if(i<0)return {lossless:s,backup:''};       // 旧数据或单图：当作唯一地址
+    return {lossless:s.slice(0,i),backup:s.slice(i+IMG_SEP.length)};
+  }
+  // 上传无损原图到 yukiapi（原样字节，不压缩），返回直链；失败返回 '' 让调用方继续用压缩图
+  function uploadLossless(file){
+    if(!file)return Promise.resolve('');
+    var fd=new FormData();
+    fd.append('file',file,file.name||('img_'+Date.now()+'.jpg'));
+    return fetch('https://yukiapi.site/upload',{method:'POST',body:fd})
+      .then(function(r){if(!r.ok)throw new Error('无损上传失败 '+r.status);return r.json();})
+      .then(function(j){return j&&(j.url||j.file_url||j.link)||'';})
+      .catch(function(){return '';});
+  }
+  // 生成一个 <img> 的候选 src 列表：无损(及其https版) 在前，压缩(及其https版) 在后
+  function imgCandidatesPacked(v){
+    var p=splitImg(v),list=[];
+    function add(u){if(!u)return;list.push(u);if(location.protocol==='https:'&&/^http:\/\//i.test(u))list.push(u.replace(/^http:\/\//i,'https://'));}
+    add(p.lossless);add(p.backup);
+    if(!list.length)list=[v];
+    return list;
+  }
+
   // SHA-256（与论坛 hashPwd 完全一致，用于改密码）
   function sha256js(str){
     function rotr(x,n){return (x>>>n)|(x<<(32-n));}
@@ -1208,7 +1256,11 @@
   }
   function momCardHtml(r,u){
     var imgs=r.images||[];
-    var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){return '<div class="mi"><div class="mi-in"><img src="'+esc(url)+'" data-full="'+esc(url)+'" alt="" loading="lazy" decoding="async"></div></div>';}).join('')+'</div>'):'';
+    var imgsHtml=imgs.length?('<div class="m-imgs">'+imgs.map(function(url){
+      var _p=splitImg(url),_first=_p.lossless||_p.backup,_isVid=isVideoUrl(url);
+      if(_isVid)return '<div class="mi"><div class="mi-in"><video class="m-vid" src="'+esc(videoUrlOf(url))+'" data-vid="'+esc(url)+'" controls playsinline preload="metadata"></video></div></div>';
+      return '<div class="mi"><div class="mi-in"><img src="'+esc(_first)+'"'+fbAttr(_p.lossless&&_p.backup?_p.backup:'')+' data-full="'+esc(url)+'" alt="" loading="lazy" decoding="async"></div></div>';
+    }).join('')+'</div>'):'';
     var likes=Number(r.likes)||0, liked=isLikedPost(r,u.name);
     var cmts=r.comments||[];
     var cmtsHtml=cmts.map(function(c){
@@ -1400,7 +1452,7 @@
       '<div class="fld"><textarea id="cpText" placeholder="这一刻的想法…" maxlength="2000"></textarea></div>'+
       '<div class="fld"><div class="cmp-imgs" id="cpImgs"><button class="cmp-add" id="cpAdd">＋</button></div></div>'+
       '<div class="err" id="cpErr"></div><button class="ok" id="cpOk">发布</button><button class="cancel" id="cpCancel">取消</button>');
-    var fileInp=document.createElement('input');fileInp.type='file';fileInp.accept='image/*';fileInp.multiple=true;
+    var fileInp=document.createElement('input');fileInp.type='file';fileInp.accept='image/*,video/*';fileInp.multiple=true;
     $('cpCancel').onclick=closeSheet;
     $('cpAdd').onclick=function(){fileInp.click();};
     fileInp.onchange=function(){
@@ -1413,7 +1465,15 @@
       if(!text&&!composeFiles.length){$('cpErr').textContent='写点什么或选张图吧';return;}
       var btn=$('cpOk');btn.disabled=true;btn.textContent='发布中…';
       var jobs=composeFiles.map(function(f){
-        return compressTo(f,1280,0.8).then(function(blob){return uploadBlob(blob,'post_'+Date.now()+'_'+Math.floor(Math.random()*1000000)+'.jpg');});
+        if(/^video\//i.test(f.type||'')){
+          // 视频走 yukiapi 转直链，只存一份，标记 VIDEO:
+          return uploadAnyFile(f).then(function(u){return packVideo(u);});
+        }
+        // 图片：无损原图 + 压缩图都存，显示优先无损
+        var name='post_'+Date.now()+'_'+Math.floor(Math.random()*1000000)+'.jpg';
+        var lp=uploadLossless(f);
+        var bp=compressTo(f,1280,0.8).then(function(blob){return uploadBlob(blob,name);}).catch(function(){return '';});
+        return Promise.all([lp,bp]).then(function(r){return packImg(r[0],r[1]);});
       });
       Promise.all(jobs).then(function(urls){
         return sb('posts',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},
@@ -1425,8 +1485,8 @@
     function renderComposeImgs(){
       var box=$('cpImgs');if(!box)return;
       box.innerHTML=composeFiles.map(function(f,idx){
-        var src=URL.createObjectURL(f);
-        return '<div class="ci"><img src="'+src+'"><span data-rm="'+idx+'">×</span></div>';
+        var src=URL.createObjectURL(f),isVid=/^video\//i.test(f.type||'');
+        return '<div class="ci">'+(isVid?('<video src="'+src+'" muted playsinline></video><span class="ci-vid">视频</span>'):('<img src="'+src+'">'))+'<span data-rm="'+idx+'">×</span></div>';
       }).join('')+(composeFiles.length<9?'<button class="cmp-add" id="cpAdd">＋</button>':'');
       if($('cpAdd'))$('cpAdd').onclick=function(){fileInp.click();};
       Array.prototype.forEach.call(box.querySelectorAll('[data-rm]'),function(el){
@@ -1972,7 +2032,8 @@
         '<span class="vplay"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h3.5v14H7z M13.5 5H17v14h-3.5z"/></svg></span>'+
         '<span class="vdur">'+dur+'</span></div>';
     }else if(isImg){
-      body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(m.image_url)+'" alt="" loading="lazy" decoding="async"></div>';
+      var _p=splitImg(m.image_url),_first=_p.lossless||_p.backup,_fb=_p.lossless&&_p.backup?_p.backup:'';
+      body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(_first)+'"'+(fbAttr(_fb))+' alt="" loading="lazy" decoding="async"></div>';
     }else if(isFile){
       var fname=m.file_name||'文件';
       var fsz=Number(m.file_size)||0;
@@ -2216,9 +2277,13 @@
     if(box&&atBottom)box.scrollTop=box.scrollHeight;
   }
   function showLightbox(src){
-    $('lightboxImg').src=src;
+    if(isVideoUrl(src)){$('lightbox').hidden=true;openVideo(videoUrlOf(src));return;}
+    var p=splitImg(src),first=p.lossless||p.backup;
+    var im=$('lightboxImg');
+    im.onerror=function(){if(p.backup&&im.src!==p.backup){im.onerror=null;im.src=p.backup;}else{im.onerror=null;}};
+    im.src=first;
     var a=$('lbDl');
-    if(a){if(src){a.href=dlUrl(src);a.style.display='';}else{a.style.display='none';}}
+    if(a){if(first){a.href=dlUrl(first);a.style.display='';}else{a.style.display='none';}}
     $('lightbox').hidden=false;
   }
   function bindSwipeMsg(el){
@@ -2788,13 +2853,16 @@
   }
   function sendImage(file){
     if(!curPeer)return;
-    toast('正在压缩…');
-    compressTo(file,1280,0.8).then(function(blob){
-      var kb=Math.round((blob&&blob.size||0)/1024);
-      toast('已压缩到 '+kb+'KB，上传中…');
-      return uploadBlob(blob,'chat_'+Date.now()+'_'+Math.floor(Math.random()*100000)+'.jpg');
-    }).then(function(url){sendMessage('',url);})
-      .catch(function(e){toast('图片发送失败：'+e.message);});
+    toast('正在上传…');
+    var name='chat_'+Date.now()+'_'+Math.floor(Math.random()*100000)+'.jpg';
+    // 两份并行：yukiapi 无损原图 + Supabase 压缩图。任一份失败都用另一份兜底。
+    var losslessP=uploadLossless(file);
+    var backupP=compressTo(file,1280,0.8).then(function(blob){return uploadBlob(blob,name);}).catch(function(){return '';});
+    Promise.all([losslessP,backupP]).then(function(r){
+      var packed=packImg(r[0],r[1]);
+      if(!packed)throw new Error('上传失败');
+      sendMessage('',packed);
+    }).catch(function(e){toast('图片发送失败：'+e.message);});
   }
 
   // ---------- 通讯录 ----------
@@ -3167,7 +3235,12 @@
   function isAudioName(n){return /^voice_/i.test(n)||/\.(m4a|webm|ogg|opus|mp3|wav)$/i.test(n);}
   function scanOrphans(){
     var used={};
-    function mark(url){var f=fileOf(url);if(f)used[f]=1;}
+    function mark(url){
+      if(!url)return;
+      if(isVideoUrl(url))return;                       // 视频在 yukiapi，不在自己桶里
+      var p=splitImg(url);
+      [p.lossless,p.backup].forEach(function(u){var f=fileOf(u);if(f)used[f]=1;});
+    }
     return Promise.all([
       sbAll('messages','image_url,audio_url,deleted').then(function(rs){for(var i=0;i<rs.length;i++){if(rs[i].deleted)continue;mark(rs[i].image_url);mark(rs[i].audio_url);}}),
       sbAll('posts','images').then(function(rs){for(var i=0;i<rs.length;i++){var im=rs[i].images;if(im&&im.length)for(var j=0;j<im.length;j++)mark(im[j]);}}),
