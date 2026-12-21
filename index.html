@@ -66,12 +66,8 @@
   .m-imgs .mi{float:left;width:33.3333%;padding:0 5px 5px 0;}
   .m-imgs .mi-in{position:relative;width:100%;height:0;padding-top:100%;background:#eee;border-radius:4px;overflow:hidden;}
   .m-imgs img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:4px;}
-  /* 朋友圈视频：微信式——按视频真实比例显示，进入可视区才播放，尺寸封顶 */
-  .m-vid-wrap{position:relative;margin-top:9px;width:100%;max-width:330px;border-radius:4px;overflow:hidden;background:#000;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-  .m-vid-wrap video{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;background:#000;pointer-events:none;}
-  .m-vid-wrap .m-vid-play{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;pointer-events:none;}
-  .m-vid-wrap .m-vid-play svg{width:20px;height:20px;fill:#fff;margin-left:2px;}
-  .m-vid-wrap:active .m-vid-play{background:rgba(43,92,143,.85);}
+  /* 朋友圈视频：与消息视频完全同款 .bvideo，只补一个和正文的间距 */
+  .mom-bv{margin-top:9px;}
   .m-time{color:#999;font-size:12px;margin-top:9px;}
   .m-actbar{display:flex;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid #f2f2f2;}
   .m-act{font-size:13px;color:#576b95;cursor:pointer;padding:6px 4px;border-radius:4px;user-select:none;-webkit-tap-highlight-color:transparent;}
@@ -1268,10 +1264,12 @@
       var _p=splitImg(url),_first=_p.lossless||_p.backup;
       return '<div class="mi"><div class="mi-in"><img src="'+esc(_first)+'"'+fbAttr(_p.lossless&&_p.backup?_p.backup:'')+' data-full="'+esc(url)+'" alt="" loading="lazy" decoding="async"></div></div>';
     }).join('')+'</div>'):'';
+    // 视频：直接复用消息里那套 .bvideo 渲染，显示与发消息完全一致（封面帧+圆形播放键，点一下进全屏）
     imgsHtml+=vids.map(function(url){
-      // 与消息里的视频逻辑一致：#t=0.1 取封面帧、muted、不自动播，点一下进全屏
       var vu=videoUrlOf(url);
-      return '<div class="m-vid-wrap" data-src="'+esc(vu)+'"><video class="m-vid" src="'+esc(vu)+'#t=0.1" data-vid="'+esc(url)+'" preload="metadata" playsinline webkit-playsinline muted></video><span class="m-vid-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>';
+      return '<div class="bvideo mom-bv" data-src="'+esc(vu)+'">'+
+        '<video src="'+esc(vu)+'#t=0.1" preload="metadata" playsinline webkit-playsinline muted></video>'+
+        '<span class="bv-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>';
     }).join('');
     var likes=Number(r.likes)||0, liked=isLikedPost(r,u.name);
     var cmts=r.comments||[];
@@ -1365,26 +1363,20 @@
       if(btn.getAttribute('data-armed')==='1'){btn.removeAttribute('data-armed');btn.textContent=old;btn.classList.remove('arming');}
     },4000);
   }
-  // 朋友圈视频：与消息里的视频逻辑完全一致——不自动播放，取第 0.1 秒封面帧，点一下进全屏有声播放。
-  function bindMomVideo(v){
-    if(v._bd)return;v._bd=1;
-    var wrap=v.parentNode;
-    // 点整个视频区域进全屏播放器（有声、可下载、可返回），与消息 .bvideo 一致
-    wrap.onclick=function(ev){
-      if(ev&&ev.stopPropagation)ev.stopPropagation();
-      var d=v.getAttribute('data-vid');
-      openVideo(d&&isVideoUrl(d)?videoUrlOf(d):(wrap.getAttribute('data-src')||v.src));
-    };
-    // 和消息视频一样：元数据好了就把画面定位到封面帧，不让它自动往下播
-    v.addEventListener('loadedmetadata',function(){
-      try{if(v.currentTime<0.05)v.currentTime=0.1;}catch(e){}
-    });
-  }
   function bindMoments(box,u){
     Array.prototype.forEach.call(box.querySelectorAll('.m-imgs img'),function(el){
       el.onclick=function(){showLightbox(el.getAttribute('data-full'));};
     });
-    Array.prototype.forEach.call(box.querySelectorAll('video.m-vid'),bindMomVideo);
+    // 朋友圈视频：与消息里的 .bvideo 完全同一套逻辑（封面帧、不自动播、点一下进全屏）
+    Array.prototype.forEach.call(box.querySelectorAll('.bvideo'),function(el){
+      if(el._bd)return;el._bd=1;
+      el.onclick=function(ev){
+        if(ev&&ev.stopPropagation)ev.stopPropagation();
+        openVideo(el.getAttribute('data-src'));
+      };
+      var v=el.querySelector('video');
+      if(v)v.addEventListener('loadedmetadata',function(){try{if(v.currentTime<0.05)v.currentTime=0.1;}catch(e){}});
+    });
     Array.prototype.forEach.call(box.querySelectorAll('[data-like]'),function(el){
       el.onclick=function(){doLike(el.getAttribute('data-like'));};
     });
@@ -1491,7 +1483,9 @@
     $('cpOk').onclick=function(){
       var text=($('cpText').value||'').trim();$('cpErr').textContent='';
       if(!text&&!composeFiles.length){$('cpErr').textContent='写点什么或选张图吧';return;}
-      var btn=$('cpOk');btn.disabled=true;btn.textContent='发布中…';
+      var btn=$('cpOk');btn.disabled=true;btn.textContent='上传中…';
+      var hasVid=composeFiles.some(function(f){return /^video\//i.test(f.type||'');});
+      if(hasVid)toast('正在上传视频，请稍候…');   // 视频偏大，给明确反馈，避免以为卡住
       var jobs=composeFiles.map(function(f){
         if(/^video\//i.test(f.type||'')){
           // 视频走 yukiapi 转直链（不存自己桶），只存一份，标记 VIDEO:
@@ -1509,6 +1503,7 @@
         return Promise.all([lp,bp]).then(function(r){return packImg(r[0],r[1]);});
       });
       Promise.all(jobs).then(function(urls){
+        btn.textContent='发布中…';
         return sb('posts',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},
           body:JSON.stringify({author:u.name,content:text,images:urls,likes:0,comments:[]})});
       }).then(function(){
@@ -1517,9 +1512,14 @@
     };
     function renderComposeImgs(){
       var box=$('cpImgs');if(!box)return;
+      // 释放上一次预览创建的 blob URL，避免反复选图/删图后内存堆积
+      try{(box._blobs||[]).forEach(function(u){URL.revokeObjectURL(u);});}catch(e){}
+      box._blobs=[];
       box.innerHTML=composeFiles.map(function(f,idx){
-        var src=URL.createObjectURL(f),isVid=/^video\//i.test(f.type||'');
-        return '<div class="ci">'+(isVid?('<video src="'+src+'" muted playsinline></video><span class="ci-vid">视频</span>'):('<img src="'+src+'">'))+'<span data-rm="'+idx+'">×</span></div>';
+        var src=URL.createObjectURL(f);box._blobs.push(src);
+        var isVid=/^video\//i.test(f.type||'');
+        // 视频预览只取封面帧：preload=metadata + #t=0.1，别让手机内核全量解码整段视频（否则发朋友圈会很卡）
+        return '<div class="ci">'+(isVid?('<video src="'+src+'#t=0.1" preload="metadata" muted playsinline webkit-playsinline></video><span class="ci-vid">视频</span>'):('<img src="'+src+'" loading="lazy">'))+'<span data-rm="'+idx+'">×</span></div>';
       }).join('')+(composeFiles.length<9?'<button class="cmp-add" id="cpAdd">＋</button>':'');
       if($('cpAdd'))$('cpAdd').onclick=function(){fileInp.click();};
       Array.prototype.forEach.call(box.querySelectorAll('[data-rm]'),function(el){
