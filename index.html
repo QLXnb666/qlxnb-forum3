@@ -67,10 +67,11 @@
   .m-imgs .mi-in{position:relative;width:100%;height:0;padding-top:100%;background:#eee;border-radius:4px;overflow:hidden;}
   .m-imgs img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:4px;}
   /* 朋友圈视频：微信式——按视频真实比例显示，进入可视区才播放，尺寸封顶 */
-  .m-vid-wrap{position:relative;margin-top:9px;width:100%;max-width:330px;border-radius:4px;overflow:hidden;background:#000;}
-  .m-vid-wrap video{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;background:#000;}
-  .m-vid-wrap .m-vid-badge{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:3px;padding:2px 7px;border-radius:11px;background:rgba(0,0,0,.5);color:#fff;font-size:11px;line-height:1.4;pointer-events:none;}
-  .m-vid-wrap .m-vid-badge:empty{display:none;}
+  .m-vid-wrap{position:relative;margin-top:9px;width:100%;max-width:330px;border-radius:4px;overflow:hidden;background:#000;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .m-vid-wrap video{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;background:#000;pointer-events:none;}
+  .m-vid-wrap .m-vid-play{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .m-vid-wrap .m-vid-play svg{width:20px;height:20px;fill:#fff;margin-left:2px;}
+  .m-vid-wrap:active .m-vid-play{background:rgba(43,92,143,.85);}
   .m-time{color:#999;font-size:12px;margin-top:9px;}
   .m-actbar{display:flex;align-items:center;margin-top:8px;padding-top:6px;border-top:1px solid #f2f2f2;}
   .m-act{font-size:13px;color:#576b95;cursor:pointer;padding:6px 4px;border-radius:4px;user-select:none;-webkit-tap-highlight-color:transparent;}
@@ -1268,7 +1269,9 @@
       return '<div class="mi"><div class="mi-in"><img src="'+esc(_first)+'"'+fbAttr(_p.lossless&&_p.backup?_p.backup:'')+' data-full="'+esc(url)+'" alt="" loading="lazy" decoding="async"></div></div>';
     }).join('')+'</div>'):'';
     imgsHtml+=vids.map(function(url){
-      return '<div class="m-vid-wrap"><video class="m-vid" src="'+esc(videoUrlOf(url))+'" data-vid="'+esc(url)+'" muted loop playsinline webkit-playsinline preload="metadata"></video><span class="m-vid-badge">▶</span></div>';
+      // 与消息里的视频逻辑一致：#t=0.1 取封面帧、muted、不自动播，点一下进全屏
+      var vu=videoUrlOf(url);
+      return '<div class="m-vid-wrap" data-src="'+esc(vu)+'"><video class="m-vid" src="'+esc(vu)+'#t=0.1" data-vid="'+esc(url)+'" preload="metadata" playsinline webkit-playsinline muted></video><span class="m-vid-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>';
     }).join('');
     var likes=Number(r.likes)||0, liked=isLikedPost(r,u.name);
     var cmts=r.comments||[];
@@ -1362,28 +1365,20 @@
       if(btn.getAttribute('data-armed')==='1'){btn.removeAttribute('data-armed');btn.textContent=old;btn.classList.remove('arming');}
     },4000);
   }
-  // 朋友圈视频：滚动到可见区才播放（微信式），离开即暂停，静音循环。
-  // 全局单例 IntersectionObserver，root=视口：两个面板里的视频都能正确判断可见性，切走即停。
-  var momVidIO=null, momVidBound=new WeakSet();
+  // 朋友圈视频：与消息里的视频逻辑完全一致——不自动播放，取第 0.1 秒封面帧，点一下进全屏有声播放。
   function bindMomVideo(v){
-    if(momVidBound.has(v))return;   // 同一元素只绑一次
-    momVidBound.add(v);
-    v.muted=true;v.loop=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
-    // 点视频进全屏播放器（有声、可下载、可返回）
-    v.onclick=function(){var d=v.getAttribute('data-vid');openVideo(d&&isVideoUrl(d)?videoUrlOf(d):v.src);};
-    v.addEventListener('error',function(){var b=v.parentNode&&v.parentNode.querySelector('.m-vid-badge');if(b)b.textContent='视频加载失败';});
-    if(!('IntersectionObserver' in window))return;   // 老内核：不自动播，点击仍可全屏
-    if(!momVidIO){
-      momVidIO=new IntersectionObserver(function(entries){
-        entries.forEach(function(en){
-          var el=en.target;
-          if(en.isIntersecting&&en.intersectionRatio>=0.55){
-            var p=el.play();if(p&&p.catch)p.catch(function(){});
-          }else{el.pause();}
-        });
-      },{root:null,threshold:[0,0.55,1]});
-    }
-    momVidIO.observe(v);
+    if(v._bd)return;v._bd=1;
+    var wrap=v.parentNode;
+    // 点整个视频区域进全屏播放器（有声、可下载、可返回），与消息 .bvideo 一致
+    wrap.onclick=function(ev){
+      if(ev&&ev.stopPropagation)ev.stopPropagation();
+      var d=v.getAttribute('data-vid');
+      openVideo(d&&isVideoUrl(d)?videoUrlOf(d):(wrap.getAttribute('data-src')||v.src));
+    };
+    // 和消息视频一样：元数据好了就把画面定位到封面帧，不让它自动往下播
+    v.addEventListener('loadedmetadata',function(){
+      try{if(v.currentTime<0.05)v.currentTime=0.1;}catch(e){}
+    });
   }
   function bindMoments(box,u){
     Array.prototype.forEach.call(box.querySelectorAll('.m-imgs img'),function(el){
