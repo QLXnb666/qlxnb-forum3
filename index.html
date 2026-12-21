@@ -1494,8 +1494,13 @@
       var btn=$('cpOk');btn.disabled=true;btn.textContent='发布中…';
       var jobs=composeFiles.map(function(f){
         if(/^video\//i.test(f.type||'')){
-          // 视频走 yukiapi 转直链，只存一份，标记 VIDEO:
-          return uploadAnyFile(f).then(function(u){return packVideo(u);});
+          // 视频走 yukiapi 转直链（不存自己桶），只存一份，标记 VIDEO:
+          // uploadAnyFile 返回的是 JSON 对象，必须取 .url，不能直接拼对象（否则存成 [object Object]）
+          return uploadAnyFile(f).then(function(j){
+            var u=(j&&(j.url||j.file_url||j.link))||'';
+            if(!u)throw new Error('视频直链获取失败');
+            return packVideo(u);
+          });
         }
         // 图片：无损原图 + 压缩图都存，显示优先无损
         var name='post_'+Date.now()+'_'+Math.floor(Math.random()*1000000)+'.jpg';
