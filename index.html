@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="三班">
@@ -513,8 +512,8 @@
   </div>
 </div>
 
-<!-- Supabase 官方 JS SDK：仅用于 Realtime 长连接收消息，走 CDN 不入库 -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<!-- Supabase 官方 JS SDK：仅用于 Realtime 长连接收消息，异步加载不阻塞首屏 -->
+<script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" onload="window.__supaOnLoad&&window.__supaOnLoad()" onerror="window.__supaOnLoad&&window.__supaOnLoad()"></script>
 <script>
 (function(){
   'use strict';
@@ -1964,37 +1963,71 @@
       }
     }
   }
-  function stopRealtime(){
-    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}   // 清降级轮询
-    if(rtChannel){try{rtClient.removeChannel(rtChannel);}catch(e){}rtChannel=null;}
-    rtPeer=null;
+  // ---------- 常驻增量实时（一条 WebSocket 连接，覆盖消息/会话列表/朋友圈）----------
+  // 相比"每进一个会话就拆旧建新订阅"，只建一次、全程复用：更省流量、更省电、消息与朋友圈真正实时
+  var liveChan=null, livePollTimer=null, momDirty=false, chatRefreshT=null, momRefreshT=null;
+  function startFallbackPoll(){
+    if(!pollTimer)pollTimer=setInterval(function(){if(curPeer)pollNew();},4000);
+    // 长连接异常时低频兜底刷新会话列表与朋友圈，保证零漏消息/动态
+    if(!livePollTimer)livePollTimer=setInterval(function(){
+      if(document.hidden)return;
+      if(document.body.className==='tab-chat')scheduleChatRefresh();
+      else if(document.body.className==='tab-moments')scheduleMomRefresh();
+    },8000);
   }
-  function startRealtime(peer){
-    stopRealtime();
-    rtPeer=peer;
-    // SDK 未加载（网络/CDN 问题）时降级回原来的 3 秒轮询，保证不会收不到消息
-    if(!window.supabase||!window.supabase.createClient){
-      pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
-      return;
-    }
+  function stopFallbackPoll(){
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+    if(livePollTimer){clearInterval(livePollTimer);livePollTimer=null;}
+  }
+  function scheduleChatRefresh(){
+    if(chatRefreshT)return;
+    chatRefreshT=setTimeout(function(){chatRefreshT=null;try{loadChatList(true);}catch(e){}},700);
+  }
+  function scheduleMomRefresh(){
+    if(momRefreshT)return;
+    momRefreshT=setTimeout(function(){
+      momRefreshT=null;momDirty=false;
+      try{
+        if(document.body.className==='tab-moments')loadMoments(true);
+        else if(document.body.className==='tab-me')loadMyMoments();
+      }catch(e){}
+    },700);
+  }
+  function ensureLiveChannel(){
+    if(liveChan)return liveChan;
+    var u=readUser();if(!u||!window.supabase||!window.supabase.createClient)return null;
     try{
       if(!rtClient)rtClient=window.supabase.createClient(SUPA,KEY,{auth:{persistSession:false}});
-      rtChannel=rtClient.channel('msgs-'+Math.random().toString(36).slice(2))
-        .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},function(p){if(rtPeer===curPeer)rtOnInsert(p.new);})
-        .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},function(p){if(rtPeer===curPeer)rtOnUpdate(p.new);})
-        .subscribe(function(status){
-          // 连接异常时临时启用轮询兜底，恢复后关闭，做到零漏消息
-          if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
-            if(!pollTimer)pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
-          }else if(status==='SUBSCRIBED'){
-            if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
-          }
-        });
-    }catch(e){
-      // 初始化失败同样降级轮询
-      rtChannel=null;
-      pollTimer=setInterval(function(){if(curPeer)pollNew();},3000);
-    }
+      liveChan=rtClient.channel('live-feed-all');
+      liveChan.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},function(p){
+        var row=p.new;
+        if(rtBelongs(row))rtOnInsert(row);
+        scheduleChatRefresh();          // 刷新未读数/最新消息/排序
+      });
+      liveChan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},function(p){
+        var row=p.new;
+        if(rtBelongs(row))rtOnUpdate(row);
+        scheduleChatRefresh();
+      });
+      liveChan.on('postgres_changes',{event:'*',schema:'public',table:'posts'},function(){
+        momDirty=true;                  // 新动态/点赞/评论，标记待刷新
+        if(document.body.className==='tab-moments'||document.body.className==='tab-me')scheduleMomRefresh();
+      });
+      liveChan.subscribe(function(status){
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')startFallbackPoll();
+        else if(status==='SUBSCRIBED')stopFallbackPoll();
+      });
+    }catch(e){liveChan=null;}
+    return liveChan;
+  }
+  function stopRealtime(){
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}   // 清降级轮询
+    rtPeer=null;                                             // 常驻频道不随切页断开
+  }
+  function startRealtime(peer){
+    rtPeer=peer;
+    // SDK 未就绪（CDN 慢/失败）时降级轮询，保证不会收不到消息
+    if(!ensureLiveChannel())startFallbackPoll();
   }
   function loadOlder(){
     if(loadingOlder||noMoreOlder||!curPeer||!msgOldest)return Promise.resolve(false);
@@ -3560,7 +3593,8 @@
     stopRealtime();
     if(titles[name])$('topTitle').textContent=titles[name];
     if(name==='moments'){momentFilter=null;var ta=$('topAction');ta.textContent='＋';ta.hidden=false;ta.onclick=openCompose;}
-    if(name==='moments'){lastMomFetch=0;loadMoments();}if(name==='chat')loadChatList();if(name==='contacts')loadContacts();if(name==='me')renderMe();
+    if(name==='moments'){if(momDirty||Date.now()-lastMomFetch>60000){lastMomFetch=0;momDirty=false;loadMoments();}}
+    if(name==='chat')loadChatList();if(name==='contacts')loadContacts();if(name==='me')renderMe();
   }
   var tabs=document.querySelectorAll('.tab');
   for(var i=0;i<tabs.length;i++){(function(b){b.addEventListener('click',function(){switchTab(b.getAttribute('data-tab'));});})(tabs[i]);}
@@ -3937,16 +3971,31 @@
   // 登录后调用：openLogin 成功分支里会调 initCallInbox
 
   // 启动只做必要的事，让首屏尽快出来
-  seedSettingsLocal();          // 先用本地缓存的备注/UID 秒渲染，不阻塞
+  seedSettingsLocal();          // 先用本地缓存的备注/UID/会话秒渲染，不阻塞
   switchTab('chat');            // 每次打开都停在「消息」，不自动钻进上次的群
-  // 空闲时再做：刷新备注/UID、订阅通话、挂上在线状态（都不阻塞首屏）
-  setTimeout(function(){
-    if(!readUser())return;
+  // SDK 异步加载完成后一次挂齐所有常驻长连接（一条 WebSocket，增量推送）
+  var liveStarted=false;
+  function startLive(){
+    if(liveStarted||!readUser())return;
+    if(!window.supabase||!window.supabase.createClient)return;  // SDK 尚未就绪，等 __supaOnLoad
+    liveStarted=true;
     loadSettings().then(function(){refreshCurrentTab();});
     initCallInbox();
     initPresence();
     ensureAliasChannel();   // 常驻订阅改名广播，别人改名时界面瞬间更新
-  }, 1500);
+    ensureLiveChannel();    // 常驻增量实时：消息/未读数/朋友圈新动态
+  }
+  window.__supaOnLoad=startLive;
+  // 空闲时刷新备注/UID；长连接等 SDK 就绪后挂上；SDK 迟迟不到（CDN 慢）则降级轮询兜底
+  setTimeout(function(){
+    if(!readUser())return;
+    loadSettings().then(function(){refreshCurrentTab();});
+    startLive();
+  }, 1200);
+  setTimeout(function(){
+    if(!readUser())return;
+    if(!liveStarted)startFallbackPoll();   // SDK 加载失败时仍能收消息，绝不丢实时
+  }, 8000);
   // 回到前台时重新挂在线状态（长连接可能被系统断过）
   document.addEventListener('visibilitychange',function(){
     if(!document.hidden&&readUser()&&typeof initPresence==='function')initPresence();
