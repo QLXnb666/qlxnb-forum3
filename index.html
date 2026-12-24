@@ -1256,8 +1256,13 @@
     }
   }
   function momCardHtml(r,u){
-    var imgs=r.images||[];
-    // 图片走九宫格；视频单独按真实比例渲染（微信式：进入视口才播、静音循环、点击进全屏）
+    // 历史动态正文是纯直链图片/视频时，自动转成媒体显示
+    var content=r.content, imgs=r.images||[];
+    if(!imgs.length&&content){
+      var _dm=directMediaOf(content);
+      if(_dm){imgs=[_dm.kind==='vid'?packVideo(_dm.url):packImg(_dm.url,'')];content='';}
+    }
+    // 图片走九宫格；视频单独按 .bvideo 渲染（与消息视频完全一致）
     var pics=imgs.filter(function(url){return !isVideoUrl(url);});
     var vids=imgs.filter(function(url){return isVideoUrl(url);});
     var imgsHtml=pics.length?('<div class="m-imgs">'+pics.map(function(url){
@@ -1279,7 +1284,7 @@
     var canDel=(r.author===u.name)||isAdmin(u.name);
     return '<div class="mom" data-id="'+esc(r.id)+'">'+avatarHtml(r.author,42)+'<div class="m-body">'+
       '<div class="m-name">'+esc(r.author)+(isAdmin(r.author)?'<span class="m-tag"> [管理员]</span>':'')+'</div>'+
-      (r.content?('<div class="m-text">'+fmtText(r.content)+'</div>'):'')+
+      (content?('<div class="m-text">'+fmtText(content)+'</div>'):'')+
       imgsHtml+
       '<div class="m-time">'+esc(fmtTime(r.created_at))+'</div>'+
       '<div class="m-actbar">'+
@@ -1483,10 +1488,16 @@
     $('cpOk').onclick=function(){
       var text=($('cpText').value||'').trim();$('cpErr').textContent='';
       if(!text&&!composeFiles.length){$('cpErr').textContent='写点什么或选张图吧';return;}
+      // 没选文件、正文又是一个纯直链图片/视频时，自动转成对应的图片/视频动态
+      var directUrl=null;
+      if(!composeFiles.length&&text){
+        var dm=directMediaOf(text);
+        if(dm){directUrl=dm.kind==='vid'?packVideo(dm.url):packImg(dm.url,'');text='';}
+      }
       var btn=$('cpOk');btn.disabled=true;btn.textContent='上传中…';
       var hasVid=composeFiles.some(function(f){return /^video\//i.test(f.type||'');});
       if(hasVid)toast('正在上传视频，请稍候…');   // 视频偏大，给明确反馈，避免以为卡住
-      var jobs=composeFiles.map(function(f){
+      var jobs=directUrl?[Promise.resolve(directUrl)]:composeFiles.map(function(f){
         if(/^video\//i.test(f.type||'')){
           // 视频走 yukiapi 转直链（不存自己桶），只存一份，标记 VIDEO:
           // uploadAnyFile 返回的是 JSON 对象，必须取 .url，不能直接拼对象（否则存成 [object Object]）
@@ -2039,6 +2050,14 @@
     });
     return linkify(s);
   }
+  // 识别「纯直链图片/视频」：整条消息就是一个 http(s) 图片或视频直链时，自动转成图片/视频消息
+  function directMediaOf(text){
+    var s=String(text==null?'':text).trim();
+    if(!/^https?:\/\/[^\s]+$/i.test(s))return null;
+    if(/\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i.test(s))return {kind:'vid',url:s};
+    if(/\.(jpe?g|png|gif|webp|avif|bmp|svg)(?:[?#].*)?$/i.test(s))return {kind:'img',url:s};
+    return null;
+  }
   // 发的文件其实就是直链图片/视频时，直接按图片、视频来显示
   function fileKind(name,url){
     var s=String(name||'');
@@ -2049,7 +2068,20 @@
     if(/\.(mp4|webm|mov|m4v|ogv)$/i.test(p))return 'vid';
     return '';
   }
-  function rowHtml(m,u){
+  function rowHtml(m0,u){
+    // 历史消息里发的纯直链图片/视频，也自动转成图片/视频样式（不修改原对象）
+    var m=m0;
+    if(!m0.image_url&&!m0.file_url&&!m0.audio_url&&!m0.deleted){
+      var _dm=directMediaOf(m0.content);
+      if(_dm){
+        m={};for(var _k in m0)m[_k]=m0[_k];
+        if(_dm.kind==='img'){m.image_url=_dm.url;m.content='';}
+        else{
+          m.file_url=_dm.url;m.content='';
+          try{m.file_name=new URL(_dm.url).pathname.split('/').pop()||'video.mp4';}catch(e){m.file_name='video.mp4';}
+        }
+      }
+    }
     var mine=m.sender===u.name;
     if(m.deleted)return '<div class="recall" data-rid="'+m.id+'">'+(mine?'你':esc(m.sender))+'撤回了一条消息</div>';
     var isImg=!!m.image_url;
@@ -2481,6 +2513,18 @@
     var u=readUser();if(!u||!curPeer)return;
     // 兜底：任何路径都拦一次，非管理员发不出 @所有人
     if(content&&content.indexOf('@所有人')>=0&&!canAtAll(u.name)){toast('只有管理员可以 @所有人');return;}
+    // 发的是纯直链图片/视频时，自动按图片/视频消息存，显示和真发图片/视频完全一样
+    if(!imageUrl&&!file&&content){
+      var dm=directMediaOf(content);
+      if(dm){
+        if(dm.kind==='img'){imageUrl=dm.url;content='';}
+        else{
+          var fn='';try{fn=new URL(dm.url).pathname.split('/').pop()||'';}catch(e){}
+          file={url:dm.url,name:fn||'video.mp4',size:null};
+          content='';
+        }
+      }
+    }
     var peer=curPeer;
     var q=quoteMsg?{id:quoteMsg.id,n:quoteMsg.n,t:quoteMsg.t}:null;
     var payload={sender:u.name,receiver:peer,content:content||'',image_url:imageUrl||null,created_at:Date.now(),read:false,quote:q};
