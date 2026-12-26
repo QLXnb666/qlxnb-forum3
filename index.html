@@ -211,7 +211,7 @@
   #p-video .prog:before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2)}
   #p-video .prog i{position:relative;display:block;height:3px;width:0;background:#fff;pointer-events:none}
   #p-video .prog.drag i{transition:none}
-  #p-video .rate-tip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:600;padding:7px 16px;border-radius:18px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:22}
+  #p-video .rate-tip{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:600;padding:7px 16px;border-radius:18px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:22}
   #p-video .rate-tip.on{opacity:1}
   #p-video .rec-by{font-size:13px;color:#3a76b8;font-weight:600;margin-top:5px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
   #p-video .rec-by[hidden]{display:none}
