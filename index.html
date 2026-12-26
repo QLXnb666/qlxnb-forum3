@@ -207,8 +207,12 @@
   #p-video .sbtn{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.4);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
   #p-video .sbtn svg{width:22px;height:22px}
   #p-video .sbtn .lbl{font-size:10px;color:rgba(255,255,255,.85)}
-  #p-video .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2);z-index:18}
-  #p-video .prog i{display:block;height:100%;width:0;background:#fff;transition:width .1s linear}
+  #p-video .prog{position:absolute;left:0;right:0;bottom:0;height:18px;z-index:18;display:flex;align-items:flex-end;cursor:pointer;touch-action:none}
+  #p-video .prog:before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2)}
+  #p-video .prog i{position:relative;display:block;height:3px;width:0;background:#fff;pointer-events:none}
+  #p-video .prog.drag i{transition:none}
+  #p-video .rate-tip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:600;padding:7px 16px;border-radius:18px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:22}
+  #p-video .rate-tip.on{opacity:1}
   #p-video .rec-by{font-size:13px;color:#3a76b8;font-weight:600;margin-top:5px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
   #p-video .rec-by[hidden]{display:none}
   #p-video .sbtn.liked svg{fill:#3a76b8;stroke:#3a76b8}
@@ -244,7 +248,6 @@
   #p-video .dl-btn:active{background:#244c76}
   #p-video .dl-up{margin-top:16px;font-size:14px;color:#2b5c8f;background:#fff;border:1px solid #2b5c8f;border-radius:8px;padding:10px 22px;cursor:pointer}
   #p-video .dl-up[hidden]{display:none}
-  #p-video .dl-web{margin-top:22px;font-size:13px;color:#888;cursor:pointer;text-decoration:underline}
   #p-video .dl-tip{font-size:12px;color:#aaa;margin-top:16px}
   .pf-hero{background:#2b5c8f;height:120px;position:relative;}
   .pf-card{margin:-52px 12px 0;background:#fff;border-radius:10px;padding:16px 16px 18px;position:relative;box-shadow:0 2px 10px rgba(0,0,0,.06);text-align:center;}
@@ -625,7 +628,6 @@
   <div class="dl-t">只有安卓客户端才可以体验本功能</div>
   <a class="dl-btn" id="dlBtn" href="https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?download=1" download="不信-安卓客户端.apk">下载安卓 APK</a>
   <div class="dl-up" id="dlUp" hidden>上传安卓 APK（管理员）</div>
-  <div class="dl-web" id="dlWeb">仍然使用网页端(不好用，功能不完善，不推荐)</div>
 </div>
 
 <div class="stage" id="stage">
@@ -665,7 +667,8 @@
     </div>
   </div>
 
-  <div class="prog"><i id="progBar"></i></div>
+  <div class="rate-tip" id="rateTip">2.0X 倍速播放中</div>
+  <div class="prog" id="prog"><i id="progBar"></i></div>
 </div>
 
 <div class="cm-mask" id="cmMask"></div>
@@ -4317,9 +4320,6 @@
         .catch(function(e){$('dlUp').textContent='上传安卓 APK（管理员）';alert('上传失败：'+e.message);});
     };
     $('dlUp').onclick=function(){apkInp.click();};
-    $('dlWeb').onclick=function(){
-      var u=new URL(location.href);u.searchParams.set('webvideo','1');location.href=u.href;
-    };
     window.__miniVideoStart=function(){loadApk();};
     window.__miniVideoPause=function(){};
     loadApk();
@@ -4613,6 +4613,33 @@
   function showSpin(on){spin.hidden=!on;}
   function showPull(on){pull.classList.toggle('on',!!on);}
 
+  function updateStatUI(item){
+    var st=item&&item.stat||{};
+    $('aview').textContent='播放 '+fmt(st.view)+' · 点赞 '+fmt(st.like);
+    $('vtags').textContent='#'+(item.tname||'推荐')+' · '+fmt(st.danmaku)+' 弹幕';
+    $('cmCnt').textContent=fmt(st.reply);
+    $('cmTitle').textContent='评论 '+fmt(st.reply);
+  }
+  var statFetched={};
+  function applyStat(item,st){
+    if(!item||!st)return;
+    item.stat=item.stat||{};
+    if(st.reply!=null)item.stat.reply=num(st.reply);
+    if(num(st.view))item.stat.view=num(st.view);
+    if(num(st.like))item.stat.like=num(st.like);
+    if(num(st.danmaku))item.stat.danmaku=num(st.danmaku);
+    if(item===cur)updateStatUI(item);
+  }
+  // 推荐流返回的 stat.reply 经常是 0/缺失，用 view 接口补全真实数据（仅当当前没有评论数且未查过）
+  function fillStat(item){
+    if(!item||!item.bvid)return;
+    if(item.stat&&num(item.stat.reply)>0)return;
+    if(statFetched[item.bvid])return;
+    statFetched[item.bvid]=1;
+    biliGet('/x/web-interface/view?bvid='+encodeURIComponent(item.bvid)).then(function(j){
+      applyStat(item,j&&j.data&&j.data.stat);
+    }).catch(function(){delete statFetched[item.bvid];});
+  }
   function renderMeta(item){
     cur=item;
     cover.src=mediaSrc(item.pic||'');
@@ -4621,12 +4648,10 @@
     $('av').onerror=function(){this.style.display='none';};
     $('av').style.display='';
     $('aname').textContent=item.owner&&item.owner.name||'UP主';
-    $('aview').textContent='播放 '+fmt(item.stat&&item.stat.view)+' · 点赞 '+fmt(item.stat&&item.stat.like);
     $('vtitle').textContent=item.title||'';
-    $('vtags').textContent='#'+(item.tname||'推荐')+' · '+fmt(item.stat&&item.stat.danmaku)+' 弹幕';
-    $('cmCnt').textContent=fmt(item.stat&&item.stat.reply);
-    $('cmTitle').textContent='评论 '+fmt(item.stat&&item.stat.reply);
+    updateStatUI(item);
     updateLikeUI();
+    fillStat(item);
   }
 
   function ensureCid(item){
@@ -4641,6 +4666,7 @@
         item.owner.face=d.owner.face||item.owner.face;
         item.owner.mid=num(d.owner.mid)||item.owner.mid||0;
       }
+      if(d.stat)applyStat(item,d.stat);
       return num(item.cid);
     });
   }
@@ -4691,6 +4717,9 @@
       playUrl(item,function(src){
         if(!src){showSpin(false);showPull(false);loading=false;loadNext('up');return;}
         v.pause();
+        v.playbackRate=1;
+        $('rateTip').classList.remove('on');
+        longPress=false;clearTimeout(longTimer);
         v.src=src;
         v.muted=muted;
         v.load();
@@ -4733,12 +4762,16 @@
       var path='/x/v2/reply/main?type=1&oid='+oid+'&mode=3&next=0&ps=20';
       return biliGet(path).then(function(j){
         var d=j&&j.data||{};
+        var cnt=(d.cursor&&num(d.cursor.all_count))||(d.page&&num(d.page.count))||0;
+        if(cnt&&cur){cur.stat=cur.stat||{};cur.stat.reply=cnt;updateStatUI(cur);}
         var replies=(d.replies)||[];
         var tops=(d.top_replies)||[];
         replies=tops.concat(replies);
         if(!replies.length){
           return biliGet('/x/v2/reply?type=1&oid='+oid+'&sort=2&pn=1&ps=20').then(function(j2){
             var d2=j2&&j2.data||{};
+            var c2=(d2.page&&num(d2.page.count))||0;
+            if(c2&&cur){cur.stat=cur.stat||{};cur.stat.reply=c2;updateStatUI(cur);}
             return ((d2.reply&&d2.reply.replies)||[]);
           });
         }
@@ -4925,16 +4958,87 @@
   },{passive:true});
 
   // ============ 手势与控制 ============
-  var sy=0,sx=0;
-  stage.addEventListener('touchstart',function(e){sy=e.touches[0].clientY;sx=e.touches[0].clientX;},{passive:true});
+  var sy=0,sx=0,longTimer=null,longPress=false,pressMoved=false,lpBlockAt=0;
+  function isControlTarget(t){
+    var el=t;
+    while(el&&el!==stage){
+      if(el.classList&&(el.classList.contains('sbtn')||el.classList.contains('author')||el.classList.contains('meta')||el.classList.contains('prog')))return true;
+      el=el.parentNode;
+    }
+    return false;
+  }
+  function endLongPress(){
+    if(longPress){
+      longPress=false;
+      try{v.playbackRate=1;}catch(e){}
+      $('rateTip').classList.remove('on');
+      lpBlockAt=Date.now();
+    }
+  }
+  stage.addEventListener('touchstart',function(e){
+    if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden)return;
+    if(!e.touches||!e.touches[0])return;
+    sy=e.touches[0].clientY;sx=e.touches[0].clientX;
+    pressMoved=false;
+    clearTimeout(longTimer);
+    if(isControlTarget(e.target))return;
+    longTimer=setTimeout(function(){
+      if(pressMoved||cmOpen||searchListOpen||userOpen)return;
+      longPress=true;
+      try{v.playbackRate=2;}catch(err){}
+      $('rateTip').classList.add('on');
+    },380);
+  },{passive:true});
+  stage.addEventListener('touchmove',function(e){
+    if(!e.touches||!e.touches[0])return;
+    var t=e.touches[0];
+    if(Math.abs(t.clientY-sy)>12||Math.abs(t.clientX-sx)>12){
+      pressMoved=true;clearTimeout(longTimer);
+    }
+  },{passive:true});
   stage.addEventListener('touchend',function(e){
+    clearTimeout(longTimer);
+    if(longPress){endLongPress();return;}
     if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden)return;
     var dy=e.changedTouches[0].clientY-sy, dx=e.changedTouches[0].clientX-sx;
     if(Math.abs(dy)>45&&Math.abs(dy)>Math.abs(dx))loadNext(dy>0?'down':'up');
   },{passive:true});
+  stage.addEventListener('touchcancel',function(){clearTimeout(longTimer);endLongPress();},{passive:true});
   stage.addEventListener('wheel',function(e){if(!cmOpen&&!searchListOpen&&!userOpen&&$('searchBar').hidden&&Math.abs(e.deltaY)>10)loadNext(e.deltaY>0?'down':'up');},{passive:true});
 
+  // 进度条可拖动（底部 18px 触摸区，支持触屏与鼠标）
+  var prog=$('prog'),progDragging=false;
+  function seekTo(clientX){
+    var r=prog.getBoundingClientRect();
+    if(!r.width)return;
+    var ratio=Math.max(0,Math.min(1,(clientX-r.left)/r.width));
+    $('progBar').style.width=(ratio*100)+'%';
+    if(v.duration>0&&isFinite(v.duration)){try{v.currentTime=ratio*v.duration;}catch(e){}}
+  }
+  function progDown(e){
+    progDragging=true;prog.classList.add('drag');
+    e.stopPropagation();
+    if(e.cancelable)e.preventDefault();
+    var x=(e.clientX!=null)?e.clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:0);
+    seekTo(x);
+  }
+  function progMove(e){
+    if(!progDragging)return;
+    e.stopPropagation();
+    var x=(e.clientX!=null)?e.clientX:(e.touches&&e.touches[0]?e.touches[0].clientX:0);
+    seekTo(x);
+  }
+  function progUp(){if(progDragging){progDragging=false;prog.classList.remove('drag');}}
+  prog.addEventListener('touchstart',progDown,{passive:false});
+  prog.addEventListener('touchmove',progMove,{passive:false});
+  prog.addEventListener('touchend',function(e){e.stopPropagation();progUp();},{passive:true});
+  prog.addEventListener('touchcancel',progUp,{passive:true});
+  prog.addEventListener('pointerdown',function(e){if(e.pointerType==='touch')return;progDown(e);});
+  document.addEventListener('pointermove',function(e){if(e.pointerType==='touch')return;progMove(e);});
+  document.addEventListener('pointerup',function(e){if(e.pointerType==='touch')return;progUp();});
+
   v.addEventListener('click',function(){
+    if(Date.now()-lpBlockAt<600)return;
     if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
     else v.pause();
   });
@@ -4966,7 +5070,7 @@
     }
     else if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
   };
-  window.__miniVideoPause=function(){try{v.pause();}catch(e){}closeComments();};
+  window.__miniVideoPause=function(){try{v.pause();v.playbackRate=1;}catch(e){}endLongPress();closeComments();};
   window.__miniVideoStart();
 })();
 </script>
