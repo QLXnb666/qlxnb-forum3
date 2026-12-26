@@ -4317,8 +4317,9 @@
     return h;
   }
 
-  var pool=[], pn=1, cur=null, loading=false, muted=true, timer=null, guard=null;
+  var pool=[], pn=1+Math.floor(Math.random()*30), cur=null, loading=false, muted=true, timer=null, guard=null;
   var tried=0, recPhase=false, searchMode=false, searchKey='';
+  var seen={};   // 本次会话已入池的 bvid，避免重复刷到同一个
 
   function num(n){return Number(n)||0;}
   function fmt(n){n=num(n);return n>=10000?(n/10000).toFixed(1)+'万':String(n);}
@@ -4337,21 +4338,29 @@
     };
   }
   // 刷「推荐页」：/x/web-interface/wbi/index/top/feed/rcmd（不是热门 popular）
+  function uniqueNew(list){
+    return list.filter(function(x){
+      if(!x||!x.bvid||seen[x.bvid])return false;
+      seen[x.bvid]=1;return true;
+    });
+  }
   function fetchFeed(){
     if(WEB_MODE){
-      var list=WEB_POOL.map(webItem);
-      pool=pool.concat(list);
+      var arr=WEB_POOL.map(webItem);
+      for(var i=arr.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}
+      var wl=uniqueNew(arr);
+      pool=pool.concat(wl);
       pn+=1;
-      return Promise.resolve(list);
+      return Promise.resolve(wl);
     }
     return ensureBuvid().then(function(){
-      return biliGet('/x/web-interface/wbi/index/top/feed/rcmd?ps=20&fresh_type=3&fresh_idx='+pn);
+      return biliGet('/x/web-interface/wbi/index/top/feed/rcmd?ps=20&fresh_type=3&fresh_idx='+pn+'&_t='+Date.now());
     }).then(function(j){
       if(!j||j.code!==0||!j.data||!j.data.item)throw new Error('推荐列表获取失败');
       var raw=j.data.item||[];
-      var list=raw.map(normFeed).filter(function(x){return !!x;});
-      if(!list.length){pn+=1;return fetchFeed();}
+      var list=uniqueNew(raw.map(normFeed).filter(function(x){return !!x;}));
       pn+=1;
+      if(!list.length)return fetchFeed();
       pool=pool.concat(list);
       return list;
     });
@@ -4458,10 +4467,8 @@
           $('vtitle').textContent='搜索结果已刷完';
           return;
         }
-        var need=recPhase;
-        var p=need?Promise.resolve():fetchFeed();
-        p.then(function(){
-          if(need){recPhase=false;tried=0;}
+        if(recPhase){recPhase=false;pool=[];tried=0;}   // 推荐刷完，清空再接推荐页，绝不重复播
+        fetchFeed().then(function(){
           loading=false;loadNext(dir);
         }).catch(function(e){
           showSpin(false);showPull(false);loading=false;
@@ -4624,7 +4631,7 @@
     if(!miniStarted){
       miniStarted=true;
       loadRecs().catch(function(){}).then(function(){
-        var recs=Object.keys(recMap).map(function(k){return recMap[k].item;});
+        var recs=uniqueNew(Object.keys(recMap).map(function(k){return recMap[k].item;}));
         if(recs.length){pool=recs;tried=0;recPhase=true;}
         else recPhase=false;
         loadNext('up');
