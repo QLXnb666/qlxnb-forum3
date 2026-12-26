@@ -233,6 +233,16 @@
   #p-video .cm-like{display:flex;align-items:center;gap:4px}
   #p-video .cm-mask{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:35;opacity:0;pointer-events:none;transition:opacity .28s}
   #p-video .cm-mask.on{opacity:1;pointer-events:auto}
+  #p-video .mp-head.web-dl{background:#2b5c8f;justify-content:center}
+  #p-video .mp-head.web-dl .mp-back{position:absolute;left:0}
+  #p-video .dl-view{position:absolute;inset:0;z-index:29;background:#f4f5f6;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 32px;text-align:center;color:#222}
+  #p-video .dl-view[hidden]{display:none}
+  #p-video .dl-ico{width:72px;height:72px;color:#2b5c8f;margin-bottom:22px}
+  #p-video .dl-t{font-size:19px;font-weight:600;color:#222;line-height:1.5}
+  #p-video .dl-s{font-size:13px;color:#888;margin-top:10px;line-height:1.6}
+  #p-video .dl-btn{display:block;width:100%;max-width:280px;margin-top:32px;padding:15px 0;border-radius:10px;background:#2b5c8f;color:#fff;font-size:16px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+  #p-video .dl-btn:active{background:#244c76}
+  #p-video .dl-tip{font-size:12px;color:#aaa;margin-top:16px}
   .pf-hero{background:#2b5c8f;height:120px;position:relative;}
   .pf-card{margin:-52px 12px 0;background:#fff;border-radius:10px;padding:16px 16px 18px;position:relative;box-shadow:0 2px 10px rgba(0,0,0,.06);text-align:center;}
   .pf-avatar{width:82px;height:82px;border-radius:10px;margin:-52px auto 10px;border:3px solid #fff;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.15);font-size:34px;display:flex;align-items:center;justify-content:center;background:#e8edf3;color:#2b5c8f;cursor:pointer;}
@@ -605,6 +615,14 @@
     <div class="u-httitle">用户主页</div>
   </div>
   <div class="u-body" id="uBody"></div>
+</div>
+
+<div class="dl-view" id="dlView" hidden>
+  <svg class="dl-ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>
+  <div class="dl-t">只有客户端才可以体验本功能</div>
+  <div class="dl-s">请下载安卓客户端后打开，即可刷视频、点赞推荐与评论</div>
+  <a class="dl-btn" id="dlBtn" href="https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?download=1" download="不信-安卓客户端.apk">下载安卓客户端</a>
+  <div class="dl-tip">安卓 APK · 安装包会随版本自动更新</div>
 </div>
 
 <div class="stage" id="stage">
@@ -3460,6 +3478,24 @@
   function saveCoverSetting(value){
     return sb('app_settings',{method:'POST',headers:{'content-type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({key:'moments_cover',value:value,updated_at:new Date().toISOString()})});
   }
+  // ---------- 上传安卓客户端 APK（仅「钱」可上传，覆盖固定下载直链）----------
+  function openUploadApk(){
+    var u=readUser();
+    if(!u||u.name!=='钱'){toast('只有「钱」能上传安卓客户端');return;}
+    var inp=document.createElement('input');inp.type='file';inp.accept='.apk,application/vnd.android.package-archive';
+    inp.style.display='none';document.body.appendChild(inp);
+    inp.onchange=function(){
+      var f=inp.files&&inp.files[0];inp.value='';
+      if(!f)return;
+      if(!/\.apk$/i.test(f.name)){toast('请选择 .apk 安装包');return;}
+      toast('正在上传安卓客户端（'+(f.size/1048576).toFixed(1)+'MB）…');
+      fetch(IMG_BUCKET+'client.apk',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,
+        'Content-Type':'application/vnd.android.package-archive','x-upsert':'true'},body:f})
+        .then(function(r){if(!r.ok)throw new Error('上传失败 '+r.status);toast('安卓客户端已更新，网页端下载即为最新版');})
+        .catch(function(e){toast('上传失败：'+e.message);});
+    };
+    inp.click();
+  }
   function openCover(){
     var u=readUser();
     if(!u){toast('请先登录');return;}
@@ -3756,6 +3792,7 @@
       (u.name==='钱'?'<div class="row" id="mCover"><div class="row-main"><div class="row-name">朋友圈背景图</div></div><span class="arrow">›</span></div>':'')+
       (u.name==='钱'?'<div class="row" id="mTrash"><div class="row-main"><div class="row-name">存储清理</div><div class="row-sub">清理没人用的文件</div></div><span class="arrow">›</span></div>':'')+
       (u.name==='钱'?'<div class="row" id="mAcc"><div class="row-main"><div class="row-name">账号列表</div></div><span class="arrow">›</span></div>':'')+
+      (u.name==='钱'?'<div class="row" id="mApk"><div class="row-main"><div class="row-name">上传安卓客户端</div><div class="row-sub">更新网页端下载的 APK 安装包</div></div><span class="arrow">›</span></div>':'')+
       '<div class="row" id="mAbout"><div class="row-main"><div class="row-name">关于</div><div class="row-sub">'+(u.name==='钱'?'修改班级介绍':'班级介绍')+'</div></div><span class="arrow">›</span></div>'+
       '<div class="row" id="mAnonRec"><div class="row-main"><div class="row-name">匿名推荐</div><div class="row-sub">推荐视频时只显示「匿名」</div></div><span class="sw'+(isAnonRec()?' on':'')+'" id="anonRecSw"><i></i></span></div>'+
       '</div><div class="page-hd">其他</div><div class="list">'+
@@ -3767,6 +3804,7 @@
     if($('mCover'))$('mCover').onclick=openCover;
     if($('mTrash'))$('mTrash').onclick=openTrash;
     if($('mAcc'))$('mAcc').onclick=openAccounts;
+    if($('mApk'))$('mApk').onclick=openUploadApk;
     if($('mAbout'))$('mAbout').onclick=openAbout;
     $('mAnonRec').onclick=function(){
       var on=!isAnonRec();
@@ -4237,6 +4275,8 @@
   // ============ 数据通道：App 原生桥 / 本地代理 / 网页端 Supabase 转发，三端同一套逻辑 ============
   var bridge=window.QLXBili||null;
   var proxy=window.BILI_PROXY||'';
+  var isWebOnly=!(bridge&&bridge.api)&&!proxy;
+  if(isWebOnly){$('dlView').hidden=false;$('searchBtn').style.display='none';document.querySelector('#p-video .mp-head').classList.add('web-dl');}
   var FN='https://bxpqhpwzixoorkuhjqdx.supabase.co/functions/v1/bili-proxy?path=';
   function biliGet(path){
     if(bridge&&bridge.api){
@@ -4852,6 +4892,7 @@
 
   var miniStarted=false;
   window.__miniVideoStart=function(){
+    if(isWebOnly){$('dlBtn').href='https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?t='+Date.now();return;}
     if(!miniStarted){
       miniStarted=true;
       loadRecs().catch(function(){}).then(function(){
@@ -4863,7 +4904,7 @@
     }
     else if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
   };
-  window.__miniVideoPause=function(){try{v.pause();}catch(e){}closeComments();};
+  window.__miniVideoPause=function(){if(isWebOnly)return;try{v.pause();}catch(e){}closeComments();};
   window.__miniVideoStart();
 })();
 </script>
