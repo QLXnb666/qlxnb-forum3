@@ -106,6 +106,7 @@
   /* ===== B站刷视频小程序 ===== */
   body.tab-video #topbar{display:none;}
   body.tab-video #content{top:0;}
+  #p-video{color:#fff}
   #p-video *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   #p-video svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #p-video .mp-head{position:absolute;top:0;left:0;right:0;height:calc(48px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:space-between;z-index:30;background:linear-gradient(180deg,rgba(0,0,0,.62),rgba(0,0,0,0))}
@@ -157,21 +158,18 @@
   #p-video .u-num b{display:block;font-size:18px;color:#fff;font-weight:600}
   #p-video .u-num span{font-size:11px;color:#8a8f99}
   #p-video .u-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px}
-  #p-video .u-name b{font-size:20px;color:#fb7299;font-weight:700}
-  #p-video .u-badge{font-size:10px;padding:1px 5px;border-radius:3px;line-height:1.5;background:#fb7299;color:#fff}
-  #p-video .u-badge.lv{background:#6d7a8c}
-  #p-video .u-approve{font-size:12px;color:#e0b070;margin-top:8px;display:flex;align-items:center;gap:5px}
-  #p-video .u-approve svg{width:14px;height:14px;fill:#e0b070;stroke:none}
+  #p-video .u-name b{font-size:20px;color:#6aa7e0;font-weight:700}
+  #p-video .u-badge{font-size:10px;padding:1px 5px;border-radius:3px;line-height:1.5;background:#3a76b8;color:#fff}
+  #p-video .u-badge.lv{background:#2b5c8f}
+  #p-video .u-approve{font-size:12px;color:#6aa7e0;margin-top:8px;display:flex;align-items:center;gap:5px}
+  #p-video .u-approve svg{width:14px;height:14px;fill:#6aa7e0;stroke:none}
   #p-video .u-sign{font-size:14px;color:#d8dade;line-height:1.55;margin-top:10px;white-space:pre-wrap;word-break:break-word}
   #p-video .u-uid{font-size:12px;color:#7e838d;margin-top:10px}
   #p-video .u-tabs{display:flex;border-bottom:1px solid rgba(255,255,255,.08);background:#141519}
   #p-video .u-tab{flex:1;text-align:center;padding:13px 0;font-size:14px;color:#9a9fa8;cursor:pointer;position:relative}
-  #p-video .u-tab.on{color:#fff;font-weight:600}
-  #p-video .u-tab.on:after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:24px;height:2px;background:#fb7299;border-radius:2px}
+  #p-video .u-tab.on{color:#6aa7e0;font-weight:600}
+  #p-video .u-tab.on:after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:24px;height:2px;background:#3a76b8;border-radius:2px}
   #p-video .u-sec{padding:10px 12px}
-  #p-video .u-subtabs{display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap}
-  #p-video .u-subtab{font-size:13px;color:#b8bcc4;padding:6px 14px;border-radius:16px;background:#202227;cursor:pointer}
-  #p-video .u-subtab.on{background:#2f4240;color:#7fd1a8}
   #p-video .u-arc{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer}
   #p-video .u-arc:active{background:rgba(255,255,255,.05)}
   #p-video .u-arc-thumb{position:relative;width:132px;height:78px;border-radius:5px;overflow:hidden;background:#1c1d21;flex:0 0 auto}
@@ -229,7 +227,7 @@
   #p-video .cm-item{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)}
   #p-video .cm-av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#333;flex:0 0 auto;cursor:pointer}
   #p-video .cm-body{flex:1;min-width:0}
-  #p-video .cm-name{font-size:13px;color:#9ab;font-weight:600;margin-bottom:4px;cursor:pointer;width:fit-content}
+  #p-video .cm-name{font-size:13px;color:#6aa7e0;font-weight:600;margin-bottom:4px;cursor:pointer;width:fit-content}
   #p-video .cm-text{font-size:14px;line-height:1.5;color:#eee;word-break:break-word}
   #p-video .cm-foot{display:flex;align-items:center;gap:14px;margin-top:6px;font-size:11px;color:#777}
   #p-video .cm-like{display:flex;align-items:center;gap:4px}
@@ -4708,6 +4706,18 @@
                 pic:pic,length:x.duration||'',created:num(x.pubdate),play:num(x.play),video_review:num(x.video_review)};
             });
           }).catch(function(){});
+      }).then(function(){
+        if(userArcs.length)return;
+        return biliGet('/x/series/recArchivesByKeywords?mid='+m+'&keywords=&pn=1&ps=20')
+          .then(function(j){
+            var arcs=(j&&j.data&&j.data.archives)||[];
+            userArcs=arcs.filter(function(x){return !!x.bvid&&(!x.upMid||num(x.upMid)===m);}).map(function(x){
+              var pic=String(x.pic||'');if(pic.indexOf('//')===0)pic='https:'+pic;
+              var d=num(x.duration), len=d?Math.floor(d/60)+':'+(('0'+(d%60)).slice(-2)):'';
+              return {bvid:x.bvid,aid:num(x.aid),title:String(x.title||'').replace(/<[^>]+>/g,''),
+                pic:pic,length:len,created:num(x.pubdate),play:num(x.stat&&x.stat.view),video_review:0};
+            });
+          }).catch(function(){});
       }).then(renderUser);
     });
   }
@@ -4730,10 +4740,10 @@
     if(approve)html+='<div class="u-approve"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h8l-2 8 12-13h-8z"/></svg>'+esc(approve)+'</div>';
     if(c.sign)html+='<div class="u-sign">'+esc(c.sign)+'</div>';
     if(c.mid)html+='<div class="u-uid">UID: '+esc(c.mid)+'</div>';
-    html+='</div><div class="u-tabs"><div class="u-tab on">投稿</div><div class="u-tab">动态</div><div class="u-tab">主页</div></div>';
+    html+='</div><div class="u-tabs"><div class="u-tab on" style="flex:none;padding:0 16px">投稿</div></div>';
     if(userArcs.length){
       var ic=slIcons();
-      html+='<div class="u-sec"><div class="u-subtabs"><span class="u-subtab on">视频</span></div>';
+      html+='<div class="u-sec">';
       html+=userArcs.map(function(x,i){
         var pic=String(x.pic||'');if(pic.indexOf('//')===0)pic='https:'+pic;
         var dur=x.length?'<span class="u-arc-dur">'+esc(x.length)+'</span>':'';
@@ -4854,6 +4864,7 @@
     else if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
   };
   window.__miniVideoPause=function(){try{v.pause();}catch(e){}closeComments();};
+  window.__miniVideoStart();
 })();
 </script>
 </body>
