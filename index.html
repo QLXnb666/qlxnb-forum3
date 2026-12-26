@@ -123,6 +123,11 @@
   #p-video .search-x{font-size:20px;color:rgba(255,255,255,.7);padding:0 4px;cursor:pointer}
   #p-video .stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
   #p-video #v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  #p-video #biframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:2}
+  #p-video #biframe[hidden]{display:none}
+  #p-video.web-mode #v,#p-video.web-mode .sbtn[data-native]{display:none}
+  #p-video.web-mode .cover-img{z-index:3}
+
   #p-video .stage.cover #v{object-fit:cover}
   #p-video .cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.55);z-index:0;transition:opacity .3s}
   #p-video .cover-img.gone{opacity:0}
@@ -532,6 +537,7 @@
 <div class="stage" id="stage">
   <img class="cover-img" id="cover" alt="">
   <video id="v" playsinline webkit-playsinline loop muted preload="metadata"></video>
+  <iframe id="biframe" hidden allowfullscreen allow="autoplay; fullscreen; encrypted-media" referrerpolicy="no-referrer"></iframe>
 
   <div class="pull" id="pull"><span class="mini-ring"></span><span>正在刷出下一条…</span></div>
   <div class="spin" id="spin"><div class="ring"></div><div class="spin-txt">加载中…</div></div>
@@ -548,19 +554,20 @@
   </div>
 
   <div class="side">
+    <div class="sbtn" id="nextBtn" title="下一条" hidden><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg><span class="lbl">下一条</span></div>
     <div class="sbtn" id="likeBtn" title="点赞推荐">
       <svg id="likeIco" viewBox="0 0 24 24"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.6 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.4 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6L12 20.5z"/></svg>
       <span class="lbl" id="likeLbl">赞</span>
     </div>
-    <div class="sbtn" id="sound" title="声音">
+    <div class="sbtn" id="sound" data-native title="声音">
       <svg id="soundIco" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>
       <span class="lbl" id="soundLbl">静音</span>
     </div>
-    <div class="sbtn" id="cmBtn" title="评论">
+    <div class="sbtn" id="cmBtn" data-native title="评论">
       <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
       <span class="lbl" id="cmCnt">评论</span>
     </div>
-    <div class="sbtn" id="fit" title="比例">
+    <div class="sbtn" id="fit" data-native title="比例">
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>
       <span class="lbl" id="fitLbl">原始</span>
     </div>
@@ -4161,7 +4168,10 @@
   // 2) 本地预览：走 window.BILI_PROXY 指向的本地代理
   var bridge=window.QLXBili||null;
   var proxy=window.BILI_PROXY||'';
-  var SDK_READY=!!(bridge||proxy);
+  var WEB_MODE=!(bridge||proxy);         // 纯网页端：B站官方 iframe 播放器 + 内置推荐池
+  var SDK_READY=true;
+  var WEB_POOL="+pool+";
+  if(WEB_MODE)$('p-video').classList.add('web-mode');
 
   function biliGet(path){
     if(bridge&&bridge.api){
@@ -4176,7 +4186,14 @@
     if(proxy){
       return fetch(proxy+'/api?path='+encodeURIComponent(path)).then(function(r){return r.json();});
     }
-    return Promise.reject(new Error('未连接 B站 数据通道'));
+    return Promise.reject(new Error('网页端使用内置池'));
+  }
+  function webItem(a){
+    var pic=String(a[3]||'').replace(/^http:/,'https:');
+    var face=String(a[5]||'').replace(/^http:/,'https:');
+    return {bvid:a[0],cid:a[1]||0,aid:0,title:a[2],pic:pic,
+      owner:{name:a[4]||'UP主',face:face},
+      stat:{view:a[6]||0,like:a[7]||0,danmaku:a[8]||0,reply:a[9]||0},tname:'推荐'};
   }
   function videoSrc(u){
     return (bridge&&bridge.proxyUrl)?bridge.proxyUrl(u):(proxy?proxy+'/video?u='+encodeURIComponent(u):u);
@@ -4231,7 +4248,7 @@
   function itemFromRec(r){
     return {
       bvid:r.bvid, aid:r.aid||0, cid:r.cid||0,
-      title:r.title||'', pic:r.pic||'',
+      title:r.title||'', pic:String(r.pic||'').replace(/^http:/,'https:'),
       owner:{name:r.owner_name||'UP主',face:r.owner_face||''},
       stat:{view:0,like:0,danmaku:0,reply:0},
       tname:'推荐'
@@ -4241,16 +4258,34 @@
     if(!cur||!cur.bvid)return;
     var me=recName();
     if(!me)return;                       // 未登录不写，静默
-    if(likedSet[cur.bvid])return;        // 已赞过不重复
-    likedSet[cur.bvid]=1;
-    var row={bvid:cur.bvid,title:cur.title||'',pic:cur.pic||'',
+    var bvid=cur.bvid;
+    if(likedSet[bvid]){                  // 再点一下取消，只删本人那条
+      delete likedSet[bvid];
+      if(recMap[bvid]){
+        var arr=recMap[bvid].names,idx=arr.indexOf(me);
+        if(idx>=0)arr.splice(idx,1);
+        if(!arr.length)delete recMap[bvid];
+      }
+      updateLikeUI();
+      supa('?bvid=eq.'+encodeURIComponent(bvid)+'&recommender=eq.'+encodeURIComponent(me),{method:'DELETE'}).catch(function(){
+        likedSet[bvid]=1;
+        if(!recMap[bvid])recMap[bvid]={names:[],item:cur};
+        if(recMap[bvid].names.indexOf(me)<0)recMap[bvid].names.push(me);
+        updateLikeUI();
+      });
+      return;
+    }
+    likedSet[bvid]=1;
+    var row={bvid:bvid,title:cur.title||'',pic:cur.pic||'',
       owner_name:cur.owner&&cur.owner.name||'',owner_face:cur.owner&&cur.owner.face||'',
       aid:cur.aid||0,cid:cur.cid||0,recommender:me};
-    if(!recMap[cur.bvid])recMap[cur.bvid]={names:[],item:cur};
-    if(recMap[cur.bvid].names.indexOf(me)<0)recMap[cur.bvid].names.push(me);
+    if(!recMap[bvid])recMap[bvid]={names:[],item:cur};
+    if(recMap[bvid].names.indexOf(me)<0)recMap[bvid].names.push(me);
     updateLikeUI();
     supa('',{method:'POST',body:row,prefer:'return=minimal'}).catch(function(){
-      delete likedSet[cur.bvid];updateLikeUI();   // 失败回滚，全程无提示
+      delete likedSet[bvid];
+      if(recMap[bvid]){var a=recMap[bvid].names,i=a.indexOf(me);if(i>=0)a.splice(i,1);if(!a.length)delete recMap[bvid];}
+      updateLikeUI();                    // 失败回滚，全程无提示
     });
   }
   function updateLikeUI(){
@@ -4303,6 +4338,12 @@
   }
   // 刷「推荐页」：/x/web-interface/wbi/index/top/feed/rcmd（不是热门 popular）
   function fetchFeed(){
+    if(WEB_MODE){
+      var list=WEB_POOL.map(webItem);
+      pool=pool.concat(list);
+      pn+=1;
+      return Promise.resolve(list);
+    }
     return ensureBuvid().then(function(){
       return biliGet('/x/web-interface/wbi/index/top/feed/rcmd?ps=20&fresh_type=3&fresh_idx='+pn);
     }).then(function(j){
@@ -4318,6 +4359,15 @@
   function doSearch(kw){
     searchKey=kw;searchMode=true;recPhase=false;tried=0;loading=false;pool=[];
     $('mpTitle').textContent='搜索：'+kw;
+    if(WEB_MODE){
+      var k=kw.toLowerCase();
+      var hits=WEB_POOL.map(webItem).filter(function(x){
+        return (x.title||'').toLowerCase().indexOf(k)>=0||(x.owner&&x.owner.name||'').toLowerCase().indexOf(k)>=0;
+      });
+      if(!hits.length)hits=WEB_POOL.map(webItem);
+      pool=hits;showSpin(false);showPull(false);loading=false;loadNext('up');
+      return Promise.resolve();
+    }
     return ensureBuvid().then(function(){
       return biliGet('/x/web-interface/search/type?search_type=video&keyword='+encodeURIComponent(kw)+'&page=1&page_size=20');
     }).then(function(j){
@@ -4373,6 +4423,11 @@
     });
   }
   function playUrl(item,cb,attempt){
+    if(WEB_MODE){
+      var q='https://player.bilibili.com/player.html?bvid='+encodeURIComponent(item.bvid)
+        +(item.cid?'&cid='+item.cid:'')+'&page=1&high_quality=1&danmaku=0&autoplay=1';
+      cb(q);return;
+    }
     attempt=attempt||0;
     var qn=muted?64:80;
     ensureCid(item).then(function(cid){
@@ -4419,26 +4474,35 @@
       renderMeta(item);
       playUrl(item,function(src){
         if(!src){showSpin(false);showPull(false);loading=false;loadNext('up');return;}
-        v.pause();
-        v.src=src;
-        v.muted=muted;
-        v.load();
-        var p=v.play();
-        if(p&&p.catch)p.catch(function(){});
-        guard=setTimeout(function(){
-          if(v.readyState<2&&loading){showSpin(false);showPull(false);loading=false;loadNext('up');}
-        },10000);
+        if(WEB_MODE){
+          cover.src=mediaSrc(item.pic||'');cover.classList.remove('gone');
+          $('biframe').src=src;$('biframe').hidden=false;
+          showSpin(false);showPull(false);loading=false;clearTimeout(guard);
+          guard=setTimeout(function(){cover.classList.add('gone');},1200);
+        }else{
+          v.pause();
+          v.src=src;
+          v.muted=muted;
+          v.load();
+          var p=v.play();
+          if(p&&p.catch)p.catch(function(){});
+          guard=setTimeout(function(){
+            if(v.readyState<2&&loading){showSpin(false);showPull(false);loading=false;loadNext('up');}
+          },10000);
+        }
       });
     },480);
   }
 
   function onReady(){
+    if(WEB_MODE)return;
     showSpin(false);showPull(false);loading=false;clearTimeout(guard);
     cover.classList.add('gone');
   }
   v.addEventListener('loadeddata',onReady);
   v.addEventListener('canplay',onReady);
   v.addEventListener('error',function(){
+    if(WEB_MODE)return;
     showSpin(false);showPull(false);loading=false;clearTimeout(guard);
     loadNext('up');
   });
@@ -4535,6 +4599,7 @@
     if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
     else v.pause();
   });
+  if(WEB_MODE){$('nextBtn').hidden=false;$('nextBtn').onclick=function(e){e.stopPropagation();loadNext('up');};}
   $('likeBtn').onclick=function(e){e.stopPropagation();likeCurrent();};
   $('sound').onclick=function(e){
     e.stopPropagation();muted=!muted;v.muted=muted;
