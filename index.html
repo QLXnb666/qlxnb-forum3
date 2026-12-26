@@ -93,6 +93,10 @@
   .list .row .row-main{flex:1;min-width:0;}
   .list .row .row-name{font-size:15px;}
   .list .row .arrow{color:#bbb;}
+  .sw{width:44px;height:26px;border-radius:13px;background:#ccc;position:relative;flex:0 0 auto;transition:background .2s}
+  .sw i{position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .sw.on{background:#2b5c8f}
+  .sw.on i{left:20px}
   .avatar{border-radius:4px;background:#eef2f7;display:flex;align-items:center;justify-content:center;color:#2b5c8f;overflow:hidden;flex:0 0 auto;}
   .avatar img{width:100%;height:100%;object-fit:cover;}
   .tag{display:inline-block;background:#ffe9c9;color:#a86a00;font-size:11px;border-radius:3px;padding:1px 4px;margin-left:6px;vertical-align:middle;}
@@ -109,10 +113,14 @@
   #p-video .mp-back{width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
   #p-video .mp-back svg{width:26px;height:26px}
   #p-video .mp-title{font-size:17px;font-weight:600;letter-spacing:.5px}
-  #p-video .mp-cap{display:flex;align-items:center;gap:0;border:1px solid rgba(255,255,255,.35);border-radius:18px;height:30px;background:rgba(0,0,0,.25)}
-  #p-video .mp-cap span{width:40px;height:30px;display:flex;align-items:center;justify-content:center}
-  #p-video .mp-cap svg{width:18px;height:18px}
-  #p-video .mp-cap span+span{border-left:1px solid rgba(255,255,255,.28)}
+  #p-video .mp-act{width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #p-video .mp-act svg{width:22px;height:22px}
+  #p-video .searchbar{position:absolute;top:calc(48px + env(safe-area-inset-top));left:0;right:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(0,0,0,.72);z-index:32}
+  #p-video .searchbar[hidden]{display:none}
+  #p-video .searchbar input{flex:1;height:36px;border:0;border-radius:18px;background:rgba(255,255,255,.16);color:#fff;padding:0 14px;font-size:14px;outline:none}
+  #p-video .searchbar input::placeholder{color:rgba(255,255,255,.55)}
+  #p-video .search-go{font-size:14px;color:#fff;padding:0 6px;cursor:pointer}
+  #p-video .search-x{font-size:20px;color:rgba(255,255,255,.7);padding:0 4px;cursor:pointer}
   #p-video .stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
   #p-video #v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   #p-video .stage.cover #v{object-fit:cover}
@@ -139,7 +147,10 @@
   #p-video .sbtn .lbl{font-size:10px;color:rgba(255,255,255,.85)}
   #p-video .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2);z-index:18}
   #p-video .prog i{display:block;height:100%;width:0;background:#fff;transition:width .1s linear}
-  #p-video .hint{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:11px;color:rgba(255,255,255,.5);z-index:14;pointer-events:none;white-space:nowrap}
+  #p-video .rec-by{font-size:13px;color:#3a76b8;font-weight:600;margin-top:5px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+  #p-video .rec-by[hidden]{display:none}
+  #p-video .sbtn.liked svg{fill:#3a76b8;stroke:#3a76b8}
+  #p-video .sbtn.liked .lbl{color:#6aa7e0}
   #p-video .pause-ico{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:16;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
   #p-video .pause-ico svg{width:56px;height:56px;fill:rgba(255,255,255,.85);stroke:none}
   #p-video .pause-ico[hidden]{display:none}
@@ -509,12 +520,14 @@
   <section class="panel" id="p-video" hidden>
 <header class="mp-head">
   <div class="mp-back" id="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
-  <div class="mp-title">视频</div>
-  <div class="mp-cap">
-    <span><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
-    <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span>
-  </div>
+  <div class="mp-title" id="mpTitle">视频</div>
+  <div class="mp-act" id="searchBtn" title="搜索"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></div>
 </header>
+<div class="searchbar" id="searchBar" hidden>
+  <input id="searchInput" type="search" placeholder="搜索 B站 视频" autocomplete="off">
+  <span class="search-go" id="searchGo">搜索</span>
+  <span class="search-x" id="searchX">×</span>
+</div>
 
 <div class="stage" id="stage">
   <img class="cover-img" id="cover" alt="">
@@ -531,9 +544,14 @@
     </div>
     <div class="vtitle" id="vtitle">正在加载视频…</div>
     <div class="vtags" id="vtags"></div>
+    <div class="rec-by" id="recBy" hidden></div>
   </div>
 
   <div class="side">
+    <div class="sbtn" id="likeBtn" title="点赞推荐">
+      <svg id="likeIco" viewBox="0 0 24 24"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.6 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.4 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6L12 20.5z"/></svg>
+      <span class="lbl" id="likeLbl">赞</span>
+    </div>
     <div class="sbtn" id="sound" title="声音">
       <svg id="soundIco" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>
       <span class="lbl" id="soundLbl">静音</span>
@@ -549,7 +567,6 @@
   </div>
 
   <div class="prog"><i id="progBar"></i></div>
-  <div class="hint" id="hint">上下滑动刷视频 · 点一下暂停 / 播放</div>
 </div>
 
 <div class="cm-mask" id="cmMask"></div>
@@ -3634,6 +3651,7 @@
     if(tab==='moments')loadMoments();else if(tab==='chat')loadChatList();else if(tab==='contacts')loadContacts();else renderMe();
   }
   var meSig='',meTried=false;
+  function isAnonRec(){try{return localStorage.getItem('cg3z_anon_rec')==='1';}catch(e){return false;}}
   function renderMe(){
     var box=$('meBox');var u=readUser();
     if(!u){box.removeAttribute('data-ready');meSig='';meTried=false;loginWall(box,'我的信息');return;}
@@ -3661,6 +3679,7 @@
       (u.name==='钱'?'<div class="row" id="mTrash"><div class="row-main"><div class="row-name">存储清理</div><div class="row-sub">清理没人用的文件</div></div><span class="arrow">›</span></div>':'')+
       (u.name==='钱'?'<div class="row" id="mAcc"><div class="row-main"><div class="row-name">账号列表</div></div><span class="arrow">›</span></div>':'')+
       '<div class="row" id="mAbout"><div class="row-main"><div class="row-name">关于</div><div class="row-sub">'+(u.name==='钱'?'修改班级介绍':'班级介绍')+'</div></div><span class="arrow">›</span></div>'+
+      '<div class="row" id="mAnonRec"><div class="row-main"><div class="row-name">匿名推荐</div><div class="row-sub">推荐视频时只显示「匿名」</div></div><span class="sw'+(isAnonRec()?' on':'')+'" id="anonRecSw"><i></i></span></div>'+
       '</div><div class="page-hd">其他</div><div class="list">'+
       '<div class="row" id="mPosts"><div class="row-main"><div class="row-name">我的朋友圈</div><div class="row-sub">我发过的动态</div></div><span class="arrow">›</span></div>'+
       '<div class="row" id="mLogout"><div class="row-main"><div class="row-name" style="color:#c00">退出登录</div></div></div></div>';
@@ -3671,6 +3690,11 @@
     if($('mTrash'))$('mTrash').onclick=openTrash;
     if($('mAcc'))$('mAcc').onclick=openAccounts;
     if($('mAbout'))$('mAbout').onclick=openAbout;
+    $('mAnonRec').onclick=function(){
+      var on=!isAnonRec();
+      try{localStorage.setItem('cg3z_anon_rec',on?'1':'0');}catch(e){}
+      $('anonRecSw').classList.toggle('on',on);
+    };
     $('mPosts').onclick=openMyPosts;
     $('mLogout').onclick=function(){
       var el=$('mLogout'),n=el.querySelector('.row-name');
@@ -4159,6 +4183,89 @@
   }
   function mediaSrc(u){return u?videoSrc(u):'';}
 
+  // ============ 推荐数据层（Supabase video_likes，2 天有效） ============
+  var SB='https://bxpqhpwzixoorkuhjqdx.supabase.co/rest/v1/video_likes';
+  var SKEY='sb_publishable_VjHccnLiYbyczyvr3Ycyvg_ke8j9_hk';
+  var SH={'apikey':SKEY,'Authorization':'Bearer '+SKEY,'Accept':'application/json'};
+  var TWO_DAYS=2*24*3600*1000;
+  function supa(path,opt){
+    opt=opt||{};
+    var h={};for(var k in SH)h[k]=SH[k];
+    var o={method:opt.method||'GET',headers:h};
+    if(opt.body){h['Content-Type']='application/json';o.body=JSON.stringify(opt.body);}
+    if(opt.prefer)h['Prefer']=opt.prefer;
+    return fetch(SB+path,o).then(function(r){
+      if(!r.ok&&r.status!==204)throw new Error('推荐服务 '+r.status);
+      if(r.status===204)return null;
+      return r.text().then(function(t){if(!t)return null;try{return JSON.parse(t);}catch(e){return null;}});
+    });
+  }
+  function userNick(){
+    try{var u=JSON.parse(localStorage.getItem('cg3z_forum_user')||'null');return u&&u.name||'';}catch(e){return '';}
+  }
+  function isAnon(){try{return localStorage.getItem('cg3z_anon_rec')==='1';}catch(e){return false;}}
+  function recName(){return isAnon()?'匿名':userNick();}
+  function cutoff(){return new Date(Date.now()-TWO_DAYS).toISOString();}
+
+  var recMap={};      // bvid -> {names:[...], item:{...}}
+  var likedSet={};    // 当前推荐身份已赞过的 bvid
+  function loadRecs(){
+    var cut=cutoff();
+    return supa('?select=*&created_at=gte.'+encodeURIComponent(cut)+'&order=created_at.asc&limit=2000')
+      .then(function(rows){
+        rows=rows||[];
+        var m={},mine={};
+        var me=recName();
+        rows.forEach(function(r){
+          if(!r.bvid)return;
+          var name=r.recommender||'匿名';
+          if(!m[r.bvid])m[r.bvid]={names:[],item:itemFromRec(r)};
+          if(m[r.bvid].names.indexOf(name)<0)m[r.bvid].names.push(name);
+          if(me&&name===me)mine[r.bvid]=1;
+        });
+        recMap=m;likedSet=mine;
+        // 顺手删掉超过 2 天的推荐记录（整个删掉，干脆没了）
+        return supa('?created_at=lt.'+encodeURIComponent(cut),{method:'DELETE'}).catch(function(){});
+      }).then(function(){return recMap;});
+  }
+  function itemFromRec(r){
+    return {
+      bvid:r.bvid, aid:r.aid||0, cid:r.cid||0,
+      title:r.title||'', pic:r.pic||'',
+      owner:{name:r.owner_name||'UP主',face:r.owner_face||''},
+      stat:{view:0,like:0,danmaku:0,reply:0},
+      tname:'推荐'
+    };
+  }
+  function likeCurrent(){
+    if(!cur||!cur.bvid)return;
+    var me=recName();
+    if(!me)return;                       // 未登录不写，静默
+    if(likedSet[cur.bvid])return;        // 已赞过不重复
+    likedSet[cur.bvid]=1;
+    var row={bvid:cur.bvid,title:cur.title||'',pic:cur.pic||'',
+      owner_name:cur.owner&&cur.owner.name||'',owner_face:cur.owner&&cur.owner.face||'',
+      aid:cur.aid||0,cid:cur.cid||0,recommender:me};
+    if(!recMap[cur.bvid])recMap[cur.bvid]={names:[],item:cur};
+    if(recMap[cur.bvid].names.indexOf(me)<0)recMap[cur.bvid].names.push(me);
+    updateLikeUI();
+    supa('',{method:'POST',body:row,prefer:'return=minimal'}).catch(function(){
+      delete likedSet[cur.bvid];updateLikeUI();   // 失败回滚，全程无提示
+    });
+  }
+  function updateLikeUI(){
+    var re=recMap[cur&&cur.bvid];
+    $('likeBtn').classList.toggle('liked',!!(re&&likedSet[cur.bvid]));
+    $('likeLbl').textContent=re?String(re.names.length):'赞';
+    if(re&&re.names.length){
+      var ns=re.names;
+      $('recBy').textContent=(ns.length>3?ns.slice(0,3).join(',')+'…':ns.join(','))+'推荐';
+      $('recBy').hidden=false;
+    }else{
+      $('recBy').hidden=true;
+    }
+  }
+
   // ============ B站 数据层 ============
   var buvidCookie='';
   function ensureBuvid(){
@@ -4176,22 +4283,66 @@
   }
 
   var pool=[], pn=1, cur=null, loading=false, muted=true, timer=null, guard=null;
-  var tried=0;
+  var tried=0, recPhase=false, searchMode=false, searchKey='';
 
   function num(n){return Number(n)||0;}
   function fmt(n){n=num(n);return n>=10000?(n/10000).toFixed(1)+'万':String(n);}
+  function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function fmtTime(ts){if(!ts)return '';var d=new Date(ts*1000);return (d.getMonth()+1)+'-'+d.getDate();}
 
-  function fetchPopular(){
+  function normFeed(x){
+    if(!x||x.goto!=='av'||!x.bvid)return null;
+    return {
+      bvid:x.bvid, aid:num(x.aid), cid:num(x.cid),
+      title:x.title||'', pic:x.pic||'',
+      owner:{name:(x.owner&&x.owner.name)||'UP主',face:(x.owner&&x.owner.face)||''},
+      stat:{view:num(x.stat&&x.stat.view),like:num(x.stat&&x.stat.like),
+            danmaku:num(x.stat&&x.stat.danmaku),reply:num(x.stat&&x.stat.reply)},
+      tname:'推荐'
+    };
+  }
+  // 刷「推荐页」：/x/web-interface/wbi/index/top/feed/rcmd（不是热门 popular）
+  function fetchFeed(){
     return ensureBuvid().then(function(){
-      return biliGet('/x/web-interface/popular?ps=20&pn='+pn);
+      return biliGet('/x/web-interface/wbi/index/top/feed/rcmd?ps=20&fresh_type=3&fresh_idx='+pn);
     }).then(function(j){
-      if(!j||j.code!==0||!j.data||!j.data.list)throw new Error('热门列表获取失败');
-      var list=j.data.list||[];
-      if(!list.length){pn=1;return fetchPopular();}
+      if(!j||j.code!==0||!j.data||!j.data.item)throw new Error('推荐列表获取失败');
+      var raw=j.data.item||[];
+      var list=raw.map(normFeed).filter(function(x){return !!x;});
+      if(!list.length){pn+=1;return fetchFeed();}
       pn+=1;
       pool=pool.concat(list);
       return list;
     });
+  }
+  function doSearch(kw){
+    searchKey=kw;searchMode=true;recPhase=false;tried=0;loading=false;pool=[];
+    $('mpTitle').textContent='搜索：'+kw;
+    return ensureBuvid().then(function(){
+      return biliGet('/x/web-interface/search/type?search_type=video&keyword='+encodeURIComponent(kw)+'&page=1&page_size=20');
+    }).then(function(j){
+      if(!j||j.code!==0||!j.data||!j.data.result)throw new Error('搜索失败');
+      var raw=j.data.result||[];
+      pool=raw.map(function(x){
+        var title=String(x.title||'').replace(/<[^>]+>/g,'');
+        var pic=String(x.pic||'');if(pic.indexOf('//')===0)pic='https:'+pic;
+        return {bvid:x.bvid||'',aid:num(x.aid),cid:0,title:title,pic:pic,
+          owner:{name:x.author||'UP主',face:''},
+          stat:{view:num(x.play),like:0,danmaku:num(x.video_review),reply:num(x.review)},tname:'搜索'};
+      }).filter(function(x){return !!x.bvid;});
+      if(!pool.length)throw new Error('没有搜到视频');
+      showSpin(false);showPull(false);loading=false;
+      loadNext('up');
+    }).catch(function(e){
+      showSpin(false);showPull(false);loading=false;
+      $('vtitle').textContent='搜索失败：'+e.message;
+      searchMode=false;$('mpTitle').textContent='视频';
+    });
+  }
+  function exitSearch(){
+    searchMode=false;searchKey='';$('mpTitle').textContent='视频';
+    $('searchBar').hidden=true;pool=[];tried=0;loading=false;recPhase=true;
+    loadNext('up');
   }
 
   function showSpin(on){spin.hidden=!on;}
@@ -4210,14 +4361,25 @@
     $('vtags').textContent='#'+(item.tname||'推荐')+' · '+fmt(item.stat&&item.stat.danmaku)+' 弹幕';
     $('cmCnt').textContent=fmt(item.stat&&item.stat.reply);
     $('cmTitle').textContent='评论 '+fmt(item.stat&&item.stat.reply);
+    updateLikeUI();
   }
 
+  function ensureCid(item){
+    if(num(item.cid))return Promise.resolve(num(item.cid));
+    return biliGet('/x/web-interface/view?bvid='+encodeURIComponent(item.bvid)).then(function(j){
+      var d=j&&j.data||{};
+      item.cid=num(d.cid);item.aid=num(d.aid);
+      return item.cid;
+    });
+  }
   function playUrl(item,cb,attempt){
     attempt=attempt||0;
     var qn=muted?64:80;
-    var path='/x/player/playurl?bvid='+encodeURIComponent(item.bvid)
-      +'&cid='+item.cid+'&qn='+qn+'&fnval=0&platform=html5';
-    biliGet(path).then(function(j){
+    ensureCid(item).then(function(cid){
+      if(!cid)throw new Error('未取到 cid');
+      return biliGet('/x/player/playurl?bvid='+encodeURIComponent(item.bvid)
+        +'&cid='+cid+'&qn='+qn+'&fnval=0&platform=html5');
+    }).then(function(j){
       var d=j&&j.data||{};
       var durl=d.durl&&d.durl[0];
       if(!durl||!durl.url)throw new Error('未取到播放直链');
@@ -4236,8 +4398,16 @@
     clearTimeout(timer);clearTimeout(guard);
     timer=setTimeout(function(){
       if(tried>=pool.length){
-        fetchPopular().then(function(){
-          tried=0;loading=false;loadNext(dir);
+        if(searchMode){   // 搜索结果刷完不再追加热门
+          showSpin(false);showPull(false);loading=false;
+          $('vtitle').textContent='搜索结果已刷完';
+          return;
+        }
+        var need=recPhase;
+        var p=need?Promise.resolve():fetchFeed();
+        p.then(function(){
+          if(need){recPhase=false;tried=0;}
+          loading=false;loadNext(dir);
         }).catch(function(e){
           showSpin(false);showPull(false);loading=false;
           $('vtitle').textContent='加载失败：'+e.message+'（点一下重试）';
@@ -4287,21 +4457,25 @@
     $('cmSheet').classList.add('on');
     $('cmList').innerHTML='<div class="cm-loading">加载评论中…</div>';
     var oid=String(cur.aid||'');
-    var path='/x/v2/reply/main?type=1&oid='+oid+'&mode=3&next=0&ps=20';
-    biliGet(path).then(function(j){
-      var d=j&&j.data||{};
-      var replies=(d.replies)||[];
-      var tops=(d.top_replies)||[];
-      replies=tops.concat(replies);
-      // 主接口偶发返回空时，兜底老评论接口
-      if(!replies.length){
-        return biliGet('/x/v2/reply?type=1&oid='+oid+'&sort=2&pn=1&ps=20').then(function(j2){
-          var d2=j2&&j2.data||{};
-          return ((d2.reply&&d2.reply.replies)||[]);
-        });
-      }
-      return replies;
-    }).then(function(replies){
+    function go(){
+      if(!oid)return Promise.reject(new Error('oid'));
+      var path='/x/v2/reply/main?type=1&oid='+oid+'&mode=3&next=0&ps=20';
+      return biliGet(path).then(function(j){
+        var d=j&&j.data||{};
+        var replies=(d.replies)||[];
+        var tops=(d.top_replies)||[];
+        replies=tops.concat(replies);
+        if(!replies.length){
+          return biliGet('/x/v2/reply?type=1&oid='+oid+'&sort=2&pn=1&ps=20').then(function(j2){
+            var d2=j2&&j2.data||{};
+            return ((d2.reply&&d2.reply.replies)||[]);
+          });
+        }
+        return replies;
+      });
+    }
+    (oid?Promise.resolve():ensureCid(cur).then(function(){oid=String(cur.aid||'');}))
+      .then(go).then(function(replies){
       if(!replies||!replies.length){
         $('cmList').innerHTML='<div class="cm-empty">还没有评论，来抢沙发吧</div>';
         return;
@@ -4323,27 +4497,45 @@
     });
   }
   function closeComments(){cmOpen=false;$('cmMask').classList.remove('on');$('cmSheet').classList.remove('on');}
-  function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-  function fmtTime(ts){if(!ts)return '';var d=new Date(ts*1000);return (d.getMonth()+1)+'-'+d.getDate();}
 
   $('cmBtn').onclick=function(e){e.stopPropagation();openComments();};
   $('cmClose').onclick=closeComments;
   $('cmMask').onclick=closeComments;
 
+  // ============ 搜索栏 ============
+  $('searchBtn').onclick=function(){
+    $('searchBar').hidden=false;
+    $('searchInput').focus();
+  };
+  function submitSearch(){
+    var kw=$('searchInput').value.trim();
+    if(!kw){exitSearch();return;}
+    $('searchBar').hidden=true;
+    showSpin(true);
+    doSearch(kw);
+  }
+  $('searchGo').onclick=submitSearch;
+  $('searchInput').addEventListener('keydown',function(e){if(e.key==='Enter')submitSearch();});
+  $('searchX').onclick=function(){
+    $('searchInput').value='';
+    exitSearch();
+  };
+
   // ============ 手势与控制 ============
   var sy=0,sx=0;
   stage.addEventListener('touchstart',function(e){sy=e.touches[0].clientY;sx=e.touches[0].clientX;},{passive:true});
   stage.addEventListener('touchend',function(e){
-    if(cmOpen)return;
+    if(cmOpen||!$('searchBar').hidden)return;
     var dy=e.changedTouches[0].clientY-sy, dx=e.changedTouches[0].clientX-sx;
     if(Math.abs(dy)>45&&Math.abs(dy)>Math.abs(dx))loadNext(dy>0?'down':'up');
   },{passive:true});
-  stage.addEventListener('wheel',function(e){if(!cmOpen&&Math.abs(e.deltaY)>10)loadNext(e.deltaY>0?'down':'up');},{passive:true});
+  stage.addEventListener('wheel',function(e){if(!cmOpen&&$('searchBar').hidden&&Math.abs(e.deltaY)>10)loadNext(e.deltaY>0?'down':'up');},{passive:true});
 
   v.addEventListener('click',function(){
     if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
     else v.pause();
   });
+  $('likeBtn').onclick=function(e){e.stopPropagation();likeCurrent();};
   $('sound').onclick=function(e){
     e.stopPropagation();muted=!muted;v.muted=muted;
     $('soundIco').innerHTML=muted
@@ -4356,17 +4548,23 @@
     $('fitLbl').textContent=stage.classList.contains('cover')?'铺满':'原始';
   };
   $('back').onclick=function(){if(window.__miniBack)window.__miniBack();else if(history.length>1)history.back();};
-  // 加载失败时点标题区重试
   $('vtitle').onclick=function(){if(!loading&&!SDK_READY)loadNext('up');};
 
   var miniStarted=false;
   window.__miniVideoStart=function(){
     if(!SDK_READY){
       $('vtitle').textContent='请在「不信 App」内打开（需原生 B站 通道）';
-      if($('hint'))$('hint').textContent='网页版无 B站 通道，请装 App 或启本地代理';
       return;
     }
-    if(!miniStarted){miniStarted=true;loadNext('up');}
+    if(!miniStarted){
+      miniStarted=true;
+      loadRecs().catch(function(){}).then(function(){
+        var recs=Object.keys(recMap).map(function(k){return recMap[k].item;});
+        if(recs.length){pool=recs;tried=0;recPhase=true;}
+        else recPhase=false;
+        loadNext('up');
+      });
+    }
     else if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
   };
   window.__miniVideoPause=function(){try{v.pause();}catch(e){}closeComments();};
