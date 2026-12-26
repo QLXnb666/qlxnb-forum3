@@ -242,6 +242,9 @@
   #p-video .dl-s{font-size:13px;color:#888;margin-top:10px;line-height:1.6}
   #p-video .dl-btn{display:block;width:100%;max-width:280px;margin-top:32px;padding:15px 0;border-radius:10px;background:#2b5c8f;color:#fff;font-size:16px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
   #p-video .dl-btn:active{background:#244c76}
+  #p-video .dl-up{margin-top:16px;font-size:14px;color:#2b5c8f;background:#fff;border:1px solid #2b5c8f;border-radius:8px;padding:10px 22px;cursor:pointer}
+  #p-video .dl-up[hidden]{display:none}
+  #p-video .dl-web{margin-top:22px;font-size:13px;color:#888;cursor:pointer;text-decoration:underline}
   #p-video .dl-tip{font-size:12px;color:#aaa;margin-top:16px}
   .pf-hero{background:#2b5c8f;height:120px;position:relative;}
   .pf-card{margin:-52px 12px 0;background:#fff;border-radius:10px;padding:16px 16px 18px;position:relative;box-shadow:0 2px 10px rgba(0,0,0,.06);text-align:center;}
@@ -619,10 +622,10 @@
 
 <div class="dl-view" id="dlView" hidden>
   <svg class="dl-ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>
-  <div class="dl-t">只有客户端才可以体验本功能</div>
-  <div class="dl-s">请下载安卓客户端后打开，即可刷视频、点赞推荐与评论</div>
-  <a class="dl-btn" id="dlBtn" href="https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?download=1" download="不信-安卓客户端.apk">下载安卓客户端</a>
-  <div class="dl-tip">安卓 APK · 安装包会随版本自动更新</div>
+  <div class="dl-t">只有安卓客户端才可以体验本功能</div>
+  <a class="dl-btn" id="dlBtn" href="https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?download=1" download="不信-安卓客户端.apk">下载安卓 APK</a>
+  <div class="dl-up" id="dlUp" hidden>上传安卓 APK（管理员）</div>
+  <div class="dl-web" id="dlWeb">仍然使用网页端(不好用，功能不完善，不推荐)</div>
 </div>
 
 <div class="stage" id="stage">
@@ -4275,8 +4278,53 @@
   // ============ 数据通道：App 原生桥 / 本地代理 / 网页端 Supabase 转发，三端同一套逻辑 ============
   var bridge=window.QLXBili||null;
   var proxy=window.BILI_PROXY||'';
-  var isWebOnly=!(bridge&&bridge.api)&&!proxy;
-  if(isWebOnly){$('dlView').hidden=false;$('searchBtn').style.display='none';document.querySelector('#p-video .mp-head').classList.add('web-dl');}
+  var forceWeb=/[?&]webvideo=1(?:&|$)/.test(location.search);
+  var isWebOnly=!(bridge&&bridge.api)&&!proxy&&!forceWeb;
+  if(isWebOnly){
+    $('dlView').hidden=false;
+    $('searchBtn').style.display='none';
+    document.querySelector('.mp-head').classList.add('web-dl');
+    $('back').onclick=function(){if(window.__miniBack)window.__miniBack();else if(history.length>1)history.back();};
+    var APK_DEF='https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk';
+    var SETTINGS='https://bxpqhpwzixoorkuhjqdx.supabase.co/rest/v1/app_settings';
+    var SKEY='sb_publishable_VjHccnLiYbyczyvr3Ycyvg_ke8j9_hk';
+    var SH={'apikey':SKEY,'Authorization':'Bearer '+SKEY,'Accept':'application/json'};
+    function setApkHref(u){$('dlBtn').href=(u||APK_DEF)+'?t='+Date.now();}
+    function loadApk(){
+      return fetch(SETTINGS+'?select=value&key=eq.apk_url&limit=1',{headers:SH})
+        .then(function(r){return r.json();})
+        .then(function(rows){setApkHref(rows&&rows[0]&&rows[0].value);})
+        .catch(function(){setApkHref(APK_DEF);});
+    }
+    function saveApkUrl(u){
+      return fetch(SETTINGS,{method:'POST',headers:{'apikey':SKEY,'Authorization':'Bearer '+SKEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+        body:JSON.stringify({key:'apk_url',value:u,updated_at:new Date().toISOString()})});
+    }
+    try{var _u=JSON.parse(localStorage.getItem('cg3z_forum_user')||'null');if(_u&&_u.name==='钱')$('dlUp').hidden=false;}catch(e){}
+    var apkInp=document.createElement('input');apkInp.type='file';apkInp.accept='.apk,application/vnd.android.package-archive';
+    apkInp.style.display='none';document.body.appendChild(apkInp);
+    apkInp.onchange=function(){
+      var f=apkInp.files&&apkInp.files[0];apkInp.value='';
+      if(!f)return;
+      if(!/\.apk$/i.test(f.name)){alert('请选择 .apk 安装包');return;}
+      var fd=new FormData();fd.append('file',f,f.name);
+      $('dlUp').textContent='上传中…';
+      fetch('https://yukiapi.site/upload',{method:'POST',body:fd})
+        .then(function(r){return r.json().catch(function(){return {};}).then(function(j){
+          if(!r.ok||!j||!j.success||!j.url)throw new Error((j&&j.message)||('上传失败 '+r.status));return j.url;
+        });})
+        .then(function(url){return saveApkUrl(url).then(function(){setApkHref(url);$('dlUp').textContent='上传安卓 APK（管理员）';alert('安卓 APK 已更新');});})
+        .catch(function(e){$('dlUp').textContent='上传安卓 APK（管理员）';alert('上传失败：'+e.message);});
+    };
+    $('dlUp').onclick=function(){apkInp.click();};
+    $('dlWeb').onclick=function(){
+      var u=new URL(location.href);u.searchParams.set('webvideo','1');location.href=u.href;
+    };
+    window.__miniVideoStart=function(){loadApk();};
+    window.__miniVideoPause=function(){};
+    loadApk();
+    return;
+  }
   var FN='https://bxpqhpwzixoorkuhjqdx.supabase.co/functions/v1/bili-proxy?path=';
   function biliGet(path){
     if(bridge&&bridge.api){
@@ -4436,23 +4484,37 @@
       tname:'推荐'
     };
   }
+  function shuffle(a){
+    for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}
+    return a;
+  }
   function uniqueNew(list){
     return list.filter(function(x){
       if(!x||!x.bvid||seen[x.bvid])return false;
       seen[x.bvid]=1;return true;
     });
   }
+  var feedBusy=false, lastFeedAt=0;
   function fetchFeed(){
+    var idx=pn+Math.floor(Math.random()*8);
+    pn=idx+1;
     return ensureBuvid().then(function(){
-      return biliGet('/x/web-interface/wbi/index/top/feed/rcmd?ps=20&fresh_type=3&fresh_idx='+pn+'&_t='+Date.now());
+      return biliGet('/x/web-interface/wbi/index/top/feed/rcmd?ps=20&fresh_type=3&fresh_idx='+idx+'&_t='+Date.now());
     }).then(function(j){
       if(!j||j.code!==0||!j.data||!j.data.item)throw new Error('推荐列表获取失败');
-      var list=uniqueNew((j.data.item||[]).map(normFeed).filter(function(x){return !!x;}));
-      pn+=1;
+      var list=uniqueNew(shuffle((j.data.item||[]).map(normFeed).filter(function(x){return !!x;})));
       if(!list.length)return fetchFeed();
       pool=pool.concat(list);
       return list;
     });
+  }
+  // 每次上滑刷下一条时，后台拉一批新推荐补进池子（不阻塞播放、不重复、不耗自有服务器流量）
+  function prefetchFeed(){
+    if(recPhase||searchMode||userOpen||feedBusy)return;
+    if(Date.now()-lastFeedAt<800)return;
+    if(pool.length-tried>30)return;
+    feedBusy=true;lastFeedAt=Date.now();
+    fetchFeed().catch(function(){}).then(function(){feedBusy=false;});
   }
   function searchToList(raw){
     return raw.map(function(x){
@@ -4603,6 +4665,7 @@
   function loadNext(dir){
     if(loading)return;
     loading=true;
+    if(dir==='up'&&!searchMode)prefetchFeed();
     showSpin(true);
     showPull(dir==='down');
     clearTimeout(timer);clearTimeout(guard);
@@ -4892,19 +4955,18 @@
 
   var miniStarted=false;
   window.__miniVideoStart=function(){
-    if(isWebOnly){$('dlBtn').href='https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?t='+Date.now();return;}
     if(!miniStarted){
       miniStarted=true;
       loadRecs().catch(function(){}).then(function(){
         var recs=uniqueNew(Object.keys(recMap).map(function(k){return recMap[k].item;}));
-        if(recs.length){pool=recs;tried=0;recPhase=true;}
+        if(recs.length){pool=shuffle(recs);tried=0;recPhase=true;}
         else recPhase=false;
         loadNext('up');
       });
     }
     else if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
   };
-  window.__miniVideoPause=function(){if(isWebOnly)return;try{v.pause();}catch(e){}closeComments();};
+  window.__miniVideoPause=function(){try{v.pause();}catch(e){}closeComments();};
   window.__miniVideoStart();
 })();
 </script>
