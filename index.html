@@ -115,12 +115,36 @@
   #p-video .mp-title{font-size:17px;font-weight:600;letter-spacing:.5px}
   #p-video .mp-act{width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
   #p-video .mp-act svg{width:22px;height:22px}
-  #p-video .searchbar{position:absolute;top:calc(48px + env(safe-area-inset-top));left:0;right:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(0,0,0,.72);z-index:32}
+  #p-video .searchbar{position:absolute;top:calc(48px + env(safe-area-inset-top));left:0;right:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(0,0,0,.92);z-index:36}
   #p-video .searchbar[hidden]{display:none}
   #p-video .searchbar input{flex:1;height:36px;border:0;border-radius:18px;background:rgba(255,255,255,.16);color:#fff;padding:0 14px;font-size:14px;outline:none}
   #p-video .searchbar input::placeholder{color:rgba(255,255,255,.55)}
   #p-video .search-go{font-size:14px;color:#fff;padding:0 6px;cursor:pointer}
   #p-video .search-x{font-size:20px;color:rgba(255,255,255,.7);padding:0 4px;cursor:pointer}
+  /* 搜索结果列表（黑色主题） */
+  #p-video .sl-view{position:absolute;inset:0;z-index:34;background:#0f1012;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+  #p-video .sl-view[hidden]{display:none}
+  #p-video .sl-head{height:48px;display:flex;align-items:center;gap:4px;padding:0 4px;border-bottom:1px solid rgba(255,255,255,.08);flex:0 0 auto}
+  #p-video .sl-back{width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #p-video .sl-back svg{width:24px;height:24px}
+  #p-video .sl-kw{flex:1;font-size:17px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #p-video .sl-search{width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#a8aab0}
+  #p-video .sl-search svg{width:20px;height:20px}
+  #p-video .sl-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  #p-video .sl-item{display:flex;gap:12px;padding:12px 12px;border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer;align-items:flex-start}
+  #p-video .sl-item:active{background:rgba(255,255,255,.07)}
+  #p-video .sl-thumb{position:relative;width:140px;height:82px;border-radius:6px;overflow:hidden;background:#1c1d21;flex:0 0 auto}
+  #p-video .sl-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  #p-video .sl-dur{position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;line-height:1.4;padding:1px 5px;border-radius:3px}
+  #p-video .sl-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  #p-video .sl-title{font-size:14px;line-height:1.42;color:#f1f2f3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #p-video .sl-sub{font-size:12px;color:#8a8f99;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #p-video .sl-stat{display:flex;align-items:center;gap:12px;font-size:11px;color:#9499a0}
+  #p-video .sl-stat span{display:flex;align-items:center;gap:3px}
+  #p-video .sl-stat svg{width:13px;height:13px}
+  #p-video .sl-state{text-align:center;color:#888;font-size:13px;padding:36px 0}
+  #p-video .sl-state .ring{margin:0 auto 12px}
+  #p-video .sl-more{text-align:center;color:#6aa7e0;font-size:13px;padding:14px 0;cursor:pointer}
   #p-video .stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
   #p-video #v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   #p-video #biframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:2}
@@ -532,6 +556,15 @@
   <input id="searchInput" type="search" placeholder="搜索 B站 视频" autocomplete="off">
   <span class="search-go" id="searchGo">搜索</span>
   <span class="search-x" id="searchX">×</span>
+</div>
+
+<div class="sl-view" id="slView" hidden>
+  <div class="sl-head">
+    <div class="sl-back" id="slBack"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+    <div class="sl-kw" id="slKw">搜索</div>
+    <div class="sl-search" id="slSearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></div>
+  </div>
+  <div class="sl-list" id="slList"></div>
 </div>
 
 <div class="stage" id="stage">
@@ -4319,12 +4352,24 @@
 
   var pool=[], pn=1+Math.floor(Math.random()*30), cur=null, loading=false, muted=true, timer=null, guard=null;
   var tried=0, recPhase=false, searchMode=false, searchKey='';
+  var searchResults=[], searchPage=1, searchListOpen=false, searchLoading=false;
   var seen={};   // 本次会话已入池的 bvid，避免重复刷到同一个
 
   function num(n){return Number(n)||0;}
   function fmt(n){n=num(n);return n>=10000?(n/10000).toFixed(1)+'万':String(n);}
   function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function fmtTime(ts){if(!ts)return '';var d=new Date(ts*1000);return (d.getMonth()+1)+'-'+d.getDate();}
+  function fmtPub(ts){
+    if(!ts)return '';
+    var d=new Date(ts*1000), now=new Date(), diff=Math.floor((now.getTime()-d.getTime())/60000);
+    var hh=('0'+d.getHours()).slice(-2), mm=('0'+d.getMinutes()).slice(-2);
+    if(diff<1)return '刚刚';
+    if(diff<60)return diff+'分钟前';
+    if(diff<1440&&d.getDate()===now.getDate())return Math.floor(diff/60)+'小时前';
+    var yest=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+    if(d.toDateString()===yest.toDateString())return '昨天 '+hh+':'+mm;
+    return (d.getMonth()+1)+'-'+d.getDate();
+  }
 
   function normFeed(x){
     if(!x||x.goto!=='av'||!x.bvid)return null;
@@ -4365,42 +4410,105 @@
       return list;
     });
   }
-  function doSearch(kw){
-    searchKey=kw;searchMode=true;recPhase=false;tried=0;loading=false;pool=[];
-    $('mpTitle').textContent='搜索：'+kw;
+  function searchToList(raw){
+    return raw.map(function(x){
+      var title=String(x.title||'').replace(/<[^>]+>/g,'');
+      var pic=String(x.pic||'');if(pic.indexOf('//')===0)pic='https:'+pic;
+      return {bvid:x.bvid||'',aid:num(x.aid),cid:0,title:title,pic:pic,
+        duration:x.duration||'',pubdate:num(x.pubdate),
+        owner:{name:x.author||'UP主',face:''},
+        stat:{view:num(x.play),like:0,danmaku:num(x.video_review),reply:num(x.review)},tname:'搜索'};
+    }).filter(function(x){return !!x.bvid;});
+  }
+  function fetchSearch(kw,page){
     if(WEB_MODE){
       var k=kw.toLowerCase();
       var hits=WEB_POOL.map(webItem).filter(function(x){
         return (x.title||'').toLowerCase().indexOf(k)>=0||(x.owner&&x.owner.name||'').toLowerCase().indexOf(k)>=0;
       });
       if(!hits.length)hits=WEB_POOL.map(webItem);
-      pool=hits;showSpin(false);showPull(false);loading=false;loadNext('up');
-      return Promise.resolve();
+      return Promise.resolve(hits);
     }
     return ensureBuvid().then(function(){
-      return biliGet('/x/web-interface/search/type?search_type=video&keyword='+encodeURIComponent(kw)+'&page=1&page_size=20');
+      return biliGet('/x/web-interface/search/type?search_type=video&keyword='+encodeURIComponent(kw)+'&page='+page+'&page_size=20');
     }).then(function(j){
       if(!j||j.code!==0||!j.data||!j.data.result)throw new Error('搜索失败');
-      var raw=j.data.result||[];
-      pool=raw.map(function(x){
-        var title=String(x.title||'').replace(/<[^>]+>/g,'');
-        var pic=String(x.pic||'');if(pic.indexOf('//')===0)pic='https:'+pic;
-        return {bvid:x.bvid||'',aid:num(x.aid),cid:0,title:title,pic:pic,
-          owner:{name:x.author||'UP主',face:''},
-          stat:{view:num(x.play),like:0,danmaku:num(x.video_review),reply:num(x.review)},tname:'搜索'};
-      }).filter(function(x){return !!x.bvid;});
-      if(!pool.length)throw new Error('没有搜到视频');
-      showSpin(false);showPull(false);loading=false;
-      loadNext('up');
-    }).catch(function(e){
-      showSpin(false);showPull(false);loading=false;
-      $('vtitle').textContent='搜索失败：'+e.message;
-      searchMode=false;$('mpTitle').textContent='视频';
+      return searchToList(j.data.result||[]);
     });
   }
+  function slIcons(){
+    return {
+      play:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg>',
+      dm:'<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 10h7M6 14h4"/></svg>'
+    };
+  }
+  function renderSearchList(){
+    var ic=slIcons();
+    var html=searchResults.map(function(it,i){
+      var dur=it.duration?'<span class="sl-dur">'+esc(it.duration)+'</span>':'';
+      var pub=fmtPub(it.pubdate);
+      var sub=(pub?pub+' · ':'')+(it.owner&&it.owner.name||'UP主');
+      return '<div class="sl-item" data-idx="'+i+'">'
+        +'<div class="sl-thumb"><img src="'+mediaSrc(it.pic||'')+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">'+dur+'</div>'
+        +'<div class="sl-info">'
+        +'<div class="sl-title">'+esc(it.title)+'</div>'
+        +'<div class="sl-sub">'+esc(sub)+'</div>'
+        +'<div class="sl-stat"><span>'+ic.play+fmt(it.stat&&it.stat.view)+'</span>'
+        +'<span>'+ic.dm+fmt(it.stat&&it.stat.danmaku)+'</span></div>'
+        +'</div></div>';
+    }).join('');
+    if(!html)html='<div class="sl-state">没有搜到视频</div>';
+    else if(!WEB_MODE)html+='<div class="sl-more" id="slMore">加载更多</div>';
+    $('slList').innerHTML=html;
+  }
+  function doSearch(kw){
+    searchKey=kw;searchMode=false;searchPage=1;searchResults=[];
+    searchListOpen=true;searchLoading=false;
+    $('slKw').textContent=kw;
+    $('slView').hidden=false;
+    try{v.pause();}catch(e){}
+    $('slList').innerHTML='<div class="sl-state"><div class="ring"></div><div style="margin-top:12px">搜索中…</div></div>';
+    return fetchSearch(kw,1).then(function(list){
+      searchResults=list;
+      renderSearchList();
+    }).catch(function(e){
+      $('slList').innerHTML='<div class="sl-state">搜索失败：'+esc(e.message)+'</div>';
+    });
+  }
+  function loadMoreSearch(){
+    if(searchLoading||WEB_MODE||!searchListOpen)return;
+    searchLoading=true;
+    var more=$('slMore');if(more)more.textContent='加载中…';
+    fetchSearch(searchKey,++searchPage).then(function(list){
+      searchLoading=false;
+      if(!list.length){if(more)more.textContent='没有更多了';return;}
+      var st=$('slList').scrollTop;
+      searchResults=searchResults.concat(list);
+      renderSearchList();
+      $('slList').scrollTop=st;
+    }).catch(function(){
+      searchLoading=false;
+      if(more)more.textContent='加载更多';
+    });
+  }
+  function playFromSearch(idx){
+    var it=searchResults[idx];
+    if(!it)return;
+    searchListOpen=false;
+    $('slView').hidden=true;
+    searchMode=true;
+    $('mpTitle').textContent='搜索：'+searchKey;
+    pool=searchResults.slice();   // 从点中的那条开始按搜索顺序刷，下一条即搜索结果的下一条
+    tried=idx;
+    loading=false;
+    loadNext('up');
+  }
   function exitSearch(){
-    searchMode=false;searchKey='';$('mpTitle').textContent='视频';
-    $('searchBar').hidden=true;pool=[];tried=0;loading=false;recPhase=true;
+    searchMode=false;searchKey='';searchListOpen=false;searchLoading=false;
+    $('mpTitle').textContent='视频';
+    $('slView').hidden=true;
+    $('searchBar').hidden=true;
+    pool=[];tried=0;loading=false;recPhase=true;
     loadNext('up');
   }
 
@@ -4573,16 +4681,18 @@
   $('cmClose').onclick=closeComments;
   $('cmMask').onclick=closeComments;
 
-  // ============ 搜索栏 ============
-  $('searchBtn').onclick=function(){
+  // ============ 搜索栏 & 搜索列表 ============
+  function openSearchBar(){
     $('searchBar').hidden=false;
+    $('searchInput').value=searchKey||'';
     $('searchInput').focus();
-  };
+  }
+  $('searchBtn').onclick=openSearchBar;
+  $('slSearch').onclick=openSearchBar;
   function submitSearch(){
     var kw=$('searchInput').value.trim();
     if(!kw){exitSearch();return;}
     $('searchBar').hidden=true;
-    showSpin(true);
     doSearch(kw);
   }
   $('searchGo').onclick=submitSearch;
@@ -4591,16 +4701,26 @@
     $('searchInput').value='';
     exitSearch();
   };
+  $('slBack').onclick=exitSearch;
+  $('slList').addEventListener('click',function(e){
+    var el=e.target;
+    while(el&&el!==$('slList')&&!(el.getAttribute&&el.getAttribute('data-idx')))el=el.parentNode;
+    if(el&&el!==$('slList'))playFromSearch(Number(el.getAttribute('data-idx')));
+  });
+  $('slList').addEventListener('scroll',function(){
+    var el=$('slList');
+    if(el.scrollTop+el.clientHeight>=el.scrollHeight-80)loadMoreSearch();
+  },{passive:true});
 
   // ============ 手势与控制 ============
   var sy=0,sx=0;
   stage.addEventListener('touchstart',function(e){sy=e.touches[0].clientY;sx=e.touches[0].clientX;},{passive:true});
   stage.addEventListener('touchend',function(e){
-    if(cmOpen||!$('searchBar').hidden)return;
+    if(cmOpen||searchListOpen||!$('searchBar').hidden)return;
     var dy=e.changedTouches[0].clientY-sy, dx=e.changedTouches[0].clientX-sx;
     if(Math.abs(dy)>45&&Math.abs(dy)>Math.abs(dx))loadNext(dy>0?'down':'up');
   },{passive:true});
-  stage.addEventListener('wheel',function(e){if(!cmOpen&&$('searchBar').hidden&&Math.abs(e.deltaY)>10)loadNext(e.deltaY>0?'down':'up');},{passive:true});
+  stage.addEventListener('wheel',function(e){if(!cmOpen&&!searchListOpen&&$('searchBar').hidden&&Math.abs(e.deltaY)>10)loadNext(e.deltaY>0?'down':'up');},{passive:true});
 
   v.addEventListener('click',function(){
     if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}
