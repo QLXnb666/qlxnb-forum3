@@ -351,6 +351,28 @@
   .bv-play{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;pointer-events:none;}
   .bv-play svg{width:20px;height:20px;fill:#fff;margin-left:2px;}
   .bvideo:active .bv-play{background:rgba(43,92,143,.85);}
+  /* 分享过来的 B站视频卡片：上面一行标题（超长省略号），下面 16:9 封面，无平台图标 */
+  .bili-card{width:228px;max-width:100%;border-radius:8px;overflow:hidden;background:#2b3a4f;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.16);}
+  .bili-card:active{opacity:.92;}
+  .bc-title{padding:9px 11px;font-size:14px;line-height:1.4;font-weight:600;color:#eef2f8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bc-cover{position:relative;width:100%;height:0;padding-top:56.25%;background:#10151c;overflow:hidden;}
+  .bc-cover img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;}
+  .bc-play{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .bc-play svg{width:19px;height:19px;fill:#fff;stroke:none;margin-left:2px;}
+  /* 分享给…：底部对齐的聊天选择列表 */
+  .sheet.share{max-width:380px;max-height:78%;padding:16px 0 12px;display:flex;flex-direction:column;overflow:hidden;}
+  .sheet.share h3{margin:0 0 10px;padding:0 16px;font-size:16px;}
+  .sh-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;border-top:1px solid #eee;border-bottom:1px solid #eee;}
+  .sh-row{display:flex;align-items:center;padding:9px 16px;cursor:pointer;}
+  .sh-row:active{background:#f2f4f7;}
+  .sh-row .sh-name{flex:1;min-width:0;margin-left:11px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sh-row .tag{margin-left:6px;}
+  .sh-row.sending{opacity:.45;pointer-events:none;}
+  .sh-loading{padding:28px 0;text-align:center;color:#888;font-size:13px;}
+  .sheet.share .cancel{margin:10px 16px 0;width:auto;}
+  /* 分享卡片点开：只播这一个视频，铺满整屏（底栏也收起来） */
+  body.video-full #tabbar{display:none;}
+  body.video-full #content{bottom:0;}
   /* 全屏播放层：只有左上角一个叉 */
   #videoView{position:fixed;top:0;right:0;bottom:0;left:0;z-index:210;background:#000;display:flex;align-items:center;justify-content:center;}
   #videoView[hidden]{display:none;}
@@ -651,13 +673,13 @@
       <svg id="likeIco" viewBox="0 0 24 24"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.6 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.4 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6L12 20.5z"/></svg>
       <span class="lbl" id="likeLbl">赞</span>
     </div>
-    <div class="sbtn" id="sound" title="声音">
-      <svg id="soundIco" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>
-      <span class="lbl" id="soundLbl">静音</span>
-    </div>
     <div class="sbtn" id="cmBtn" title="评论">
       <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
       <span class="lbl" id="cmCnt">评论</span>
+    </div>
+    <div class="sbtn" id="shareBtn" title="分享">
+      <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+      <span class="lbl" id="shareLbl">分享</span>
     </div>
     <div class="sbtn" id="fit" title="比例">
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>
@@ -1819,7 +1841,7 @@
     var total=0;all.forEach(function(r){total+=(r.unread||0);});setBadge(total);
     var gsub;
     if(gLast){
-      gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(dispName(gLast.sender)+'：'))+(gLast.content||'')));
+      gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(dispName(gLast.sender)+'：'))+msgShort(gLast)));
     }else gsub=(members||1)+' 位同学';
     var gRow='<div class="row" data-peer="'+RECV_GROUP+'">'+
       '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
@@ -1828,7 +1850,7 @@
     // 群永远在最上面（gRow 单独置顶）；普通会话按最后一条消息时间倒序：越新的越靠上
     all.sort(function(a,b){return Number((b.last&&b.last.created_at)||0)-Number((a.last&&a.last.created_at)||0);});
     var list=all.map(function(r){
-      var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':(lm.content||'')));
+      var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':msgShort(lm)));
       var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
       return '<div class="row" data-peer="'+esc(r.peer)+'" data-delpeer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(dispName(r.peer))+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
     }).join('');
@@ -1948,6 +1970,7 @@
     if(m.deleted)return '[消息已撤回]';
     if(m.audio_url)return '[语音]';
     if(m.image_url)return '[图片]';
+    var _bc=biliCardOf(m);if(_bc)return '[视频] '+String(_bc.title||'').slice(0,40);
     if(m.file_name){
       var mk=fileKind(m.file_name,m.file_url||'');
       if(mk==='img')return '[图片]';
@@ -2140,9 +2163,11 @@
   }
   function loadMessages(scrollBottom){
     if(!curPeer)return;
+    var lmPeer=curPeer;   // 防止切会话后旧请求回来把别的会话消息塞进当前房间
     msgList=[];msgOldest=0;msgNewest=0;noMoreOlder=false;loadingOlder=false;moreState='idle';
     domCount=0;domIds=[];
     fetchMsgs('initial',MSG_FIRST).then(function(rows){
+      if(curPeer!==lmPeer)return;
       rows.sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
       msgList=rows;
       if(rows.length<MSG_FIRST)noMoreOlder=true;
@@ -2155,7 +2180,9 @@
     if(!curPeer)return;
     if(document.hidden)return;          // 退到后台就不再轮询，省流量省电
     if(!msgList.length){loadMessages(true);return;}
+    var pnPeer=curPeer;
     fetchMsgs('newer',50).then(function(rows){
+      if(curPeer!==pnPeer)return;       // 已经切到别的会话了，这批结果作废
       if(!rows.length)return;
       var have={};msgList.forEach(function(m){have[String(m.id)]=1;});
       var add=rows.filter(function(m){return !have[String(m.id)];});
@@ -2327,6 +2354,29 @@
     if(/\.(jpe?g|png|gif|webp|avif|bmp|svg)(?:[?#].*)?$/i.test(s))return {kind:'img',url:s};
     return null;
   }
+  // 「分享视频」卡片：只把 B 站视频信息（bvid/标题/封面链接）压成一小段文字存进消息，
+  // 不传图片也不传视频，服务器流量几乎为零；对方点开直接走 B 站直链播放
+  var BILI_TAG='[[bili]]';
+  function biliCardOf(m){
+    if(!m||m.deleted||m.image_url||m.file_url||m.audio_url)return null;
+    var c=m.content;
+    if(typeof c!=='string'||c.indexOf(BILI_TAG)!==0)return null;
+    try{var o=JSON.parse(c.slice(BILI_TAG.length));if(o&&o.bvid&&o.title)return o;}catch(e){}
+    return null;
+  }
+  function biliPicRaw(p){
+    p=String(p||'').trim();
+    if(p.indexOf('//')===0)p='https:'+p;
+    return p.replace(/^http:/,'https:');
+  }
+  function biliCoverUrl(p){
+    var raw=biliPicRaw(p);
+    if(!raw)return '';
+    // 卡片就这么小，向 B 站图床要 480 宽小图（约 25KB）；万一没有就回退原图
+    if(/hdslb\.com\//i.test(raw))return raw.replace(/@[^/]*$/,'')+'@480w_270h_1c.webp';
+    return raw;
+  }
+  function msgShort(m){var bc=biliCardOf(m);if(bc)return '[视频] '+(bc.title||'');return (m&&m.content)||'';}
   // 发的文件其实就是直链图片/视频时，直接按图片、视频来显示
   function fileKind(name,url){
     var s=String(name||'');
@@ -2356,6 +2406,7 @@
     var isImg=!!m.image_url;
     var isVoice=!!m.audio_url;
     var isFile=!!m.file_url;
+    var bili=biliCardOf(m),isBili=!!bili;
     var fileImg=false,isVid=false;
     var body;
     if(isVoice){
@@ -2395,6 +2446,14 @@
         '<span class="bf-bar"><i></i></span>'+
         '<span class="bf-status">下载中 0%</span></div>';
       }
+    }else if(isBili){
+      var braw=biliPicRaw(bili.pic),bsmall=biliCoverUrl(bili.pic);
+      var bjson={bvid:bili.bvid,aid:bili.aid||0,cid:bili.cid||0,title:bili.title||'',pic:braw,on:bili.on||'',mid:bili.mid||0};
+      body='<div class="bili-card" data-bili="'+esc(JSON.stringify(bjson))+'">'+
+        '<div class="bc-title">'+esc(bili.title||'视频')+'</div>'+
+        '<div class="bc-cover">'+(bsmall?'<img src="'+esc(bsmall)+'"'+(braw&&braw!==bsmall?' data-fb="'+esc(braw)+'"':'')+' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">':'')+
+        '<span class="bc-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>'+
+        '</div>';
     }else{
       body=fmtText(m.content||'');
     }
@@ -2405,7 +2464,7 @@
     return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+avatarHtml(m.sender,34,isAdmin(m.sender),true)+
       '<div class="bwrap">'+
         (showName?'<div class="bname">'+esc(dispName(m.sender))+'</div>':'')+
-        '<div class="bubble'+(mine?' mine':'')+(((isImg||fileImg||isVid)&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
+        '<div class="bubble'+(mine?' mine':'')+(((isImg||fileImg||isVid||isBili)&&!q)?' imgonly':'')+((isVoice&&!q)?' voiceonly':'')+'" data-mid="'+m.id+'" data-mine="'+(mine?'1':'0')+'">'+q+body+'</div>'+
         '<div class="bubble-time">'+ts+'</div>'+
       '</div></div>';
   }
@@ -2414,6 +2473,21 @@
     Array.prototype.forEach.call(root.querySelectorAll('.bimg'),function(el){
       if(el._bd)return;el._bd=1;
       el.onclick=function(ev){if(ev&&ev.stopPropagation)ev.stopPropagation();var u2=el.getAttribute('data-full');if(u2)openImageView(u2);};
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('.bili-card'),function(el){
+      if(el._bd)return;el._bd=1;
+      var im=el.querySelector('.bc-cover img');
+      if(im){
+        im.addEventListener('error',function(){
+          var fb=im.getAttribute('data-fb');
+          if(fb){im.removeAttribute('data-fb');im.src=fb;}
+          else im.style.display='none';
+        });
+      }
+      el.onclick=function(ev){
+        if(ev&&ev.stopPropagation)ev.stopPropagation();
+        try{var cd=JSON.parse(el.getAttribute('data-bili')||'null');if(cd&&window.__appOpenBiliVideo)window.__appOpenBiliVideo(cd);}catch(e){}
+      };
     });
     Array.prototype.forEach.call(root.querySelectorAll('.vvoice'),function(el){
       if(el._bd)return;el._bd=1;
@@ -4237,6 +4311,86 @@
 
   // 启动只做必要的事，让首屏尽快出来
   seedSettingsLocal();          // 先用本地缓存的备注/UID/会话秒渲染，不阻塞
+  // ---------- 分享视频给好友/群 + 从分享卡片进入单视频全屏 ----------
+  var shareBusy=false, biliReturnPanel='room';
+  window.__openBiliShare=function(data){
+    if(!data||!data.bvid){toast('视频信息不完整');return;}
+    var u=readUser();if(!u){toast('请先登录');return;}
+    openSheet('<h3>分享视频给…</h3><div class="sh-list" id="shList"><div class="sh-loading">加载中…</div></div><button class="cancel" id="shCancel">取消</button>','share');
+    $('shCancel').onclick=closeSheet;
+    loadUsers().then(function(rows){
+      var list=(rows&&rows.length)?rows:Object.keys(usersMap).map(function(k){return usersMap[k];});
+      renderShareList(data,list||[]);
+    }).catch(function(){renderShareList(data,Object.keys(usersMap).map(function(k){return usersMap[k];}));});
+  };
+  function renderShareList(data,rows){
+    var box=$('shList');if(!box)return;
+    var u=readUser()||{};
+    var nicks=(rows||[]).map(function(x){return x&&x.nickname;}).filter(function(n){return n&&n!==u.name;});
+    // 最近聊过的排前面，其余按昵称
+    var recent=[],cv=cacheGet(KEY_CONVS,0,u.name);
+    ((cv&&cv.all)||[]).forEach(function(r){if(r&&r.peer&&nicks.indexOf(r.peer)>=0&&recent.indexOf(r.peer)<0)recent.push(r.peer);});
+    nicks.sort(function(a,b){
+      var ia=recent.indexOf(a),ib=recent.indexOf(b);
+      if(ia>=0||ib>=0)return (ia<0?999:ia)-(ib<0?999:ib);
+      return a.localeCompare(b,'zh');
+    });
+    var html='<div class="sh-row" data-peer="'+esc(RECV_GROUP)+'"><div class="avatar gavatar" style="width:40px;height:40px;font-size:17px">班</div><div class="sh-name">'+esc(GROUP_NAME)+'</div><span class="tag">群聊</span></div>';
+    html+=nicks.map(function(n){
+      return '<div class="sh-row" data-peer="'+esc(n)+'">'+avatarHtml(n,40)+'<div class="sh-name">'+esc(dispName(n))+'</div></div>';
+    }).join('');
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll('.sh-row'),function(el){
+      el.onclick=function(){shareBiliTo(el.getAttribute('data-peer'),data,el);};
+    });
+  }
+  function shareBiliTo(peer,data,el){
+    if(!peer||shareBusy)return;
+    var u=readUser();if(!u){toast('请先登录');return;}
+    shareBusy=true;if(el)el.classList.add('sending');
+    var card={bvid:data.bvid,aid:Number(data.aid)||0,cid:Number(data.cid)||0,title:data.title||'',pic:biliPicRaw(data.pic),on:data.on||'',mid:Number(data.mid)||0};
+    var payload={sender:u.name,receiver:peer,content:BILI_TAG+JSON.stringify(card),image_url:null,created_at:Date.now(),read:false,quote:null};
+    sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(payload)})
+      .then(function(){
+        shareBusy=false;closeSheet();toast('已分享');
+        if(window.__miniIsSingle&&window.__miniIsSingle()){if(window.__miniStopSingle)window.__miniStopSingle();}
+        else if(window.__miniVideoPause)window.__miniVideoPause();
+        // 分享完直接回到“发这条消息的那个聊天页”
+        switchTab('chat');openRoom(peer);
+        setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
+      })
+      .catch(function(e){
+        shareBusy=false;if(el)el.classList.remove('sending');
+        toast('分享失败：'+e.message);
+      });
+  }
+  // 点聊天里的视频卡片：全屏只播这一个视频；左上角返回/右上角关闭都回到原聊天
+  window.__appOpenBiliVideo=function(data){
+    if(!data||!data.bvid)return;
+    var vis='chat';
+    ['room','chat','moments','contacts','me','mypost','profile'].forEach(function(t){var el=$('p-'+t);if(el&&!el.hidden)vis=t;});
+    if(vis==='video')return;
+    biliReturnPanel=vis;
+    stopRealtime();          // 看视频时先不挂消息实时，省流量
+    hideKeyboard();
+    document.body.classList.add('tab-video','video-full');
+    $('searchBar').hidden=true;
+    showPanel('video');
+    if(window.__miniPlaySingle)window.__miniPlaySingle(data);
+  };
+  window.__appCloseBiliVideo=function(){
+    if(window.__miniStopSingle)window.__miniStopSingle();
+    document.body.classList.remove('video-full','tab-video');
+    if(biliReturnPanel==='room'&&curPeer){
+      document.body.className='tab-chat';
+      showPanel('room');
+      $('backBtn').hidden=false;setBack(closeRoom);
+      startRealtime(curPeer);
+      try{pollNew();}catch(e){}
+    }else{
+      switchTab(biliReturnPanel==='room'?'chat':biliReturnPanel);
+    }
+  };
   window.__miniBack=function(){switchTab('chat');};
   switchTab('chat');            // 每次打开都停在「消息」，不自动钻进上次的群
   // SDK 异步加载完成后一次挂齐所有常驻长连接（一条 WebSocket，增量推送）
@@ -4452,7 +4606,8 @@
     }).catch(function(){});
   }
 
-  var queue=[], idx=-1, mode='rec', pn=1+Math.floor(Math.random()*30), cur=null, muted=true;
+  var queue=[], idx=-1, mode='rec', pn=1+Math.floor(Math.random()*30), cur=null, muted=false;
+  var singleMode=false;   // 从聊天分享卡片进来：只播这一个视频，不能上下刷
   var slides={}, animating=false, dragging=false, dragY=0, feedP=null, waitingNext=false, loadSeq=0;
   var searchMode=false, searchKey='';
   var navStack=[], deckSeq=0, searchSeq=0;
@@ -4860,7 +5015,7 @@
     return ensureCid(item).then(function(cid){
       if(!cid)throw new Error('未取到 cid');
       return biliGet('/x/player/playurl?bvid='+encodeURIComponent(item.bvid)
-        +'&cid='+cid+'&qn='+(muted?64:80)+'&fnval=0&platform=html5');
+        +'&cid='+cid+'&qn=64&fnval=0&platform=html5');
     }).then(function(j){
       var d=j&&j.data||{};
       var list=(d.durl||[]).filter(function(x){return x&&x.url;});
@@ -5407,7 +5562,7 @@
   }
 
   function requestMove(dir){
-    if(animating||dragging)return;
+    if(singleMode||animating||dragging)return;
     if(dir>0){
       if(idx+1<queue.length){goTo(idx+1);return;}
       if(mode!=='rec'){tip('已经是最后一个视频了');return;}
@@ -5673,7 +5828,10 @@
     try{$('searchInput').blur();}catch(e){}
     if(!cmOpen&&!searchListOpen&&!userOpen&&!animating)resumeActive();
   }
-  $('searchBtn').onclick=openSearchBar;
+  $('searchBtn').onclick=function(){
+    if(singleMode){var bk=$('back');if(bk&&bk.onclick)bk.onclick();return;}
+    openSearchBar();
+  };
   $('slSearch').onclick=openSearchBar;
   function submitSearch(){
     var kw=$('searchInput').value.trim();
@@ -5757,7 +5915,7 @@
       pressMoved=true;
       clearTimeout(longTimer);
     }
-    if(longPress||animating)return;
+    if(longPress||animating||singleMode)return;
     if(!dragging){
       if(Math.abs(dy)<8&&Math.abs(dx)<8)return;
       if(Math.abs(dy)<=Math.abs(dx)){dragAxis='x';return;}
@@ -5777,6 +5935,7 @@
     clearTimeout(longTimer);
     if(longPress){endLongPress();return;}
     if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden){dragging=false;dragAxis='';return;}
+    if(singleMode){dragging=false;dragAxis='';return;}
     if(dragAxis==='x'){dragAxis='';dragging=false;return;}
     if(!dragging)return;
     dragging=false;
@@ -5806,7 +5965,7 @@
     if(dragging||dragAxis){dragging=false;dragAxis='';snapBack();}
   },{passive:true});
   stage.addEventListener('wheel',function(e){
-    if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden||animating)return;
+    if(singleMode||cmOpen||searchListOpen||userOpen||!$('searchBar').hidden||animating)return;
     if(Math.abs(e.deltaY)<10)return;
     var t=nowMs();
     if(t-wheelLock<380)return;
@@ -5872,12 +6031,19 @@
 
 
   $('likeBtn').onclick=function(e){e.stopPropagation();likeCurrent();};
-  $('sound').onclick=function(e){
-    e.stopPropagation();muted=!muted;if(v)v.muted=muted;eachSlide(function(s){s.video.muted=muted;});
-    $('soundIco').innerHTML=muted
-      ?'<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M17 9l4 6M21 9l-4 6"/>'
-      :'<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
-    $('soundLbl').textContent=muted?'静音':'有声';
+  $('shareBtn').onclick=function(e){
+    e.stopPropagation();
+    if(!cur||!cur.bvid)return;
+    var openShare=function(){
+      if(!cur)return;
+      if(window.__openBiliShare)window.__openBiliShare({
+        bvid:cur.bvid,aid:cur.aid,cid:cur.cid,title:cur.title,pic:cur.pic,
+        on:(cur.owner&&cur.owner.name)||'',mid:num(cur.owner&&cur.owner.mid)
+      });
+    };
+    if(num(cur.cid)&&num(cur.aid)){openShare();return;}
+    showSpin(true);
+    ensureCid(cur).then(function(){showSpin(false);openShare();}).catch(function(){showSpin(false);toast('取视频信息失败，稍后再试');});
   };
   $('fit').onclick=function(e){
     e.stopPropagation();stage.classList.toggle('cover');
@@ -5887,6 +6053,7 @@
     var top=topNav(),slHidden=$('slView').hidden,uHidden=$('uView').hidden;
     if(slHidden&&uHidden&&mode==='search'&&top&&top.kind==='sl'){showSearchLayer(top);return;}
     if(slHidden&&uHidden&&mode==='user'&&top&&top.kind==='u'){showUserLayer(top);return;}
+    if(singleMode){if(window.__appCloseBiliVideo)window.__appCloseBiliVideo();return;}
     if(window.__miniBack)window.__miniBack();else if(history.length>1)history.back();
   };
 
@@ -5913,7 +6080,39 @@
       });
     });
   }
+  var SEARCH_ICO='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+  var CLOSE_ICO='<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+  // 从聊天卡片进来：只有这一个视频、铺满整屏、不能上下刷
+  window.__miniPlaySingle=function(data){
+    if(!data||!data.bvid)return;
+    singleMode=true;
+    miniStarted=true;
+    navStack=[];searchSeq++;searchKey='';searchMode=false;searchListOpen=false;userOpen=false;
+    hideLayerViews();
+    $('mpTitle').textContent='视频';
+    $('searchBtn').innerHTML=CLOSE_ICO;$('searchBtn').setAttribute('title','关闭');$('searchBtn').style.display='';
+    var pic=String(data.pic||'');if(pic.indexOf('//')===0)pic='https:'+pic;pic=pic.replace(/^http:/,'https:');
+    var item={bvid:data.bvid,aid:num(data.aid),cid:num(data.cid),title:data.title||'',pic:pic,
+      owner:{name:data.on||'UP主',face:'',mid:num(data.mid)},
+      stat:{view:0,like:0,danmaku:0,reply:0},tname:'分享'};
+    setDeck([item],0,'single');
+  };
+  window.__miniStopSingle=function(){
+    if(!singleMode)return;
+    singleMode=false;
+    try{if(v)v.pause();}catch(e){}
+    endLongPress();closeComments();
+    showPull(false);showSpin(false);
+    setDeck([],-1,'rec');
+    miniStarted=false;
+    $('mpTitle').textContent='视频';
+    $('searchBtn').innerHTML=SEARCH_ICO;$('searchBtn').setAttribute('title','搜索');$('searchBtn').style.display='';
+    $('searchBar').hidden=true;
+    try{$('searchInput').blur();}catch(e){}
+  };
+  window.__miniIsSingle=function(){return singleMode;};
   window.__miniVideoStart=function(){
+    if(singleMode)return;
     if(!miniStarted){miniStarted=true;startFeed();}
     else resumeActive();
   };
