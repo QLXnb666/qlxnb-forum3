@@ -5068,13 +5068,14 @@
       return num(item.cid);
     });
   }
-  // ============ 播放与上下滑视频流（上/下各预加载 5 个，跟手切换动画） ============
-  var PRE=5;
-  var preQ=[], preBusy=0, PRE_MAX=2;
+  // ============ 播放与上下滑视频流（上/下各预加载 2 个；当前视频独占带宽，尽量缓冲完整） ============
+  var PRE=2;
+  var preQ=[], preBusy=0, PRE_MAX=2, warmAt=0;
   var swipeBlockAt=0;
 
   function nowMs(){return Date.now();}
   function stageH(){return stage.clientHeight||window.innerHeight||600;}
+  function bufEndOf(vv){try{return vv.buffered.length?vv.buffered.end(vv.buffered.length-1):0;}catch(e){return 0;}}
 
   function slideForItem(item){
     for(var k in slides){
@@ -5152,8 +5153,8 @@
       if(s.dead){pumpPre();return;}
       s.src=src;
       s.retryCount=0;
-      // 长视频的邻页只提前备好直链，不下载视频字节，避免把当前视频的带宽/连接数挤占光
-      if(s!==activeSlide()&&heavyItem(s.item)){
+      // 上下邻页只提前备好直链，不建连接、不下载字节：当前视频独占带宽先把整段尽量缓冲完
+      if(s!==activeSlide()){
         s.prepared=true;s.deferred=true;
         s.video.preload='none';
         pumpPre();
@@ -5163,7 +5164,7 @@
       s.replaying=false;
       s.resumeAfterSeek=false;
       s._everPlayed=false;
-      s._watchCt=0;s._watchTs=Date.now();
+      s._watchCt=0;s._watchTs=Date.now();s._dataTs=Date.now();s._bufEnd=0;
       openSlideStream(s,s.resumeMs||0);
       if(s.item.owner&&s.item.owner.face){
         s.av.src=mediaSrc(s.item.owner.face);
@@ -5185,7 +5186,6 @@
           s.retryCount=(s.retryCount||0)+1;
           var wait=Math.min(8000,1500*s.retryCount);
           showSpin(true);
-          if(s.retryCount===1)tip('网络有点慢，正在自动重新加载…');
           clearTimeout(s.retryTimer);
           s.retryTimer=setTimeout(function(){
             if(s.dead||s!==activeSlide())return;
@@ -5219,7 +5219,7 @@
     s.resumeAfterSeek=false;
     s.pendingSeek=null;
     s.lastPosMs=0;
-    s._watchCt=0;s._watchTs=Date.now();s._everPlayed=false;
+    s._watchCt=0;s._watchTs=Date.now();s._bufEnd=0;s._dataTs=Date.now();s._everPlayed=false;
     try{if(vv.currentTime>0.05)vv.currentTime=0;}catch(e){}
     vv.muted=muted;
     var p=vv.play();
@@ -5233,7 +5233,7 @@
         s.prepared=false;s.src='';s.loadedSrc='';s.pendingSeek=null;s.deferred=false;
         s.item._src='';s.item._srcP=null;s.item._segs=null;
         s.resumeMs=0;s.lastPosMs=0;s.recovering=false;s._everPlayed=false;
-        s._watchCt=0;s._watchTs=Date.now();
+        s._watchCt=0;s._watchTs=Date.now();s._bufEnd=0;s._dataTs=Date.now();
         showSpin(true);
         prepareSlide(s,true);
       }
@@ -5257,6 +5257,7 @@
       prepared:false, inQ:false, dead:false, failed:0,
       lastPosMs:0, everPlayed:false, _everPlayed:false, _watchCt:0, _watchTs:0,
       recovering:false, retryCount:0, retryTimer:null, recoverTimer:null,
+      softRetry:0, _bufEnd:0, _dataTs:0,
       cover:el.querySelector('.cover-img'),
       video:el.querySelector('video'),
       av:el.querySelector('.av'),
@@ -5301,11 +5302,18 @@
       if(pr)s.lastPosMs=pr.cur;else s.lastPosMs=(vv.currentTime||0)*1000;
       if(progDragging)return;
       if(pr&&pr.total>0)$('progBar').style.width=Math.max(0,Math.min(100,pr.cur/pr.total*100))+'%';
+      warmNeighbors();
+    });
+    vv.addEventListener('progress',function(){
+      if(s!==activeSlide())return;
+      var b=bufEndOf(vv);
+      if(b>s._bufEnd+0.05){s._bufEnd=b;s._dataTs=Date.now();}
     });
     vv.addEventListener('playing',function(){
       if(s!==activeSlide())return;
       showSpin(false);pauseIco.hidden=true;
       s._watchCt=vv.currentTime||0;s._watchTs=Date.now();
+      s._bufEnd=bufEndOf(vv);s._dataTs=Date.now();s.softRetry=0;
       s.recovering=false;s.retryCount=0;
       if(vv.currentTime>0.1){s.replaying=false;s._everPlayed=true;s.everPlayed=true;}
     });
@@ -5388,9 +5396,9 @@
         return;
       }
       if(s.recovering)return;
-      // 长视频中途断流/直链过期：原地重取直链并从当前进度续播，绝不跳走也不放弃
+      // 直链过期/连接断开：原地重取直链并从当前进度续播，不跳走也不弹提示
       setTimeout(function(){
-        if(s===activeSlide()&&!s.dead)recoverSlide(s);
+        if(s===activeSlide()&&!s.dead)recoverSlide(s,true);
       },450);
     });
     renderSlideMeta(s,item);
@@ -5434,6 +5442,7 @@
     s.src=url;
     s.loadedSrc=url;
     s.pendingSeek=Math.max(0,offSec||0);
+    s._watchCt=0;s._watchTs=Date.now();s._bufEnd=0;s._dataTs=Date.now();
     vv.loop=false;
     vv.muted=muted;
     vv.src=url;
@@ -5441,7 +5450,7 @@
     return true;
   }
   // 按毫秒位置真正把视频流挂到 <video> 上（多段会落到对应分段），并带上续播位置
-  function openSlideStream(s,resumeMs){
+  function openSlideStream(s,resumeMs,force){
     var vv=s.video, segs=(s.item&&s.item._segs)||[];
     var ms=Math.max(0,resumeMs||0);
     s.resumeMs=0;
@@ -5466,7 +5475,7 @@
     vv.preload='auto';
     vv.muted=muted;
     vv.loop=false;
-    if(s.loadedSrc!==s.src||vv.getAttribute('src')!==s.src){
+    if(force||s.loadedSrc!==s.src||vv.getAttribute('src')!==s.src){
       s.loadedSrc=s.src;
       vv.src=s.src;
       vv.load();
@@ -5474,8 +5483,9 @@
     s.deferred=false;
     return true;
   }
-  // 中途卡住/断流/直链过期：重新取一次播放地址，从当前位置继续，不从头开始也不放弃
-  function recoverSlide(s){
+  // 卡住/断流恢复：从当前位置续上，不从头播。
+  // fresh=true 时重新取播放地址（直链过期/出错）；fresh=false 时先复用同一地址重新发起 Range（软恢复，不额外请求接口）
+  function recoverSlide(s,fresh){
     if(!s||s.dead||s!==activeSlide()||s.recovering)return;
     var vv=s.video;
     var pr=progressOf(s,vv);
@@ -5485,23 +5495,37 @@
     else if(vv.currentTime>0&&isFinite(vv.currentTime))pos=vv.currentTime*1000;
     pos=Math.max(0,pos||0);
     s.recovering=true;
-    s._watchCt=0;s._watchTs=Date.now();
+    s._watchCt=0;s._watchTs=Date.now();s._dataTs=Date.now();s._bufEnd=0;
     s.lastPosMs=pos;
     s.resumeMs=pos;
     s.failed=0;s._everPlayed=false;
-    s.prepared=false;s.deferred=false;s.src='';s.loadedSrc='';s.pendingSeek=null;s.segIdx=0;
-    s.item._src='';s.item._srcP=null;s.item._segs=null;
-    if(pos>1200)tip('网络卡住了，正在自动续播…');
     showSpin(true);
     try{vv.pause();}catch(e){}
-    try{vv.removeAttribute('src');vv.load();}catch(e){}
-    prepareSlide(s,true);
+    var segs=s.item&&s.item._segs||[];
+    if(!fresh&&segs.length&&s.src){
+      // 软恢复：同一地址从当前位置重新拉，不查接口、不丢分段信息
+      s.softRetry=(s.softRetry||0)+1;
+      s.loadedSrc='';
+      s.pendingSeek=null;
+      s.resumeAfterSeek=true;
+      openSlideStream(s,pos,true);
+      var p=vv.play();
+      if(p&&p.catch)p.catch(function(){});
+    }else{
+      // 直链过期或软恢复无效：重取一次播放地址
+      s.softRetry=0;
+      s.prepared=false;s.deferred=false;s.src='';s.loadedSrc='';s.pendingSeek=null;s.segIdx=0;
+      s.item._src='';s.item._srcP=null;s.item._segs=null;
+      try{vv.removeAttribute('src');vv.load();}catch(e){}
+      prepareSlide(s,true);
+    }
     clearTimeout(s.recoverTimer);
     s.recoverTimer=setTimeout(function(){
       s.recovering=false;
-    },1000);
+    },2500);
   }
-  // 看门狗：只要当前视频在“应该播放”的状态下超过几秒没有任何进度，就自动续播
+  // 看门狗：只有“播放进度和缓冲终点都很久没动”才认为连接僵死；
+  // 只要还在下载（缓冲在增长）就继续等它缓冲，绝不打断正在缓冲的慢网视频、也不弹假提示
   function watchStall(){
     var s=activeSlide();
     if(!s||s.dead||s.recovering)return;
@@ -5509,11 +5533,11 @@
     if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden||animating||progDragging)return;
     var vv=s.video;
     if(!s.src||vv.paused||vv.ended)return;
-    var ct=vv.currentTime||0, now=Date.now();
-    if(!s._watchTs){s._watchTs=now;s._watchCt=ct;return;}
-    if(ct>s._watchCt+0.12){s._watchCt=ct;s._watchTs=now;s._offlineTip=0;return;}
-    var limit=s._everPlayed?4200:9000;
-    if(now-s._watchTs<limit)return;
+    var ct=vv.currentTime||0, be=bufEndOf(vv), now=Date.now();
+    if(!s._watchTs){s._watchTs=now;s._watchCt=ct;s._bufEnd=be;s._dataTs=now;return;}
+    if(ct>s._watchCt+0.12){s._watchCt=ct;s._watchTs=now;s._dataTs=now;s._offlineTip=0;return;}
+    if(be>s._bufEnd+0.05){s._bufEnd=be;s._dataTs=now;s._watchTs=now;return;}
+    if(now-s._dataTs<20000)return;
     if(navigator.onLine===false){
       if(s._offlineTip!==1){
         s._offlineTip=1;showSpin(false);
@@ -5522,14 +5546,14 @@
       return;
     }
     s._offlineTip=0;
-    recoverSlide(s);
+    recoverSlide(s,(s.softRetry||0)>=2);
   }
   setInterval(watchStall,1000);
   window.addEventListener('online',function(){
     var s=activeSlide();
     if(s&&!s.dead&&s.src&&!s.video.paused&&!s.recovering){
       s._watchTs=0;
-      if(s.video.readyState<3)recoverSlide(s);
+      if(s.video.readyState<3)recoverSlide(s,(s.softRetry||0)>=1);
     }
   });
   document.addEventListener('visibilitychange',function(){
@@ -5549,7 +5573,7 @@
     var vv=s.video,segs=s.item&&s.item._segs||[];
     ms=Math.max(0,ms||0);
     s.lastPosMs=ms;
-    s._watchCt=0;s._watchTs=Date.now();s._everPlayed=false;
+    s._watchCt=0;s._watchTs=Date.now();s._dataTs=Date.now();s._bufEnd=0;s._everPlayed=false;
     if(!s.src||s.deferred){
       s.resumeMs=ms;
       if(s===activeSlide()){
@@ -5584,6 +5608,30 @@
     }
     if(s===activeSlide())playSlide(s);
   }
+  // 当前视频整段缓冲完之后，才用空出来的带宽预热上下各两条短邻页，避免和当前视频抢带宽
+  function warmNeighbors(){
+    var s=activeSlide();
+    if(!s||s.dead||document.hidden)return;
+    if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden||animating||progDragging)return;
+    var vv=s.video, segs=s.item&&s.item._segs||[];
+    if(!s.src||segs.length>1||vv.paused)return;
+    var dur=vv.duration;
+    if(!(dur>0&&isFinite(dur))||bufEndOf(vv)<dur-1.2)return;
+    var now=Date.now();
+    if(now-warmAt<2500)return;
+    warmAt=now;
+    for(var d=1;d<=PRE;d++){
+      var arr=[idx-d,idx+d];
+      for(var j=0;j<arr.length;j++){
+        var o=slides[arr[j]];
+        if(!o||o.dead||o===s||!o.prepared||!o.deferred||!o.src)continue;
+        if(heavyItem(o.item))continue;
+        o.deferred=false;
+        openSlideStream(o,0);
+      }
+    }
+  }
+
   function playSlide(s,force){
     if(!s||s.dead||s!==activeSlide())return;
     var vv=s.video;
@@ -5623,7 +5671,13 @@
       }
     }
     positionSlides();
-    for(i=lo;i<=hi;i++)prepareSlide(slides[i]);
+    // 先备当前，再备紧邻上下，最后备上下第二条，当前视频优先拿到带宽
+    var ord=[idx];
+    for(var d=1;d<=PRE;d++){
+      if(idx-d>=lo)ord.push(idx-d);
+      if(idx+d<=hi)ord.push(idx+d);
+    }
+    for(i=0;i<ord.length;i++){if(slides[ord[i]])prepareSlide(slides[ord[i]]);}
     if(mode==='rec'&&queue.length-1-idx<PRE){
       needFeed(PRE+1).catch(function(){});
     }else if(mode==='search'&&!searchEnd&&queue.length-1-idx<PRE){
@@ -5650,7 +5704,7 @@
         o.loadedSrc='';o.pendingSeek=null;o.deferred=true;o.segIdx=0;
       }
     });
-    s._watchCt=0;s._watchTs=Date.now();
+    s._watchCt=0;s._watchTs=Date.now();s._bufEnd=bufEndOf(s.video);s._dataTs=Date.now();
     pauseIco.hidden=true;
     $('progBar').style.width='0%';
     $('rateTip').classList.remove('on');
