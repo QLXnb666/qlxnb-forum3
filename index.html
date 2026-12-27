@@ -5020,15 +5020,16 @@
       var d=j&&j.data||{};
       var list=(d.durl||[]).filter(function(x){return x&&x.url;});
       if(!list.length)throw new Error('未取到播放直链');
-      var segs=[],total=0;
+      var segs=[],total=0,totalSize=0;
       list.forEach(function(x){
         var ms=num(x.length);
-        segs.push({url:videoSrc(x.url),ms:ms});
-        total+=ms;
+        segs.push({url:videoSrc(x.url),ms:ms,size:num(x.size)});
+        total+=ms;totalSize+=num(x.size);
       });
       if(!total)total=num(d.timelength);
       item._segs=segs;
       item._segTotal=total;
+      item._segBytes=totalSize;
       return segs[0].url;
     }).catch(function(e){
       if(attempt<2){
@@ -5070,19 +5071,20 @@
       if(preBusy>0)preBusy--;
       if(s.dead){pumpPre();return;}
       s.src=src;
-      s.segIdx=0;
-      var segs=s.item._segs||[];
-      if(s.video.getAttribute('src')!==src||s.loadedSrc!==src){
-        s.video.muted=muted;
-        s.video.loop=!(segs.length>1);
-        s.video.src=src;
-        s.loadedSrc=src;
-        s.video.load();
+      s.retryCount=0;
+      // 长视频的邻页只提前备好直链，不下载视频字节，避免把当前视频的带宽/连接数挤占光
+      if(s!==activeSlide()&&heavyItem(s.item)){
+        s.prepared=true;s.deferred=true;
+        s.video.preload='none';
+        pumpPre();
+        return;
       }
-      if(s.resumeMs>0){
-        var rms=s.resumeMs;s.resumeMs=0;
-        seekToMs(s,rms);
-      }
+      s.deferred=false;
+      s.replaying=false;
+      s.resumeAfterSeek=false;
+      s._everPlayed=false;
+      s._watchCt=0;s._watchTs=Date.now();
+      openSlideStream(s,s.resumeMs||0);
       if(s.item.owner&&s.item.owner.face){
         s.av.src=mediaSrc(s.item.owner.face);
         s.av.style.display='';
@@ -5096,9 +5098,21 @@
       if(preBusy>0)preBusy--;
       s.prepared=false;
       if(s===activeSlide()){
-        showSpin(false);
-        if(navigator.onLine===false)tip('网络已断开，已加载的视频可继续观看');
-        else tip('视频加载失败，点一下重试');
+        if(navigator.onLine===false){
+          showSpin(false);tip('网络已断开，已加载的视频可继续观看');
+        }else{
+          // 取直链失败不让人干等：自动退避重试，恢复后接着播
+          s.retryCount=(s.retryCount||0)+1;
+          var wait=Math.min(8000,1500*s.retryCount);
+          showSpin(true);
+          if(s.retryCount===1)tip('网络有点慢，正在自动重新加载…');
+          clearTimeout(s.retryTimer);
+          s.retryTimer=setTimeout(function(){
+            if(s.dead||s!==activeSlide())return;
+            if(navigator.onLine===false)return;
+            if(!s.prepared){showSpin(true);prepareSlide(s,true);}
+          },wait);
+        }
       }
       pumpPre();
     });
@@ -5111,6 +5125,11 @@
     preQ.push(s);
     pumpPre();
   }
+  // 4 分钟以上或 25MB 以上算长视频：邻页只备直链不下载；滑走后释放它的连接和缓冲
+  function heavyItem(item){
+    var ms=num(item&&item._segTotal),bytes=num(item&&item._segBytes);
+    return ms>240000||bytes>25*1024*1024;
+  }
 
   function replayFromStart(s){
     if(!s||s.dead||s!==activeSlide())return;
@@ -5119,6 +5138,8 @@
     s.replaying=true;
     s.resumeAfterSeek=false;
     s.pendingSeek=null;
+    s.lastPosMs=0;
+    s._watchCt=0;s._watchTs=Date.now();s._everPlayed=false;
     try{if(vv.currentTime>0.05)vv.currentTime=0;}catch(e){}
     vv.muted=muted;
     var p=vv.play();
@@ -5129,9 +5150,10 @@
       if(!vv.paused&&vv.readyState<3&&vv.currentTime<0.08){
         // 回到开头后仍卡着：重新取一次直链，从头播放
         s.replaying=false;
-        s.prepared=false;s.src='';s.loadedSrc='';s.pendingSeek=null;
+        s.prepared=false;s.src='';s.loadedSrc='';s.pendingSeek=null;s.deferred=false;
         s.item._src='';s.item._srcP=null;s.item._segs=null;
-        s.resumeMs=0;
+        s.resumeMs=0;s.lastPosMs=0;s.recovering=false;s._everPlayed=false;
+        s._watchCt=0;s._watchTs=Date.now();
         showSpin(true);
         prepareSlide(s,true);
       }
@@ -5151,8 +5173,10 @@
       +'</div>';
     var s={
       el:el, item:item, index:i, src:'', loadedSrc:'', segIdx:0, pendingSeek:null,
-      pendingRatio:null, resumeMs:0, resumeAfterSeek:false,
+      pendingRatio:null, resumeMs:0, resumeAfterSeek:false, deferred:false,
       prepared:false, inQ:false, dead:false, failed:0,
+      lastPosMs:0, everPlayed:false, _everPlayed:false, _watchCt:0, _watchTs:0,
+      recovering:false, retryCount:0, retryTimer:null, recoverTimer:null,
       cover:el.querySelector('.cover-img'),
       video:el.querySelector('video'),
       av:el.querySelector('.av'),
@@ -5172,6 +5196,7 @@
     s.cover.onerror=function(){this.style.display='none';};
     s.av.onerror=function(){this.style.display='none';};
     vv.addEventListener('loadedmetadata',function(){
+      s._watchCt=0;s._watchTs=Date.now();
       applyPendingSeek(s);
       if(s===activeSlide()&&s.pendingRatio!=null){
         var r=s.pendingRatio;s.pendingRatio=null;
@@ -5182,7 +5207,6 @@
     });
     vv.addEventListener('loadeddata',function(){
       s.cover.classList.add('gone');
-      if(s===activeSlide())showSpin(false);
     });
     vv.addEventListener('canplay',function(){
       s.cover.classList.add('gone');
@@ -5191,15 +5215,25 @@
     vv.addEventListener('timeupdate',function(){
       if(s!==activeSlide())return;
       if(vv.currentTime>1)s.failed=0;
-      if(!progDragging&&!vv.paused&&vv.readyState>=2)showSpin(false);
-      if(progDragging)return;
+      if(vv.currentTime>0.2){s._everPlayed=true;s.everPlayed=true;}
+      if(!progDragging&&!vv.paused&&vv.readyState>=3)showSpin(false);
       var pr=progressOf(s,vv);
+      if(pr)s.lastPosMs=pr.cur;else s.lastPosMs=(vv.currentTime||0)*1000;
+      if(progDragging)return;
       if(pr&&pr.total>0)$('progBar').style.width=Math.max(0,Math.min(100,pr.cur/pr.total*100))+'%';
     });
     vv.addEventListener('playing',function(){
       if(s!==activeSlide())return;
       showSpin(false);pauseIco.hidden=true;
-      if(vv.currentTime>0.1)s.replaying=false;
+      s._watchCt=vv.currentTime||0;s._watchTs=Date.now();
+      s.recovering=false;s.retryCount=0;
+      if(vv.currentTime>0.1){s.replaying=false;s._everPlayed=true;s.everPlayed=true;}
+    });
+    vv.addEventListener('stalled',function(){
+      if(s!==activeSlide()||progDragging||vv.paused)return;
+      if(s.replaying&&vv.currentTime<0.5)return;
+      var b=0;try{b=vv.buffered.length?vv.buffered.end(vv.buffered.length-1):0;}catch(e){}
+      if(b-(vv.currentTime||0)<1.2)showSpin(true);
     });
     vv.addEventListener('waiting',function(){
       if(s!==activeSlide()||progDragging)return;
@@ -5218,11 +5252,13 @@
     });
     vv.addEventListener('seeking',function(){
       if(s!==activeSlide()||progDragging)return;
+      s._watchCt=0;s._watchTs=Date.now();
       if(s.replaying&&vv.currentTime<0.3)return;
       showSpin(true);
     });
     vv.addEventListener('seeked',function(){
       if(s!==activeSlide())return;
+      s._watchCt=vv.currentTime||0;s._watchTs=Date.now();
       showSpin(false);
       if(s.resumeAfterSeek){
         s.resumeAfterSeek=false;
@@ -5271,31 +5307,11 @@
         tip('网络已断开，已加载的视频可继续观看');
         return;
       }
-      // 长视频中途断流/直链过期：原地重取直链并从当前进度续播，绝不跳走
-      var pr=progressOf(s,vv);
-      var segs=s.item&&s.item._segs||[];
-      var pos=pr?pr.cur:0;
-      if(!pos&&segs.length>0)pos=segBaseMs(s,s.segIdx)+vv.currentTime*1000;
-      s.resumeMs=Math.max(0,pos||0);
-      if(s.failed>=3){
-        showSpin(false);
-        s.prepared=false;s.src='';s.loadedSrc='';s.pendingSeek=null;
-        s.item._src='';s.item._srcP=null;s.item._segs=null;
-        try{vv.removeAttribute('src');vv.load();}catch(e){}
-        tip('视频加载失败，点一下重试');
-        return;
-      }
-      s.failed++;
-      s.prepared=false;
-      s.src='';s.loadedSrc='';s.pendingSeek=null;
-      s.item._src='';s.item._srcP=null;s.item._segs=null;
-      showSpin(true);
+      if(s.recovering)return;
+      // 长视频中途断流/直链过期：原地重取直链并从当前进度续播，绝不跳走也不放弃
       setTimeout(function(){
-        if(s===activeSlide()&&!s.dead){
-          try{vv.removeAttribute('src');vv.load();}catch(e){}
-          prepareSlide(s,true);
-        }
-      },420);
+        if(s===activeSlide()&&!s.dead)recoverSlide(s);
+      },450);
     });
     renderSlideMeta(s,item);
     track.appendChild(el);
@@ -5344,6 +5360,102 @@
     vv.load();
     return true;
   }
+  // 按毫秒位置真正把视频流挂到 <video> 上（多段会落到对应分段），并带上续播位置
+  function openSlideStream(s,resumeMs){
+    var vv=s.video, segs=(s.item&&s.item._segs)||[];
+    var ms=Math.max(0,resumeMs||0);
+    s.resumeMs=0;
+    if(segs.length>1){
+      var total=s.item._segTotal||0;
+      if(total&&ms>Math.max(0,total-80))ms=Math.max(0,total-80);
+      var base=0,k=0;
+      for(k=0;k<segs.length;k++){
+        var sl=segs[k].ms||0;
+        if(k===segs.length-1||ms<base+sl)break;
+        base+=sl;
+      }
+      var off=Math.max(0,(ms-base)/1000);
+      s.segIdx=k;
+      s.src=segs[k].url||s.src;
+      s.pendingSeek=off;
+    }else{
+      if(!s.src&&segs[0])s.src=segs[0].url;
+      s.pendingSeek=ms>0?ms/1000:null;
+    }
+    if(!s.src)return false;
+    vv.preload='auto';
+    vv.muted=muted;
+    vv.loop=false;
+    if(s.loadedSrc!==s.src||vv.getAttribute('src')!==s.src){
+      s.loadedSrc=s.src;
+      vv.src=s.src;
+      vv.load();
+    }
+    s.deferred=false;
+    return true;
+  }
+  // 中途卡住/断流/直链过期：重新取一次播放地址，从当前位置继续，不从头开始也不放弃
+  function recoverSlide(s){
+    if(!s||s.dead||s!==activeSlide()||s.recovering)return;
+    var vv=s.video;
+    var pr=progressOf(s,vv);
+    var pos=0;
+    if(pr&&pr.cur>0)pos=pr.cur;
+    else if(s.lastPosMs>0)pos=s.lastPosMs;
+    else if(vv.currentTime>0&&isFinite(vv.currentTime))pos=vv.currentTime*1000;
+    pos=Math.max(0,pos||0);
+    s.recovering=true;
+    s._watchCt=0;s._watchTs=Date.now();
+    s.lastPosMs=pos;
+    s.resumeMs=pos;
+    s.failed=0;s._everPlayed=false;
+    s.prepared=false;s.deferred=false;s.src='';s.loadedSrc='';s.pendingSeek=null;s.segIdx=0;
+    s.item._src='';s.item._srcP=null;s.item._segs=null;
+    if(pos>1200)tip('网络卡住了，正在自动续播…');
+    showSpin(true);
+    try{vv.pause();}catch(e){}
+    try{vv.removeAttribute('src');vv.load();}catch(e){}
+    prepareSlide(s,true);
+    clearTimeout(s.recoverTimer);
+    s.recoverTimer=setTimeout(function(){
+      s.recovering=false;
+    },1000);
+  }
+  // 看门狗：只要当前视频在“应该播放”的状态下超过几秒没有任何进度，就自动续播
+  function watchStall(){
+    var s=activeSlide();
+    if(!s||s.dead||s.recovering)return;
+    if(document.hidden)return;
+    if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden||animating||progDragging)return;
+    var vv=s.video;
+    if(!s.src||vv.paused||vv.ended)return;
+    var ct=vv.currentTime||0, now=Date.now();
+    if(!s._watchTs){s._watchTs=now;s._watchCt=ct;return;}
+    if(ct>s._watchCt+0.12){s._watchCt=ct;s._watchTs=now;s._offlineTip=0;return;}
+    var limit=s._everPlayed?4200:9000;
+    if(now-s._watchTs<limit)return;
+    if(navigator.onLine===false){
+      if(s._offlineTip!==1){
+        s._offlineTip=1;showSpin(false);
+        tip('网络已断开，已加载的视频可继续观看');
+      }
+      return;
+    }
+    s._offlineTip=0;
+    recoverSlide(s);
+  }
+  setInterval(watchStall,1000);
+  window.addEventListener('online',function(){
+    var s=activeSlide();
+    if(s&&!s.dead&&s.src&&!s.video.paused&&!s.recovering){
+      s._watchTs=0;
+      if(s.video.readyState<3)recoverSlide(s);
+    }
+  });
+  document.addEventListener('visibilitychange',function(){
+    var s=activeSlide();
+    if(s&&!document.hidden){s._watchCt=(s.video&&s.video.currentTime)||0;s._watchTs=Date.now();}
+  });
   function applyPendingSeek(s){
     if(!s||s.pendingSeek==null)return;
     var vv=s.video;
@@ -5356,6 +5468,16 @@
     if(!s)return;
     var vv=s.video,segs=s.item&&s.item._segs||[];
     ms=Math.max(0,ms||0);
+    s.lastPosMs=ms;
+    s._watchCt=0;s._watchTs=Date.now();s._everPlayed=false;
+    if(!s.src||s.deferred){
+      s.resumeMs=ms;
+      if(s===activeSlide()){
+        showSpin(true);
+        if(s.prepared)playSlide(s);else prepareSlide(s,true);
+      }
+      return;
+    }
     s.resumeAfterSeek=true;
     if(segs.length>1){
       var total=s.item._segTotal||0;
@@ -5394,13 +5516,9 @@
       }
       return;
     }
-    var segs=s.item&&s.item._segs||[];
     vv.loop=false;
-    if(s.loadedSrc!==s.src){
-      s.loadedSrc=s.src;
-      vv.src=s.src;
-      vv.muted=muted;
-      vv.load();
+    if(s.deferred||s.loadedSrc!==s.src||vv.getAttribute('src')!==s.src){
+      openSlideStream(s,s.resumeMs||0);
     }
     if(s.pendingSeek!=null)applyPendingSeek(s);
     if(!longPress){try{vv.playbackRate=1;}catch(e){}}
@@ -5440,8 +5558,18 @@
     v=s.video;
     curSlide=s;
     eachSlide(function(o){
-      if(o!==s){try{o.video.pause();}catch(e){}}
+      if(o===s)return;
+      try{o.video.pause();}catch(e){}
+      if(heavyItem(o.item)&&o.loadedSrc){
+        var opr=progressOf(o,o.video);
+        var opos=opr&&opr.total?opr.cur:(o.lastPosMs||o.video.currentTime*1000||0);
+        if(opos>0)o.resumeMs=opos;
+        o.video.preload='none';
+        try{o.video.removeAttribute('src');o.video.load();}catch(e){}
+        o.loadedSrc='';o.pendingSeek=null;o.deferred=true;o.segIdx=0;
+      }
     });
+    s._watchCt=0;s._watchTs=Date.now();
     pauseIco.hidden=true;
     $('progBar').style.width='0%';
     $('rateTip').classList.remove('on');
