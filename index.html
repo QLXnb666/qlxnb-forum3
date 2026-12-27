@@ -5308,14 +5308,35 @@
     var sw=stage.clientWidth||window.innerWidth||360, sh=stage.clientHeight||window.innerHeight||640;
     var sc=Math.min(sw/vv.videoWidth, sh/vv.videoHeight);
     var vw=vv.videoWidth*sc, vh=vv.videoHeight*sc;
-    var top=(sh-vh)/2, left=(sw-vw)/2;
-    if(top<56)top=56;
-    var h=Math.max(64,Math.min(260,Math.round(vh*0.45)));
+    var vtop=(sh-vh)/2, left=(sw-vw)/2;
+    // 顶栏底部（标题/返回按钮区域），弹幕永远不压到顶栏
+    var headBottom=52;
+    var headEl=document.querySelector('#p-video .mp-head');
+    if(headEl){
+      var hr=headEl.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+      if(hr.height)headBottom=Math.max(40,Math.round(hr.bottom-sr.top));
+    }
     layer.hidden=false;
-    layer.style.left=Math.round(left)+'px';
-    layer.style.top=Math.round(top)+'px';
-    layer.style.width=Math.round(vw)+'px';
-    layer.style.height=h+'px';
+    var gap=vtop-headBottom;
+    if(gap>=64){
+      // 横屏视频居中时上方有黑边空白：弹幕放在视频外面的上方空白区，整屏宽，完全不遮挡画面
+      layer.style.left='6px';
+      layer.style.top=(headBottom+2)+'px';
+      layer.style.width=(sw-12)+'px';
+      layer.style.height=Math.round(Math.min(230,gap-6))+'px';
+      s.dmOutside=true;
+    }else{
+      // 竖屏/占满屏幕没有上方空白时，回退到视频画面最上方一块区域
+      var top=Math.max(headBottom,Math.round(vtop));
+      var h=Math.max(56,Math.min(260,Math.round(vh*0.45)));
+      var room=Math.round(vtop+vh)-top;
+      if(room>40&&h>room-4)h=room-4;
+      layer.style.left=Math.round(left)+'px';
+      layer.style.top=top+'px';
+      layer.style.width=Math.round(vw)+'px';
+      layer.style.height=Math.round(h)+'px';
+      s.dmOutside=false;
+    }
   }
   function dmClearItems(s){
     if(!s||!s.dmItems)return;
@@ -5515,7 +5536,7 @@
       showSpin(false);pauseIco.hidden=true;
       s._watchCt=vv.currentTime||0;s._watchTs=Date.now();
       s._bufEnd=bufEndOf(vv);s._dataTs=Date.now();s.softRetry=0;
-      s.recovering=false;s.retryCount=0;
+      s.recovering=false;s.retryCount=0;s.bouncing=false;s.userPaused=false;s.stallPaused=false;s.pauseAt=0;s._stallSince=0;
       if(vv.currentTime>0.1){s.replaying=false;s._everPlayed=true;s.everPlayed=true;}
     });
     vv.addEventListener('stalled',function(){
@@ -5556,10 +5577,15 @@
       }
     });
     vv.addEventListener('play',function(){
-      if(s===activeSlide())pauseIco.hidden=true;
+      if(s!==activeSlide())return;
+      s.userPaused=false;s.stallPaused=false;
+      pauseIco.hidden=true;
     });
     vv.addEventListener('pause',function(){
-      if(s===activeSlide()&&vv.readyState>2&&!userOpen&&!animating)pauseIco.hidden=false;
+      // 只有用户自己点的暂停才显示暂停图标并收起加载圈；卡顿时点暂停也能立刻看到暂停标记
+      if(s!==activeSlide()||s.dead||!s.userPaused)return;
+      pauseIco.hidden=false;
+      showSpin(false);
     });
     vv.addEventListener('ended',function(){
       if(s!==activeSlide())return;
@@ -5586,8 +5612,31 @@
         prepareSlide(s,true);
         return;
       }
-      if(vv.paused){var p=vv.play();if(p&&p.catch)p.catch(function(){});}
-      else vv.pause();
+      if(s.bouncing){
+        // 正在“歇一下”的阶段点一下：不再等，立刻从当前位置续上
+        clearTimeout(s.bounceT);s.bouncing=false;
+        clearTimeout(s.recoverTimer);s.recovering=false;
+        recoverSlide(s,(s.softRetry||0)>=2);
+        return;
+      }
+      if(vv.paused){
+        var wasStall=!!s.stallPaused;
+        var pausedFor=Date.now()-(s.pauseAt||0);
+        s.userPaused=false;s.stallPaused=false;pauseIco.hidden=true;
+        if(wasStall&&pausedFor>=700&&(vv.readyState<3||(bufEndOf(vv)-(vv.currentTime||0))<0.5)){
+          // 卡住时先暂停歇一会儿再点播放：清掉旧连接，从当前位置用同一地址重新拉，不跳回开头
+          clearTimeout(s.recoverTimer);s.recovering=false;
+          recoverSlide(s,false);
+          return;
+        }
+        var p=vv.play();if(p&&p.catch)p.catch(function(){});
+      }else{
+        clearTimeout(s.bounceT);s.bouncing=false;
+        s.stallPaused=(vv.readyState<3||(bufEndOf(vv)-(vv.currentTime||0))<0.8||!spin.hidden);
+        s.pauseAt=Date.now();s.userPaused=true;
+        vv.pause();
+        showSpin(false);pauseIco.hidden=false;
+      }
     });
     vv.addEventListener('error',function(){
       if(s!==activeSlide()||!s.src)return;
@@ -5643,7 +5692,7 @@
     s.src=url;
     s.loadedSrc=url;
     s.pendingSeek=Math.max(0,offSec||0);
-    s._watchCt=0;s._watchTs=Date.now();s._bufEnd=0;s._dataTs=Date.now();
+    s._watchCt=0;s._watchTs=Date.now();s._bufEnd=0;s._dataTs=Date.now();s._stallSince=0;
     vv.loop=false;
     vv.muted=muted;
     vv.src=url;
@@ -5725,19 +5774,64 @@
       s.recovering=false;
     },2500);
   }
+  // 卡住时模拟“暂停一下再播放”：先停住 1.8 秒让僵死的连接/解码管道歇下来，再从原位置用同一地址续上
+  function bounceStall(s){
+    if(!s||s.dead||s!==activeSlide()||s.recovering||s.bouncing)return;
+    var vv=s.video;
+    var pr=progressOf(s,vv);
+    var pos=0;
+    if(pr&&pr.cur>0)pos=pr.cur;
+    else if(s.lastPosMs>0)pos=s.lastPosMs;
+    else if(vv.currentTime>0&&isFinite(vv.currentTime))pos=vv.currentTime*1000;
+    s.lastPosMs=pos;
+    s.bouncing=true;s.recovering=true;
+    s.userPaused=false;s.stallPaused=false;
+    pauseIco.hidden=true;
+    showSpin(true);
+    try{vv.pause();}catch(e){}
+    clearTimeout(s.bounceT);
+    s.bounceT=setTimeout(function(){
+      if(s.dead||s!==activeSlide()){
+        s.bouncing=false;s.recovering=false;return;
+      }
+      s.bouncing=false;
+      // 用户在等待期间自己点了暂停，就保持暂停
+      if(s.userPaused){s.recovering=false;return;}
+      if(vv.readyState>=3&&bufEndOf(vv)-(vv.currentTime||0)>0.8){
+        s.recovering=false;
+        var p=vv.play();if(p&&p.catch)p.catch(function(){});
+        return;
+      }
+      s.recovering=false;
+      recoverSlide(s,(s.softRetry||0)>=2);
+    },1800);
+  }
   // 看门狗：只有“播放进度和缓冲终点都很久没动”才认为连接僵死；
   // 只要还在下载（缓冲在增长）就继续等它缓冲，绝不打断正在缓冲的慢网视频、也不弹假提示
   function watchStall(){
     var s=activeSlide();
-    if(!s||s.dead||s.recovering)return;
+    if(!s||s.dead||s.recovering||s.bouncing)return;
     if(document.hidden)return;
     if(cmOpen||searchListOpen||userOpen||!$('searchBar').hidden||animating||progDragging)return;
     var vv=s.video;
     if(!s.src||vv.paused||vv.ended)return;
     var ct=vv.currentTime||0, be=bufEndOf(vv), now=Date.now();
     if(!s._watchTs){s._watchTs=now;s._watchCt=ct;s._bufEnd=be;s._dataTs=now;return;}
-    if(ct>s._watchCt+0.12){s._watchCt=ct;s._watchTs=now;s._dataTs=now;s._offlineTip=0;return;}
-    if(be>s._bufEnd+0.05){s._bufEnd=be;s._dataTs=now;s._watchTs=now;return;}
+    if(ct>s._watchCt+0.12){s._watchCt=ct;s._watchTs=now;s._dataTs=now;s._offlineTip=0;s._stallSince=0;return;}
+    if(be>s._bufEnd+0.05){s._bufEnd=be;s._dataTs=now;s._watchTs=now;s._stallSince=0;return;}
+    // 播放进度和缓冲都已 6 秒没有任何进展：先按“暂停一下再播放”的办法软恢复；还不行再换新直链
+    if(now-s._dataTs>=6000){
+      if(navigator.onLine===false){
+        if(s._offlineTip!==1){
+          s._offlineTip=1;showSpin(false);
+          tip('网络已断开，已加载的视频可继续观看');
+        }
+        return;
+      }
+      s._offlineTip=0;s._stallSince=0;
+      bounceStall(s);
+      return;
+    }
     if(now-s._dataTs<20000)return;
     if(navigator.onLine===false){
       if(s._offlineTip!==1){
@@ -5906,6 +6000,7 @@
       }
     });
     s._watchCt=0;s._watchTs=Date.now();s._bufEnd=bufEndOf(s.video);s._dataTs=Date.now();
+    s._stallSince=0;clearTimeout(s.bounceT);s.bouncing=false;s.userPaused=false;s.stallPaused=false;s.pauseAt=0;
     pauseIco.hidden=true;
     $('progBar').style.width='0%';
     $('rateTip').classList.remove('on');
