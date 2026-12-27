@@ -4614,6 +4614,35 @@
   var searchResults=[], searchPage=1, searchListOpen=false, searchLoading=false, searchEnd=false;
   var userOpen=false, userInfo=null, userArcs=[];
   var seen={};
+  // 观看历史持久化：重开 App / 重进视频页，刷过的视频不再出现（保留 7 天，最多 800 条）
+  var WATCH_KEY='cg3z_bili_watched',WATCH_TTL=7*24*3600*1000,WATCH_MAX=800,watched={},watchSaveT=0;
+  function loadWatched(){
+    var out={};
+    try{
+      var o=JSON.parse(localStorage.getItem(WATCH_KEY)||'{}')||{};
+      var now=Date.now();
+      for(var k in o){if(typeof o[k]==='number'&&now-o[k]<WATCH_TTL)out[k]=o[k];}
+    }catch(e){}
+    watched=out;
+    return watched;
+  }
+  function saveWatched(){
+    try{localStorage.setItem(WATCH_KEY,JSON.stringify(watched));}catch(e){}
+  }
+  function markWatched(bvid){
+    if(!bvid)return;
+    seen[bvid]=1;
+    if(watched[bvid])return;
+    watched[bvid]=Date.now();
+    var ks=Object.keys(watched);
+    if(ks.length>WATCH_MAX){
+      ks.sort(function(a,b){return watched[a]-watched[b];});
+      while(ks.length>WATCH_MAX)delete watched[ks.shift()];
+    }
+    clearTimeout(watchSaveT);
+    watchSaveT=setTimeout(saveWatched,350);
+  }
+  (function(){var w=loadWatched();for(var k in w)seen[k]=1;})();
 
   function num(n){return Number(n)||0;}
   function fmt(n){n=num(n);return n>=10000?(n/10000).toFixed(1)+'万':String(n);}
@@ -4632,7 +4661,8 @@
   }
 
   function normFeed(x){
-    if(!x||x.goto!=='av'||!x.bvid)return null;
+    if(!x||!x.bvid)return null;
+    if(x.goto&&x.goto!=='av')return null;
     return {
       bvid:x.bvid, aid:num(x.aid), cid:num(x.cid),
       title:x.title||'', pic:x.pic||'',
@@ -4652,17 +4682,67 @@
       seen[x.bvid]=1;return true;
     });
   }
+  // 从一批里挑出没刷过的放进队列并记为已刷，最多取 max 个
+  function takeUnseen(arr,max){
+    var out=[];
+    for(var i=0;i<arr.length;i++){
+      var x=arr[i];
+      if(!x||!x.bvid||seen[x.bvid])continue;
+      seen[x.bvid]=1;out.push(x);
+      if(max&&out.length>=max)break;
+    }
+    return out;
+  }
   var feedSeq=0;
-  function fetchFeed(attempt){
-    attempt=attempt||0;
-    var fi=pn+Math.floor(Math.random()*8);
+  function fetchRcmd(){
+    var fi=1+Math.floor(Math.random()*30);
     pn=fi+1;
     return ensureBuvid().then(function(){
       return biliGet('/x/web-interface/wbi/index/top/feed/rcmd?ps=20&fresh_type=3&fresh_idx='+fi+'&_t='+Date.now());
     }).then(function(j){
       if(!j||j.code!==0||!j.data||!j.data.item)throw new Error('推荐列表获取失败');
-      var list=uniqueNew(shuffle((j.data.item||[]).map(normFeed).filter(function(x){return !!x;})));
-      if(!list.length){
+      return shuffle((j.data.item||[]).map(normFeed).filter(function(x){return !!x;}));
+    });
+  }
+  function fetchPopular(){
+    var pg=1+Math.floor(Math.random()*12);
+    return biliGet('/x/web-interface/popular?ps=20&pn='+pg+'&_t='+Date.now()).then(function(j){
+      if(!j||j.code!==0||!j.data||!j.data.list)throw new Error('热门列表获取失败');
+      return shuffle((j.data.list||[]).map(normFeed).filter(function(x){return !!x;}));
+    });
+  }
+  function fetchRanking(){
+    return biliGet('/x/web-interface/ranking/v2?rid=0&type=all&_t='+Date.now()).then(function(j){
+      if(!j||j.code!==0||!j.data||!j.data.list)throw new Error('排行榜获取失败');
+      return shuffle((j.data.list||[]).map(normFeed).filter(function(x){return !!x;}));
+    });
+  }
+  // 推荐接口反复给同一批/全是刷过的时，用随机页热门和排行榜补足，保证每次都有没看过的新视频
+  function fetchFeed(attempt){
+    attempt=attempt||0;
+    return fetchRcmd().then(function(raw){
+      var list=takeUnseen(raw,20);
+      if(list.length>=10)return list;
+      return fetchPopular().then(function(pop){
+        list=list.concat(takeUnseen(pop,20-list.length));
+        if(list.length>=10)return list;
+        return fetchRanking().then(function(rank){
+          return list.concat(takeUnseen(rank,20-list.length));
+        }).catch(function(){return list;});
+      }).catch(function(){return list;});
+    }).catch(function(){
+      if(attempt<1)return fetchFeed(attempt+1);
+      return fetchPopular().then(function(pop){
+        var list=takeUnseen(pop,20);
+        if(list.length)return list;
+        return fetchRanking().then(function(rank){
+          var l2=takeUnseen(rank,20);
+          if(l2.length)return l2;
+          throw new Error('推荐列表为空');
+        });
+      });
+    }).then(function(list){
+      if(!list||!list.length){
         if(attempt<2)return fetchFeed(attempt+1);
         throw new Error('推荐列表为空');
       }
@@ -5557,6 +5637,7 @@
     cur=s.item;
     v=s.video;
     curSlide=s;
+    markWatched(cur.bvid);
     eachSlide(function(o){
       if(o===s)return;
       try{o.video.pause();}catch(e){}
@@ -6190,22 +6271,41 @@
     setDeck([],-1,'rec');
     showSpin(true);
     var seq=loadSeq;
-    loadRecs().catch(function(){}).then(function(){
+    // 主体永远是每次重新取的一批新推荐；社区点赞推荐只在没看过时穿插进来
+    Promise.all([
+      loadRecs().catch(function(){}),
+      fetchFeed().catch(function(){return [];})
+    ]).then(function(res){
       if(seq!==loadSeq)return;
-      var recs=shuffle(Object.keys(recMap).map(function(k){return recMap[k].item;}));
-      recs.forEach(function(x){if(x&&x.bvid)seen[x.bvid]=1;});
-      if(recs.length){
-        queue=recs;idx=0;ensureWindow();activateCurrent();
+      var fresh=res[1]||[];
+      var comm=[];
+      Object.keys(recMap).forEach(function(k){
+        var x=recMap[k]&&recMap[k].item;
+        if(!x||!x.bvid||seen[x.bvid]||watched[x.bvid])return;
+        comm.push(x);
+      });
+      comm=shuffle(comm);
+      var q=[],ci=0;
+      fresh.forEach(function(x,i){
+        q.push(x);
+        if((i+1)%5===0&&ci<comm.length&&ci<8){q.push(comm[ci++]);}
+      });
+      while(fresh.length===0&&ci<comm.length&&q.length<10)q.push(comm[ci++]);
+      q.forEach(function(x){if(x&&x.bvid)seen[x.bvid]=1;});
+      if(!q.length){
+        if(navigator.onLine===false){showSpin(false);tip('网络不可用，稍后重试');return;}
+        needFeed(1).then(function(){
+          if(seq!==loadSeq)return;
+          if(!queue.length){showSpin(false);tip('网络不可用，稍后重试');return;}
+          idx=0;ensureWindow();activateCurrent();
+        }).catch(function(){
+          if(seq===loadSeq){showSpin(false);tip('网络不可用，稍后重试');}
+        });
         return;
       }
-      if(navigator.onLine===false){showSpin(false);tip('网络不可用，稍后重试');return;}
-      needFeed(1).then(function(){
-        if(seq!==loadSeq)return;
-        if(!queue.length){showSpin(false);return;}
-        idx=0;ensureWindow();activateCurrent();
-      }).catch(function(){
-        if(seq===loadSeq){showSpin(false);tip('网络不可用，稍后重试');}
-      });
+      queue=q;idx=0;ensureWindow();activateCurrent();
+    }).catch(function(){
+      if(seq===loadSeq){showSpin(false);tip('网络不可用，稍后重试');}
     });
   }
   var SEARCH_ICO='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
