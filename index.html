@@ -4455,6 +4455,7 @@
   var queue=[], idx=-1, mode='rec', pn=1+Math.floor(Math.random()*30), cur=null, muted=true;
   var slides={}, animating=false, dragging=false, dragY=0, feedP=null, waitingNext=false, loadSeq=0;
   var searchMode=false, searchKey='';
+  var navStack=[], deckSeq=0, searchSeq=0;
   var searchResults=[], searchPage=1, searchListOpen=false, searchLoading=false, searchEnd=false;
   var userOpen=false, userInfo=null, userArcs=[];
   var seen={};
@@ -4576,16 +4577,31 @@
     $('slList').innerHTML=html;
   }
   function doSearch(kw){
+    var rec=null;
+    if(!$('slView').hidden&&topNav()&&topNav().kind==='sl'){
+      rec=topNav();
+    }else{
+      rec={kind:'sl',prev:deckSnap(),prevSeq:deckSeq,kw:kw,list:[],page:1,end:false,scrollTop:0};
+      navStack.push(rec);
+    }
+    rec.kw=kw;rec.list=[];rec.page=1;rec.end=false;rec.scrollTop=0;
     searchKey=kw;searchMode=false;searchPage=1;searchResults=[];searchEnd=false;
     searchListOpen=true;searchLoading=false;
+    var my=++searchSeq;
     $('slKw').textContent=kw;
     $('slView').hidden=false;
+    $('uView').hidden=true;userOpen=false;
+    $('slList').scrollTop=0;
+    $('searchBar').hidden=true;
     try{if(v)v.pause();}catch(e){}
     $('slList').innerHTML='<div class="sl-state"><div class="ring"></div><div style="margin-top:12px">搜索中…</div></div>';
     return fetchSearch(kw,1).then(function(list){
+      if(my!==searchSeq)return;
       searchResults=list;
+      rec.list=list.slice();rec.page=1;rec.end=false;
       renderSearchList();
     }).catch(function(e){
+      if(my!==searchSeq)return;
       $('slList').innerHTML='<div class="sl-state">搜索失败：'+esc(e.message)+'</div>';
     });
   }
@@ -4596,9 +4612,19 @@
     var more=$('slMore');if(more&&!silent)more.textContent='加载中…';
     fetchSearch(searchKey,++searchPage).then(function(list){
       searchLoading=false;
-      if(!list.length){searchEnd=true;if(more&&!silent)more.textContent='没有更多了';return;}
+      if(!list.length){
+        searchEnd=true;
+        var tp=topNav();
+        if(tp&&tp.kind==='sl'&&tp.kw===searchKey){tp.end=true;tp.page=searchPage;}
+        if(more&&!silent)more.textContent='没有更多了';
+        return;
+      }
       searchResults=searchResults.concat(list);
-      if(mode==='search'){queue=searchResults;ensureWindow();}
+      var tp2=topNav();
+      if(tp2&&tp2.kind==='sl'&&tp2.kw===searchKey){
+        tp2.list=searchResults.slice();tp2.page=searchPage;
+      }
+      if(mode==='search'&&!searchListOpen){queue=searchResults;ensureWindow();}
       if(searchListOpen&&!silent){
         var st=$('slList').scrollTop;
         renderSearchList();
@@ -4612,6 +4638,10 @@
   function playFromSearch(i){
     var it=searchResults[i];
     if(!it)return;
+    var top=topNav();
+    if(top&&top.kind==='sl'){
+      top.list=searchResults.slice();top.page=searchPage;top.end=searchEnd;top.scrollTop=$('slList').scrollTop||0;
+    }
     closeComments();
     searchListOpen=false;
     $('slView').hidden=true;
@@ -4626,6 +4656,101 @@
     $('searchBar').hidden=true;
     closeComments();
     startFeed();
+  }
+
+  // ============ 返回栈：搜索结果 / 用户主页 / 投稿视频 逐层返回 ============
+  function deckSnap(){
+    var s=activeSlide(),ct=0;
+    if(s&&s.video){
+      var pr=progressOf(s,s.video);
+      ct=pr?pr.cur:(s.video.currentTime||0)*1000;
+    }
+    return {queue:queue.slice(),idx:idx,mode:mode,title:$('mpTitle').textContent,
+      searchKey:searchKey,ct:ct||0};
+  }
+  function topNav(){return navStack.length?navStack[navStack.length-1]:null;}
+  function hideLayerViews(){
+    $('slView').hidden=true;
+    $('uView').hidden=true;
+    $('searchBar').hidden=true;
+    searchListOpen=false;
+    userOpen=false;
+    searchLoading=false;
+    closeComments();
+    try{$('searchInput').blur();}catch(e){}
+  }
+  function syncSearchFromRec(rec){
+    if(!rec||rec.kind!=='sl')return;
+    searchKey=rec.kw;
+    searchResults=(rec.list||[]).slice();
+    searchPage=rec.page||1;
+    searchEnd=!!rec.end;
+  }
+  function showSearchLayer(rec){
+    if(!rec||rec.kind!=='sl')return;
+    closeComments();
+    syncSearchFromRec(rec);
+    searchLoading=false;
+    searchListOpen=true;
+    $('searchBar').hidden=true;
+    $('slKw').textContent=rec.kw;
+    renderSearchList();
+    $('slView').hidden=false;
+    $('slList').scrollTop=rec.scrollTop||0;
+    try{if(v)v.pause();}catch(e){}
+  }
+  function showUserLayer(rec){
+    if(!rec||rec.kind!=='u')return;
+    closeComments();
+    userOpen=true;
+    userInfo=rec.info||null;
+    userArcs=(rec.arcs||[]).slice();
+    $('searchBar').hidden=true;
+    $('uView').hidden=false;
+    if(rec.loaded||userInfo||userArcs.length)renderUser();
+    else $('uBody').innerHTML='<div class="u-state"><div class="ring"></div><div style="margin-top:12px">加载中…</div></div>';
+    $('uBody').scrollTop=rec.scrollTop||0;
+    try{if(v)v.pause();}catch(e){}
+  }
+  function restoreDeckSnap(snap){
+    searchSeq++;
+    hideLayerViews();
+    if(!snap||snap.idx<0||!snap.queue||!snap.queue.length){startFeed();return;}
+    var q=snap.queue;
+    if(snap.mode==='search'){
+      var top=topNav();
+      if(top&&top.kind==='sl'&&top.kw===snap.searchKey&&top.list&&top.list.length){
+        q=top.list.slice();
+        syncSearchFromRec(top);
+      }else{
+        searchResults=q.slice();
+        searchPage=1;searchEnd=false;searchKey=snap.searchKey||'';
+      }
+    }
+    setDeck(q,snap.idx,snap.mode||'rec');
+    $('mpTitle').textContent=snap.title||'视频';
+    searchKey=snap.searchKey||'';
+    searchMode=(snap.mode!=='rec');
+    var s=activeSlide();
+    if(s&&snap.ct>0)s.resumeMs=snap.ct;
+  }
+  function resumeDeckAfterLayer(rec){
+    if(!rec)return;
+    var snap=rec.prev||{};
+    searchSeq++;
+    hideLayerViews();
+    if(rec.prevSeq===deckSeq&&queue.length&&idx>=0){
+      $('mpTitle').textContent=snap.title||'视频';
+      searchKey=snap.searchKey||'';
+      searchMode=(snap.mode!=='rec');
+      if(mode==='search'){
+        var top=topNav();
+        if(top&&top.kind==='sl'&&top.kw===searchKey&&top.list&&top.list.length)syncSearchFromRec(top);
+      }
+      resumeActive();
+      return;
+    }
+    restoreDeckSnap(snap);
   }
 
   function showSpin(on){spin.hidden=!on;}
@@ -4832,6 +4957,31 @@
     pumpPre();
   }
 
+  function replayFromStart(s){
+    if(!s||s.dead||s!==activeSlide())return;
+    var vv=s.video;
+    try{vv.loop=false;}catch(e){}
+    s.replaying=true;
+    s.resumeAfterSeek=false;
+    s.pendingSeek=null;
+    try{if(vv.currentTime>0.05)vv.currentTime=0;}catch(e){}
+    vv.muted=muted;
+    var p=vv.play();
+    if(p&&p.catch)p.catch(function(){});
+    clearTimeout(s.replayTimer);
+    s.replayTimer=setTimeout(function(){
+      if(s.dead||s!==activeSlide())return;
+      if(!vv.paused&&vv.readyState<3&&vv.currentTime<0.08){
+        // 回到开头后仍卡着：重新取一次直链，从头播放
+        s.replaying=false;
+        s.prepared=false;s.src='';s.loadedSrc='';s.pendingSeek=null;
+        s.item._src='';s.item._srcP=null;s.item._segs=null;
+        s.resumeMs=0;
+        showSpin(true);
+        prepareSlide(s,true);
+      }
+    },1500);
+  }
   function ensureSlide(i){
     if(slides[i])return slides[i];
     var item=queue[i];
@@ -4863,7 +5013,7 @@
     });
     var vv=s.video;
     vv.muted=muted;
-    vv.loop=true;
+    vv.loop=false;
     s.cover.onerror=function(){this.style.display='none';};
     s.av.onerror=function(){this.style.display='none';};
     vv.addEventListener('loadedmetadata',function(){
@@ -4886,18 +5036,35 @@
     vv.addEventListener('timeupdate',function(){
       if(s!==activeSlide())return;
       if(vv.currentTime>1)s.failed=0;
+      if(!progDragging&&!vv.paused&&vv.readyState>=2)showSpin(false);
       if(progDragging)return;
       var pr=progressOf(s,vv);
       if(pr&&pr.total>0)$('progBar').style.width=Math.max(0,Math.min(100,pr.cur/pr.total*100))+'%';
     });
     vv.addEventListener('playing',function(){
-      if(s===activeSlide()){showSpin(false);pauseIco.hidden=true;}
+      if(s!==activeSlide())return;
+      showSpin(false);pauseIco.hidden=true;
+      if(vv.currentTime>0.1)s.replaying=false;
     });
     vv.addEventListener('waiting',function(){
-      if(s===activeSlide()&&!progDragging)showSpin(true);
+      if(s!==activeSlide()||progDragging)return;
+      if(s.replaying&&vv.currentTime<0.5)return;
+      var dur=vv.duration;
+      if(dur>0&&isFinite(dur)&&dur-vv.currentTime<3){
+        var ct=vv.currentTime;
+        clearTimeout(s.endWaitTimer);
+        s.endWaitTimer=setTimeout(function(){
+          if(s.dead||s!==activeSlide())return;
+          if(!vv.paused&&vv.readyState<3&&vv.currentTime-ct<0.02&&vv.duration-vv.currentTime<3.5)replayFromStart(s);
+        },650);
+        return;
+      }
+      showSpin(true);
     });
     vv.addEventListener('seeking',function(){
-      if(s===activeSlide()&&!progDragging)showSpin(true);
+      if(s!==activeSlide()||progDragging)return;
+      if(s.replaying&&vv.currentTime<0.3)return;
+      showSpin(true);
     });
     vv.addEventListener('seeked',function(){
       if(s!==activeSlide())return;
@@ -4917,11 +5084,14 @@
     vv.addEventListener('ended',function(){
       if(s!==activeSlide())return;
       var segs=s.item&&s.item._segs||[];
-      if(segs.length<=1)return;
-      var k=s.segIdx+1;
-      if(k>=segs.length)k=0;
-      loadSeg(s,k,0);
-      playSlide(s);
+      if(segs.length>1){
+        var k=s.segIdx+1;
+        if(k>=segs.length)k=0;
+        loadSeg(s,k,0);
+        playSlide(s);
+        return;
+      }
+      replayFromStart(s);
     });
     vv.addEventListener('click',function(e){
       if(nowMs()-(swipeBlockAt||0)<350)return;
@@ -5013,7 +5183,7 @@
     s.src=url;
     s.loadedSrc=url;
     s.pendingSeek=Math.max(0,offSec||0);
-    vv.loop=!(segs.length>1);
+    vv.loop=false;
     vv.muted=muted;
     vv.src=url;
     vv.load();
@@ -5070,7 +5240,7 @@
       return;
     }
     var segs=s.item&&s.item._segs||[];
-    vv.loop=!(segs.length>1);
+    vv.loop=false;
     if(s.loadedSrc!==s.src){
       s.loadedSrc=s.src;
       vv.src=s.src;
@@ -5155,6 +5325,7 @@
 
   function setDeck(list,start,newMode){
     loadSeq++;
+    deckSeq++;
     animating=false;
     dragging=false;
     dragY=0;
@@ -5359,6 +5530,8 @@
   function openUser(mid){
     closeComments();
     mid=num(mid);
+    var rec={kind:'u',prev:deckSnap(),prevSeq:deckSeq,mid:mid,info:null,arcs:[],scrollTop:0,loaded:false};
+    navStack.push(rec);
     userOpen=true;userInfo=null;userArcs=[];
     $('uView').hidden=false;
     $('uBody').innerHTML='<div class="u-state"><div class="ring"></div><div style="margin-top:12px">加载中…</div></div>';
@@ -5398,7 +5571,10 @@
                 pic:pic,length:len,created:num(x.pubdate),play:num(x.stat&&x.stat.view),video_review:0};
             });
           }).catch(function(){});
-      }).then(renderUser);
+      }).then(function(){
+        if(rec){rec.info=userInfo;rec.arcs=(userArcs||[]).slice();rec.loaded=true;}
+        renderUser();
+      });
     });
   }
   function renderUser(){
@@ -5443,6 +5619,11 @@
   function playFromUser(i){
     var it=userArcs[i];
     if(!it)return;
+    var top=topNav();
+    if(top&&top.kind==='u'){
+      top.info=userInfo;top.arcs=(userArcs||[]).slice();top.scrollTop=$('uBody').scrollTop||0;
+      top.loaded=!!userInfo||!!(userArcs&&userArcs.length);
+    }
     var c=(userInfo&&userInfo.card)||{};
     var name=c.name||'UP主', face=c.face||'', mid=num(c.mid);
     var list=userArcs.map(function(x){
@@ -5463,7 +5644,17 @@
     $('uView').hidden=true;
     resumeActive();
   }
-  $('uBack').onclick=closeUser;
+  $('uBack').onclick=function(){
+    if($('uView').hidden)return;
+    var top=topNav();
+    if(top&&top.kind==='u'){
+      if(userOpen){top.info=userInfo;top.arcs=(userArcs||[]).slice();top.scrollTop=$('uBody').scrollTop||0;}
+      navStack.pop();
+      resumeDeckAfterLayer(top);
+      return;
+    }
+    closeUser();
+  };
   $('uBody').addEventListener('click',function(e){
     var el=e.target;
     while(el&&el!==$('uBody')&&!(el.getAttribute&&el.getAttribute('data-idx')))el=el.parentNode;
@@ -5502,7 +5693,17 @@
     $('searchInput').value='';
     closeSearchBar();
   };
-  $('slBack').onclick=exitSearch;
+  $('slBack').onclick=function(){
+    if($('slView').hidden)return;
+    var top=topNav();
+    if(top&&top.kind==='sl'){
+      top.list=searchResults.slice();top.page=searchPage;top.end=searchEnd;top.scrollTop=$('slList').scrollTop||0;
+      navStack.pop();
+      resumeDeckAfterLayer(top);
+      return;
+    }
+    exitSearch();
+  };
   $('slList').addEventListener('click',function(e){
     var el=e.target;
     while(el&&el!==$('slList')&&!(el.getAttribute&&el.getAttribute('data-idx')))el=el.parentNode;
@@ -5682,7 +5883,12 @@
     e.stopPropagation();stage.classList.toggle('cover');
     $('fitLbl').textContent=stage.classList.contains('cover')?'铺满':'原始';
   };
-  $('back').onclick=function(){if(window.__miniBack)window.__miniBack();else if(history.length>1)history.back();};
+  $('back').onclick=function(){
+    var top=topNav(),slHidden=$('slView').hidden,uHidden=$('uView').hidden;
+    if(slHidden&&uHidden&&mode==='search'&&top&&top.kind==='sl'){showSearchLayer(top);return;}
+    if(slHidden&&uHidden&&mode==='user'&&top&&top.kind==='u'){showUserLayer(top);return;}
+    if(window.__miniBack)window.__miniBack();else if(history.length>1)history.back();
+  };
 
   var miniStarted=false;
   function startFeed(){
