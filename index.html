@@ -661,7 +661,7 @@
 <div class="dl-view" id="dlView" hidden>
   <svg class="dl-ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>
   <div class="dl-t">只有安卓客户端才可以体验本功能</div>
-  <a class="dl-btn" id="dlBtn" href="https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?download=1" download="不信-安卓客户端.apk">下载安卓 APK</a>
+  <a class="dl-btn" id="dlBtn" href="https://bxpqhpwzixoorkuhjqdx.supabase.co/storage/v1/object/public/post-images/client.apk?download=%E4%B8%8D%E4%BF%A1-%E5%AE%89%E5%8D%93%E5%AE%A2%E6%88%B7%E7%AB%AF.apk" download="不信-安卓客户端.apk">下载安卓 APK</a>
   <div class="dl-up" id="dlUp" hidden>上传安卓 APK（管理员）</div>
 </div>
 
@@ -4453,7 +4453,7 @@
     var SETTINGS='https://bxpqhpwzixoorkuhjqdx.supabase.co/rest/v1/app_settings';
     var SKEY='sb_publishable_VjHccnLiYbyczyvr3Ycyvg_ke8j9_hk';
     var SH={'apikey':SKEY,'Authorization':'Bearer '+SKEY,'Accept':'application/json'};
-    function setApkHref(u){$('dlBtn').href=(u||APK_DEF)+'?download=1&t='+Date.now();}
+    function setApkHref(u){$('dlBtn').href=(u||APK_DEF)+'?download='+encodeURIComponent('不信-安卓客户端.apk')+'&t='+Date.now();}
     function loadApk(){setApkHref(null);}
     function saveApkUrl(u){
       return fetch(SETTINGS,{method:'POST',headers:{'apikey':SKEY,'Authorization':'Bearer '+SKEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
