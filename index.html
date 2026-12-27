@@ -5473,6 +5473,7 @@
       prepared:false, inQ:false, dead:false, failed:0,
       lastPosMs:0, everPlayed:false, _everPlayed:false, _watchCt:0, _watchTs:0,
       recovering:false, retryCount:0, retryTimer:null, recoverTimer:null,
+      seekTimer:null, seekRetry:0, errTimer:null,
       softRetry:0, _bufEnd:0, _dataTs:0,
       cover:el.querySelector('.cover-img'),
       video:el.querySelector('video'),
@@ -5510,6 +5511,7 @@
     });
     vv.addEventListener('canplay',function(){
       s.cover.classList.add('gone');
+      clearTimeout(s.seekTimer);s.seekTimer=null;
       if(s===activeSlide())showSpin(false);
     });
     vv.addEventListener('timeupdate',function(){
@@ -5530,6 +5532,8 @@
     });
     vv.addEventListener('playing',function(){
       if(s!==activeSlide())return;
+      clearTimeout(s.seekTimer);s.seekTimer=null;clearTimeout(s.errTimer);s.errTimer=null;
+      s.seekRetry=0;
       showSpin(false);pauseIco.hidden=true;
       s._watchCt=vv.currentTime||0;s._watchTs=Date.now();
       s._bufEnd=bufEndOf(vv);s._dataTs=Date.now();s.softRetry=0;
@@ -5562,9 +5566,19 @@
       s._watchCt=0;s._watchTs=Date.now();
       if(s.replaying&&vv.currentTime<0.3)return;
       showSpin(true);
+      // 拖动/续播定位后 5 秒还没 seeked：说明这一跳卡死了，按当前位置原地重载（不跳回开头）
+      clearTimeout(s.seekTimer);
+      s.seekTimer=setTimeout(function(){
+        if(s.dead||s!==activeSlide()||s.recovering)return;
+        if(!vv.seeking&&vv.readyState>=3)return;
+        s.seekRetry=(s.seekRetry||0)+1;
+        if(s.seekRetry>3)return;
+        recoverSlide(s,s.seekRetry>=2);
+      },5000);
     });
     vv.addEventListener('seeked',function(){
       if(s!==activeSlide())return;
+      clearTimeout(s.seekTimer);s.seekTimer=null;
       s._watchCt=vv.currentTime||0;s._watchTs=Date.now();
       showSpin(false);
       if(s.resumeAfterSeek){
@@ -5642,10 +5656,23 @@
         tip('网络已断开，已加载的视频可继续观看');
         return;
       }
-      if(s.recovering)return;
+      if(s.recovering){
+        // 恢复过程中又报错（例如这次取到的镜像/直链也不行）：等这轮恢复窗口结束再重来，
+        // 不能直接 return 掉，否则播放器会永远停在“加载中”
+        clearTimeout(s.errTimer);
+        s.errTimer=setTimeout(function(){
+          if(s.dead||s!==activeSlide())return;
+          s.recovering=false;
+          recoverSlide(s,true);
+        },1200);
+        return;
+      }
       // 直链过期/连接断开：原地重取直链并从当前进度续播，不跳走也不弹提示
-      setTimeout(function(){
-        if(s===activeSlide()&&!s.dead)recoverSlide(s,true);
+      clearTimeout(s.errTimer);
+      s.errTimer=setTimeout(function(){
+        if(s.dead||s!==activeSlide())return;
+        s.recovering=false;
+        recoverSlide(s,true);
       },450);
     });
     renderSlideMeta(s,item);
@@ -5865,6 +5892,7 @@
     var vv=s.video,segs=s.item&&s.item._segs||[];
     ms=Math.max(0,ms||0);
     s.lastPosMs=ms;
+    s.seekRetry=0;
     s._watchCt=0;s._watchTs=Date.now();s._dataTs=Date.now();s._bufEnd=0;s._everPlayed=false;
     if(!s.src||s.deferred){
       s.resumeMs=ms;
@@ -5998,6 +6026,7 @@
     });
     s._watchCt=0;s._watchTs=Date.now();s._bufEnd=bufEndOf(s.video);s._dataTs=Date.now();
     s._stallSince=0;clearTimeout(s.bounceT);s.bouncing=false;s.userPaused=false;s.stallPaused=false;s.pauseAt=0;
+    clearTimeout(s.seekTimer);s.seekTimer=null;clearTimeout(s.errTimer);s.errTimer=null;s.seekRetry=0;
     pauseIco.hidden=true;
     $('progBar').style.width='0%';
     $('rateTip').classList.remove('on');
