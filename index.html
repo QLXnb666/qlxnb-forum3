@@ -439,6 +439,8 @@
   .bf-size{flex:none;}
   .bf-dot{flex:none;margin:0 4px;color:#c3cad3;}
   .bf-state{overflow:hidden;text-overflow:ellipsis;}
+  .bf-alt{color:#3a7bd5;cursor:pointer;flex:0 0 auto;margin-right:3px;}
+  .bf-alt:hover{text-decoration:underline;}
   .bfile.done .bf-state{color:#2b5c8f;}
   .bfile.fail .bf-state{color:#d0443c;}
   .bf-pct{display:none;flex:none;margin-left:auto;padding:2px 7px;border-radius:9px;background:#e8eff7;font-size:10px;font-weight:600;line-height:1.25;color:#2b5c8f;font-variant-numeric:tabular-nums;}
@@ -585,6 +587,83 @@
   #callMsg{position:absolute;left:50%;top:62%;transform:translateX(-50%);color:#fff;font-size:14px;opacity:.9;white-space:nowrap;}
   .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:9px 16px;border-radius:6px;font-size:14px;z-index:300;}
   .toast[hidden]{display:none;}
+  /* ===== 问题群：问题消息气泡 / 白板 / 问题详情 ===== */
+  .q-tag{display:inline-block;font-size:11px;color:#2b5c8f;background:#eef4fb;border-radius:3px;padding:1px 6px;margin-bottom:6px;font-weight:600}
+  .q-tag.done{color:#2e9a62;background:#eaf7f0}
+  .bubble-row.mine .q-tag{background:rgba(255,255,255,.78)}
+  .q-quest-text{font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+  .qview{font-size:12px;color:#9aa0aa;margin-top:8px;line-height:1.3;cursor:pointer}
+  .qmsg{cursor:pointer;min-width:180px}
+  .qmsg:active{opacity:.8}
+  .qmsg .bimg{margin-top:8px;cursor:pointer}
+  .qmsg .bimg:active,.qd-img:active,.qd-alimg:active{opacity:.85}
+  /* 发问题编辑条 */
+  .qeditor{background:#fff;border-top:1px solid #e2e2e2;padding:10px 12px;display:none;position:absolute;left:0;right:0;bottom:0;z-index:4}
+  .qeditor.on{display:block}
+  .qeditor-in{max-width:860px;margin:0 auto}
+  .qeditor textarea{width:100%;min-height:62px;resize:vertical;border:1px solid #e2e2e2;border-radius:8px;padding:8px 11px;font:15px/1.45 inherit;outline:none;background:#fbfcfd}
+  .qeditor textarea:focus{border-color:#2b5c8f;background:#fff}
+  .qtools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:8px}
+  .qbtn{border:1px solid #e2e2e2;background:#fff;border-radius:6px;padding:5px 10px;font-size:13px;cursor:pointer}
+  .qbtn.pri{background:#2b5c8f;border-color:#2b5c8f;color:#fff}
+  .qbtn.ghost{border:0;background:transparent;color:#888}
+  .qatt{margin-top:8px;max-width:140px;position:relative;display:none}
+  .qatt.on{display:block}
+  .qatt img{display:block;width:100%;border-radius:6px;border:1px solid #e2e2e2}
+  .qatt .rm{position:absolute;right:4px;top:4px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:50%;width:20px;height:20px;line-height:16px;font-size:14px}
+  /* 问题详情：独立全屏层，点进问题才显示回答与解决者 */
+  #qDetail{position:fixed;inset:0;z-index:60;background:#f4f5f6;display:none;flex-direction:column}
+  #qDetail.on{display:flex}
+  .qd-hd{height:50px;flex:none;background:#2b5c8f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;position:relative}
+  .qd-back{position:absolute;left:8px;top:0;height:50px;display:flex;align-items:center;padding:0 10px;font-size:26px;cursor:pointer}
+  .qd-body{flex:1;overflow-y:auto;padding:12px 12px 20px}
+  .qd-in{max-width:860px;margin:0 auto}
+  .qd-card{background:#fff;border:1px solid #e2e2e2;border-radius:6px;padding:14px 16px;margin-bottom:12px}
+  .qd-top{display:flex;align-items:center;gap:8px;font-size:12px;color:#888;margin-bottom:6px}
+  .qd-top .who{color:#556070;font-weight:600;font-size:13px}
+  .qd-top .st{margin-left:auto;font-size:11px;padding:1px 7px;border-radius:20px;background:#f1f3f6;color:#8b909a}
+  .qd-top .st.done{background:#eaf7f0;color:#2e9a62}
+  .qd-text{font-size:18px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .qd-img{margin-top:10px;max-width:240px;border-radius:6px;overflow:hidden;border:1px solid #e2e2e2;cursor:pointer}
+  .qd-img img{display:block;width:100%;height:auto}
+  .qd-draw{font-size:12px;color:#2b5c8f;cursor:pointer;margin-top:10px}
+  .qd-solved{background:#eaf7f0;border:1px solid #cdebd9;border-radius:6px;padding:10px 12px;margin-top:10px;font-size:14px}
+  .qd-solved b{color:#2e9a62}
+  .qd-h2{font-size:14px;font-weight:600;color:#556070;margin:14px 0 8px}
+  .qd-al{background:#fff;border:1px solid #e2e2e2;border-radius:6px;padding:11px 13px;margin-bottom:9px}
+  .qd-al.sol{border-color:#bfe3ce;background:#fbfefc}
+  .qd-al.ai{border-color:#d6e4f5;background:#fafcff}
+  .qd-altop{display:flex;align-items:center;gap:8px;font-size:12px;color:#888;margin-bottom:6px;flex-wrap:wrap}
+  .qd-altop .who{font-size:13px;color:#556070;font-weight:600}
+  .qd-altop .ai-b{background:#eef4fb;color:#2b5c8f;padding:1px 7px;border-radius:20px;font-size:11px}
+  .qd-altop .s-b{background:#eaf7f0;color:#2e9a62;padding:1px 7px;border-radius:20px;font-size:11px}
+  .qd-altop .act{margin-left:auto;color:#2b5c8f;cursor:pointer;font-size:12px}
+  .qd-altxt{font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .qd-alimg{margin-top:8px;max-width:220px;border-radius:6px;overflow:hidden;border:1px solid #e2e2e2;cursor:pointer}
+  .qd-alimg img{display:block;width:100%;height:auto}
+  .qd-wait{display:flex;align-items:center;gap:7px;color:#2b5c8f;font-size:13px}
+  .qd-wait i{width:7px;height:7px;border-radius:50%;background:#2b5c8f;animation:qdbl 1s infinite}
+  .qd-wait i:nth-child(2){animation-delay:.18s}.qd-wait i:nth-child(3){animation-delay:.36s}
+  @keyframes qdbl{0%,100%{opacity:.25}50%{opacity:1}}
+  .qd-form{background:#fff;border:1px solid #e2e2e2;border-radius:6px;padding:12px 14px;margin-top:14px}
+  .qd-form h3{margin:0 0 8px;font-size:15px}
+  .qd-form textarea{width:100%;min-height:60px;resize:vertical;border:1px solid #e2e2e2;border-radius:8px;padding:8px 11px;font:15px/1.45 inherit;outline:none;background:#fbfcfd}
+  /* 白板 */
+  #boardMask{position:fixed;inset:0;z-index:80;background:rgba(20,24,30,.55);display:none;align-items:center;justify-content:center;padding:16px}
+  #boardMask.on{display:flex}
+  .bd-wrap{background:#fff;border-radius:10px;width:min(860px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.2)}
+  .bd-hd{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid #e2e2e2}
+  .bd-hd .bt{font-size:14px;font-weight:600;margin-right:4px}
+  .bd-sw{width:23px;height:23px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cfd4dc;cursor:pointer;padding:0}
+  .bd-sw.on{box-shadow:0 0 0 2px #2b5c8f}
+  .bd-sep{width:1px;height:18px;background:#e2e2e2;margin:0 2px}
+  .bd-hd .sp{flex:1}
+  .bd-btn{border:1px solid #e2e2e2;background:#fff;border-radius:5px;padding:4px 9px;font-size:12px;cursor:pointer}
+  .bd-btn.pri{background:#2b5c8f;border-color:#2b5c8f;color:#fff}
+  .bd-btn.ghost{border:0;background:transparent;color:#888}
+  #boardCanvas{display:block;background:#fff;cursor:crosshair;touch-action:none;width:100%;height:min(60vh,480px)}
+  .bd-ft{padding:8px 12px;border-top:1px solid #e2e2e2;color:#888;font-size:12px}
+  @media(max-width:600px){#boardMask{padding:0}.bd-wrap{border-radius:0;height:100%}}
 </style>
 </head>
 <body class="tab-chat">
@@ -610,9 +689,13 @@
         <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.2" cy="10" r="1.5"/><path d="M3.6 17.8l4.9-4.4 3.4 3 3.2-3.1 5.3 4.9"/></svg>
         <span>图片</span>
       </button>
+      <button class="ap-item" id="apDraw" type="button">
+        <svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg>
+        <span>画一画</span>
+      </button>
       <button class="ap-item" id="apFile" type="button">
         <svg viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/></svg>
-        <span>文件</span>
+        <span id="apFileLbl">文件</span>
       </button>
     </div>
     <div id="recMask"></div>
@@ -624,6 +707,23 @@
     </div>
     <input type="file" id="imgInput" accept="image/*" hidden>
     <input type="file" id="fileInput" multiple hidden>
+    <div class="qeditor" id="qeditor">
+      <div class="qeditor-in">
+        <textarea id="qText" placeholder="写下你的问题…（可只发文字，也可附图或画画）"></textarea>
+        <div class="qatt" id="qAtt"><img id="qAttImg" alt=""><button class="rm" id="qAttRm">×</button></div>
+        <div class="qtools">
+          <button class="qbtn" id="qDrawBtn">✎ 画一张</button>
+          <button class="qbtn" id="qPickBtn">上传图片</button>
+          <input type="file" id="qFile" accept="image/*" hidden>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#556070;cursor:pointer" title="AI 回答公开可见，内容保存在 AI 服务商，不占群存储">
+            <input type="checkbox" id="qAiCheck"> 让 AI 回答
+          </label>
+          <span style="flex:1"></span>
+          <button class="qbtn ghost" id="qCancel">取消</button>
+          <button class="qbtn pri" id="qSubmit">发出去</button>
+        </div>
+      </div>
+    </div>
   </section>
   <section class="panel" id="p-contacts" hidden><div id="contactsBox"></div></section>
   <section class="panel" id="p-me" hidden><div id="meBox"></div></section>
@@ -777,6 +877,54 @@
 
 <!-- Supabase 官方 JS SDK：仅用于 Realtime 长连接收消息，异步加载不阻塞首屏 -->
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" onload="window.__supaOnLoad&&window.__supaOnLoad()" onerror="window.__supaOnLoad&&window.__supaOnLoad()"></script>
+<!-- 问题详情 -->
+<div id="qDetail">
+  <div class="qd-hd"><span class="qd-back" id="qdBack">‹</span><span id="qdTitle">问题详情</span></div>
+  <div class="qd-body">
+    <div class="qd-in">
+      <div class="qd-card" id="qdCard"></div>
+      <div class="qd-h2">回答 <span id="qdCount" style="color:#888;font-weight:400"></span></div>
+      <div id="qdList"></div>
+      <div class="qd-form">
+        <h3>回答这个问题</h3>
+        <textarea id="qdText" placeholder="写下你的回答…（也可以只画一张）"></textarea>
+        <div class="qatt" id="qdAtt"><img id="qdAttImg" alt=""><button class="rm" id="qdAttRm">×</button></div>
+        <div class="qtools">
+          <button class="qbtn" id="qdDrawBtn">✎ 画个回答</button>
+          <button class="qbtn" id="qdPickBtn">上传图片</button>
+          <input type="file" id="qdFile" accept="image/*" hidden>
+          <input class="name-in" id="qdName" placeholder="称呼" value="我">
+          <span style="flex:1"></span>
+          <button class="qbtn pri" id="qdSubmit">发出去</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 白板 -->
+<div id="boardMask">
+  <div class="bd-wrap">
+    <div class="bd-hd">
+      <span class="bt" id="bdTitle">画一画</span>
+      <div id="bdSwatches" style="display:flex;gap:6px;align-items:center"></div>
+      <div class="bd-sep"></div>
+      <button class="bd-btn" id="bdThin">细</button>
+      <button class="bd-btn" id="bdMid">中</button>
+      <button class="bd-btn" id="bdThick">粗</button>
+      <button class="bd-btn" id="bdEraser">橡皮</button>
+      <button class="bd-btn" id="bdUndo">撤销</button>
+      <button class="bd-btn" id="bdClear">清空</button>
+      <span class="sp"></span>
+      <button class="bd-btn ghost" id="bdCancel">取消</button>
+      <button class="bd-btn pri" id="bdSave">保存</button>
+    </div>
+    <canvas id="boardCanvas" width="860" height="480"></canvas>
+    <div class="bd-ft">支持鼠标 / 手指直接画，颜色可随时换</div>
+  </div>
+</div>
+
+
 <script>
 (function(){
   'use strict';
@@ -905,15 +1053,16 @@
   }
   // 取某个打包字段里"实际可下载"的地址：优先无损（查看器加载成功后会回写 wvUrl）
   function displayFirst(v){var p=splitImg(v);return p.lossless||p.backup;}
-  // 图片缩略图加载失败时回退到备用地址（纯内联，绕开 IIFE 作用域）
+  // 图片缩略图加载失败时按副本顺序逐个回退（纯内联，绕开 IIFE 作用域）
   function fbAttr(fb){
-    return fb?(' data-fb2="'+esc(fb)+'" onerror="this.onerror=null;var f=this.getAttribute(\'data-fb2\');if(f)this.src=f"'):'';
+    if(!fb)return '';
+    return ' data-fb2="'+esc(fb)+'" onerror="(function(im){var a=(im.getAttribute(\'data-fb2\')||\'\').split(\'||\');im._fi=(im._fi||0)+1;if(im._fi<a.length)im.src=a[im._fi];else im.onerror=null;})(this)"';
   }
   // 朋友圈视频用 'VIDEO:' 前缀存进 images 数组，与图片区分
   var VID_TAG='VIDEO:';
   function isVideoUrl(v){return typeof v==='string'&&v.indexOf(VID_TAG)===0;}
   function packVideo(url){return VID_TAG+url;}
-  function videoUrlOf(v){return String(v).slice(VID_TAG.length);}
+  function videoUrlOf(v){var raw=String(v).slice(VID_TAG.length),l=copyListOf(raw);return l[0]||raw;}
 
   var imgSeq=0;
   function loadImg(url,im){
@@ -1123,9 +1272,17 @@
       }catch(e){rej(e);}
     });
   }
+  // AI 生成图片仍存在 AI 服务商，这里只对下载做只读流式转发（不落盘、不占自有存储）
+  function dlProxy(url){
+    if(/^https:\/\/cos-platform-outputs\.agnes-ai\.cn\//i.test(url))
+      return 'https://bx-keep.pages.dev/raw?u='+encodeURIComponent(url);
+    return url;
+  }
   function saveMedia(url,btn){
     if(!url)return;
     if(btn&&btn.disabled)return;
+    var orig=url;
+    url=dlProxy(url);
     var sp=btn?btn.querySelector('span'):null;
     var set=function(t){if(sp)sp.textContent=t;};
     if(btn)btn.disabled=true;
@@ -1138,8 +1295,8 @@
       set(v.toFixed(1)+'%');
     }).then(function(b){
       var host=$('wvHost')?$('wvHost').textContent:'';
-      var name=guessName(url,(b&&b.type)||'',host);
-      fsCachePut(url,b,name);
+      var name=guessName(orig,(b&&b.type)||'',host);
+      fsCachePut(orig,b,name);
       if(window.QLXFile&&QLXFile.beginSave){
         return bridgeSaveOnly(name,(b&&b.type)||'',b).then(function(ok){
           return ok?true:blobDownload(b,name);
@@ -1160,7 +1317,7 @@
       if(btn)btn.disabled=false;
       set('下载');
       var host=$('wvHost')?$('wvHost').textContent:'';
-      var nm=guessName(url,'',host);
+      var nm=guessName(orig,'',host);
       var ok=false;
       try{if(window.QLXFile&&QLXFile.openUrl)ok=!!QLXFile.openUrl(url,nm,'');}catch(e){}
       if(!ok)ok=urlDownload(url,nm);
@@ -1259,26 +1416,22 @@
     return lossless||backup||'';
   }
   function splitImg(v){
-    if(!v)return {lossless:'',backup:''};
-    var s=String(v),i=s.indexOf(IMG_SEP);
-    if(i<0)return {lossless:s,backup:''};       // 旧数据或单图：当作唯一地址
-    return {lossless:s.slice(0,i),backup:s.slice(i+IMG_SEP.length)};
+    if(!v)return {lossless:'',backup:'',list:[]};
+    var list=String(v).split(IMG_SEP).map(function(x){return x.trim();}).filter(Boolean);
+    if(!list.length)return {lossless:'',backup:'',list:[]};
+    return {lossless:list[0],backup:list.slice(1).join(IMG_SEP),list:list};
   }
-  // 上传无损原图到 yukiapi（原样字节，不压缩），返回直链；失败返回 '' 让调用方继续用压缩图
+  // 上传无损原图：一次分发到所有永久/长期副本（sugi.moe 永久、yukiapi、envs.sh、filebin 等），
+  // 返回用 IMG_SEP 串联的全部直链；失败返回 '' 让调用方继续用压缩图
   function uploadLossless(file){
     if(!file)return Promise.resolve('');
-    var fd=new FormData();
-    fd.append('file',file,file.name||('img_'+Date.now()+'.jpg'));
-    return fetch('https://yukiapi.site/upload',{method:'POST',body:fd})
-      .then(function(r){if(!r.ok)throw new Error('无损上传失败 '+r.status);return r.json();})
-      .then(function(j){return j&&(j.url||j.file_url||j.link)||'';})
-      .catch(function(){return '';});
+    return uploadCopies(file).then(function(list){return list.join(IMG_SEP);}).catch(function(){return '';});
   }
-  // 生成一个 <img> 的候选 src 列表：无损(及其https版) 在前，压缩(及其https版) 在后
+  // 生成一个 <img> 的候选 src 列表：按副本优先级逐个回退（含 https 修正）
   function imgCandidatesPacked(v){
     var p=splitImg(v),list=[];
     function add(u){if(!u)return;list.push(u);if(location.protocol==='https:'&&/^http:\/\//i.test(u))list.push(u.replace(/^http:\/\//i,'https://'));}
-    add(p.lossless);add(p.backup);
+    p.list.forEach(add);
     if(!list.length)list=[v];
     return list;
   }
@@ -1763,10 +1916,9 @@
         if(/^video\//i.test(f.type||'')){
           // 视频走 yukiapi 转直链（不存自己桶），只存一份，标记 VIDEO:
           // uploadAnyFile 返回的是 JSON 对象，必须取 .url，不能直接拼对象（否则存成 [object Object]）
-          return uploadAnyFile(f).then(function(j){
-            var u=(j&&(j.url||j.file_url||j.link))||'';
-            if(!u)throw new Error('视频直链获取失败');
-            return packVideo(u);
+          return uploadCopies(f).then(function(list){
+            if(!list||!list.length)throw new Error('视频直链获取失败');
+            return packVideo(list.join(IMG_SEP));
           });
         }
         // 图片：无损原图 + 压缩图都存，显示优先无损
@@ -2422,27 +2574,28 @@
         '<span class="vplay"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h3.5v14H7z M13.5 5H17v14h-3.5z"/></svg></span>'+
         '<span class="vdur">'+dur+'</span></div>';
     }else if(isImg){
-      var _p=splitImg(m.image_url),_first=_p.lossless||_p.backup,_fb=_p.lossless&&_p.backup?_p.backup:'';
+      var _p=splitImg(m.image_url),_first=_p.list[0]||'',_fb=_p.list.slice(1).join(IMG_SEP);
       body='<div class="bimg" data-full="'+esc(m.image_url)+'"><img src="'+esc(_first)+'"'+(fbAttr(_fb))+' alt="" loading="lazy" decoding="async"></div>';
     }else if(isFile){
       var fname=m.file_name||'文件';
       var fsz=Number(m.file_size)||0;
-      var fkind=fileKind(fname,m.file_url);
+      var _cl=copyListOf(m.file_url),_cf=_cl[0]||m.file_url||'';
+      var fkind=fileKind(fname,_cf);
       if(fkind==='img'){
         fileImg=true;
-        body='<div class="bimg" data-full="'+esc(m.file_url)+'"><img src="'+esc(m.file_url)+'" alt="" loading="lazy" decoding="async"></div>';
+        body='<div class="bimg" data-full="'+esc(m.file_url)+'"><img src="'+esc(_cf)+'"'+fbAttr(_cl.slice(1).join(IMG_SEP))+' alt="" loading="lazy" decoding="async"></div>';
       }else if(fkind==='vid'){
         isVid=true;
-        body='<div class="bvideo" data-src="'+esc(m.file_url)+'">'+
-          '<video src="'+esc(m.file_url)+'#t=0.1" preload="metadata" playsinline webkit-playsinline muted></video>'+
+        body='<div class="bvideo" data-src="'+esc(_cf)+'">'+
+          '<video src="'+esc(_cf)+'#t=0.1" preload="metadata" playsinline webkit-playsinline muted></video>'+
           '<span class="bv-play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>';
       }else{
-      var fsz=Number(m.file_size)||0;
       var fx=String(fname).match(/\.([A-Za-z0-9]{1,5})$/);
       var fext=fx?fx[1].toUpperCase():'FILE';
-      var fmeta=(fsz>0?('<span class="bf-size">'+fmtSize(fsz)+'</span><span class="bf-dot">·</span>'):'')+
+      var _alt=_cl.length>1?('<span class="bf-alt" title="切换并复制备用直链">'+_cl.length+' 副本</span><span class="bf-dot">·</span>'):'';
+      var fmeta=(fsz>0?('<span class="bf-size">'+fmtSize(fsz)+'</span><span class="bf-dot">·</span>'):'')+_alt+
         '<span class="bf-state">点击下载</span><span class="bf-pct">0%</span>';
-      body='<div class="bfile" data-href="'+esc(m.file_url)+'" data-name="'+esc(fname)+'" data-size="'+fsz+'">'+
+      body='<div class="bfile" data-href="'+esc(_cf)+'" data-copies="'+esc(m.file_url)+'" data-name="'+esc(fname)+'" data-size="'+fsz+'">'+
         '<div class="bf-top">'+
           '<span class="bf-ico"><span class="bf-ext">'+esc(fext)+'</span></span>'+
           '<span class="bf-main"><span class="bf-name">'+esc(fname)+'</span>'+
@@ -2525,6 +2678,20 @@
           if(y&&!el.classList.contains('dling'))markDone(el);
         });
       }
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('.bf-alt'),function(el){
+      if(el._bd)return;el._bd=1;
+      el.onclick=function(ev){
+        if(ev&&ev.stopPropagation)ev.stopPropagation();
+        var card=el.closest('.bfile');if(!card)return;
+        var list=copyListOf(card.getAttribute('data-copies'));
+        if(!list.length)return;
+        var i=(Number(card._altIdx)||0)%list.length;card._altIdx=i+1;
+        card.setAttribute('data-href',list[i]);
+        var st=card.querySelector('.bf-state');if(st)st.textContent='点击下载（副本 '+(i+1)+'）';
+        try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(list[i]);}catch(e){}
+        toast('已切到副本 '+(i+1)+'/'+list.length+' 并复制直链');
+      };
     });
     Array.prototype.forEach.call(root.querySelectorAll('.bubble[data-mid]'),function(el){
       if(el._bd)return;el._bd=1;
@@ -2691,9 +2858,9 @@
   }
   function showLightbox(src){
     if(isVideoUrl(src)){$('lightbox').hidden=true;openVideo(videoUrlOf(src));return;}
-    var p=splitImg(src),first=p.lossless||p.backup;
+    var list=imgCandidates(src),first=list[0]||'',k=0;
     var im=$('lightboxImg');
-    im.onerror=function(){if(p.backup&&im.src!==p.backup){im.onerror=null;im.src=p.backup;}else{im.onerror=null;}};
+    im.onerror=function(){k++;if(k<list.length){im.src=list[k];return;}im.onerror=null;};
     im.src=first;
     var a=$('lbDl');
     if(a){if(first){a.href=dlUrl(first);a.style.display='';}else{a.style.display='none';}}
@@ -2911,6 +3078,26 @@
       });
     });
   }
+  // 多副本永久备份：独立转发代理把同一个文件并发发往
+  // sugi.moe（图片永久）/ udrop.dev（文本文档永久）/ yukiapi / envs.sh / filebin，
+  // 返回全部可用直链；下载时按顺序逐个尝试，一个死了自动换下一个。
+  // 代理挂了则降级直传 yukiapi，聊天不中断；代理独立域名，不指向主站、不动任何账号额度。
+  var KEEP_API='https://bx-keep.pages.dev/upload';
+  function copyListOf(v){
+    if(!v)return [];
+    return String(v).split(IMG_SEP).map(function(s){return s.trim();}).filter(function(s){return /^https?:\/\//i.test(s);});
+  }
+  function uploadCopies(file){
+    var fd=new FormData();fd.append('file',file,file.name||('file_'+Date.now()));
+    return fetch(KEEP_API,{method:'POST',body:fd}).then(function(r){
+      return r.json().catch(function(){return {};}).then(function(j){
+        if(!r.ok||!j||!j.ok||!j.copies||!j.copies.length)throw new Error((j&&j.error)||('备份失败 '+r.status));
+        return j.copies.map(function(c){return c.url;}).filter(Boolean);
+      });
+    }).catch(function(){
+      return uploadAnyFile(file).then(function(j){return [j.url];});
+    });
+  }
   var fileSending=false;
   function sendFileList(files){
     files=Array.prototype.slice.call(files||[]);
@@ -2920,10 +3107,10 @@
     function step(){
       if(i>=files.length){fileSending=false;return;}
       var f=files[i++];
-      if(f.size>2*1024*1024*1024){toast(f.name+' 超过 2GB，无法上传');setTimeout(step,600);return;}
-      toast('正在上传 '+i+'/'+files.length+'：'+f.name+'（'+fmtSize(f.size)+'）');
-      uploadAnyFile(f).then(function(j){
-        sendMessage('',null,{url:j.url,name:f.name,size:f.size});
+      if(f.size>90*1024*1024){toast(f.name+' 超过 90MB，无法备份');setTimeout(step,600);return;}
+      toast('正在上传 '+i+'/'+files.length+'：'+f.name+'（'+fmtSize(f.size)+'）· 多副本备份');
+      uploadCopies(f).then(function(list){
+        sendMessage('',null,{url:list.join(IMG_SEP),name:f.name,size:f.size});
         setTimeout(step,400);
       }).catch(function(e){
         toast(f.name+' 上传失败：'+e.message);
@@ -3082,30 +3269,43 @@
     markUndone(el);
     var s0=el.querySelector('.bf-state');if(s0)s0.textContent='下载中';
     dlPaint(el,0,size,0);
-    fetch(url,{cache:'no-store',signal:ctrl?ctrl.signal:undefined}).then(function(r){
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      var total=Number(r.headers.get('content-length'))||size||0;
-      var ct=r.headers.get('content-type')||'application/octet-stream';
-      // 老内核没有流式读取：退化成一次性下载，进度直接到 100%
-      if(!r.body||typeof r.body.getReader!=='function'){
-        return r.blob().then(function(b){dlPaint(el,100,total,total);return b;});
-      }
-      var reader=r.body.getReader(),chunks=[],got=0;
-      function pump(){
-        return reader.read().then(function(res){
-          if(res.done)return;
-          if(res.value&&res.value.length){
-            chunks.push(res.value);got+=res.value.length;
-            dlPaint(el,total?Math.floor(got/total*100):0,total,got);
-          }
-          return pump();
+    // 按副本顺序一个一个拿：当前地址挂了自动换下一个，全部失败才报错
+    var all=copyListOf(el.getAttribute('data-copies'));
+    if(all.indexOf(url)<0)all.unshift(url);
+    var idx=0,usedUrl=url;
+    function nextCopy(){
+      if(idx>=all.length)throw new Error('所有副本均不可用');
+      var u=all[idx++];usedUrl=u;
+      return fetch(u,{cache:'no-store',signal:ctrl?ctrl.signal:undefined}).then(function(r){
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        var total=Number(r.headers.get('content-length'))||size||0;
+        var ct=r.headers.get('content-type')||'application/octet-stream';
+        // 老内核没有流式读取：退化成一次性下载，进度直接到 100%
+        if(!r.body||typeof r.body.getReader!=='function'){
+          return r.blob().then(function(b){dlPaint(el,100,total,total);return b;});
+        }
+        var reader=r.body.getReader(),chunks=[],got=0;
+        function pump(){
+          return reader.read().then(function(res){
+            if(res.done)return;
+            if(res.value&&res.value.length){
+              chunks.push(res.value);got+=res.value.length;
+              dlPaint(el,total?Math.floor(got/total*100):0,total,got);
+            }
+            return pump();
+          });
+        }
+        return pump().then(function(){
+          dlPaint(el,100,total,got);
+          return new Blob(chunks,{type:ct});
         });
-      }
-      return pump().then(function(){
-        dlPaint(el,100,total,got);
-        return new Blob(chunks,{type:ct});
+      }).catch(function(e){
+        if(e&&e.name==='AbortError')throw e;
+        if(idx<all.length){toast('副本不可用，切换备用 '+idx+'/'+all.length);return nextCopy();}
+        throw e;
       });
-    }).then(function(blob){
+    }
+    nextCopy().then(function(blob){
       var obj=URL.createObjectURL(blob);
       dlStore[url]={obj:obj,blob:blob,name:name,type:(blob&&blob.type)||'',size:blob.size||0};dlOrder.push(url);
       // 内存里最多留 24 个、150MB，超了从最旧的开始清（本机缓存里还在）
@@ -3118,7 +3318,7 @@
       fsCachePut(url,blob,name);
       if(window.QLXFile&&(QLXFile.beginSave||QLXFile.openUrl)){
         bridgeSave(name,blob.type||'',blob).then(function(ok){
-          if(!ok&&QLXFile.openUrl){try{QLXFile.openUrl(url,name,blob.type||'');}catch(e){}}
+          if(!ok&&QLXFile.openUrl){try{QLXFile.openUrl(usedUrl,name,blob.type||'');}catch(e){}}
         });
       }
     }).catch(function(e){
@@ -4427,6 +4627,324 @@
   document.addEventListener('visibilitychange',function(){
     if(!document.hidden&&readUser()&&typeof initPresence==='function')initPresence();
   });
+  /* ===== 问题群 + 白板：接入三班聊天同一套 Supabase 实时通道与多副本图片备份 ===== */
+  var QGROUP='__QGROUP__', QNAME='问题群', QTAG='\u2308Q\u2309';
+  var AGNES='https://api.agnes-ai.cn/v1', AGNES_KEY='sk-8PS2q9vfQgyV1fMoxZCqCu6tX0DcvU0xlAti9TVLz2WWfxzE';
+  var AGNES_SYS='你是问题群的回答助手。必须只输出一个JSON对象，不要任何额外文字或代码块。字段：need_image(布尔值，是否需要配图才能说清，如几何作图/画图示意/修改图片则为true)，answer(字符串，极其简短的最终答案，不超过30字，只要答案不解释不客套)，prompt(字符串，仅当need_image为true时填写英文图片提示词，否则为空字符串)。';
+  function qEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function qFmt(t){var d=new Date(t||Date.now()),p=function(n){return n<10?'0'+n:n};return p(d.getHours())+':'+p(d.getMinutes())}
+  function curUserName(){try{var u=readUser();if(u&&u.name)return u.name;}catch(e){}return '我';}
+  function isQGroup(){return curPeer===QGROUP;}
+  function qParse(s){if(!s||String(s).indexOf(QTAG)!==0)return null;try{return JSON.parse(String(s).slice(QTAG.length))}catch(e){return null}}
+  function qRecv(qid){return 'QANS:'+qid}
+
+  /* ===== 白板 ===== */
+  var cv=$('boardCanvas'),ctx=cv.getContext('2d');
+  var col='#1c1f24',sz=4,eraser=false,drawing=false,last=null,stack=[],boardCb=null;
+  var colors=[['#1c1f24','黑'],['#e53935','红'],['#fb8c00','橙'],['#fdd835','黄'],['#43a047','绿'],['#1e88e5','蓝'],['#8e24aa','紫'],['#795548','棕']];
+  $('bdSwatches').innerHTML=colors.map(function(c,i){return '<button class="bd-sw'+(i===0?' on':'')+'" data-c="'+c[0]+'" title="'+c[1]+'" style="background:'+c[0]+'"></button>'}).join('');
+  function syncBd(){ $('bdThin').classList.toggle('pri',sz===2&&!eraser);$('bdMid').classList.toggle('pri',sz===4&&!eraser);$('bdThick').classList.toggle('pri',sz===9&&!eraser);$('bdEraser').classList.toggle('pri',eraser); }
+  function openBoard(title,cb){
+    boardCb=cb;ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);stack=[];
+    col='#1c1f24';sz=4;eraser=false;
+    Array.prototype.forEach.call($('bdSwatches').children,function(el,i){el.classList.toggle('on',i===0)});
+    syncBd();$('bdTitle').textContent=title;$('boardMask').classList.add('on');
+  }
+  function pushBd(){try{stack.push(cv.toDataURL('image/png'));if(stack.length>25)stack.shift()}catch(e){}}
+  function pos(e){var r=cv.getBoundingClientRect(),t=e.touches&&e.touches[0]?e.touches[0]:e;
+    return {x:(t.clientX-r.left)*cv.width/r.width,y:(t.clientY-r.top)*cv.height/r.height}}
+  function bdStart(e){e.preventDefault();pushBd();drawing=true;last=pos(e);
+    ctx.beginPath();ctx.arc(last.x,last.y,sz/2,0,Math.PI*2);ctx.fillStyle=eraser?'#fff':col;ctx.fill()}
+  function bdMove(e){if(!drawing)return;e.preventDefault();var p=pos(e);
+    ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);
+    ctx.strokeStyle=eraser?'#fff':col;ctx.lineWidth=eraser?sz*5:sz;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();last=p}
+  function bdEnd(){drawing=false;last=null}
+  cv.addEventListener('mousedown',bdStart);cv.addEventListener('mousemove',bdMove);window.addEventListener('mouseup',bdEnd);
+  cv.addEventListener('touchstart',bdStart,{passive:false});cv.addEventListener('touchmove',bdMove,{passive:false});cv.addEventListener('touchend',bdEnd);
+  $('bdSwatches').onclick=function(e){var b=e.target.closest('.bd-sw');if(!b)return;col=b.getAttribute('data-c');eraser=false;
+    Array.prototype.forEach.call(this.children,function(el){el.classList.toggle('on',el===b)});syncBd()};
+  $('bdThin').onclick=function(){sz=2;eraser=false;syncBd()};
+  $('bdMid').onclick=function(){sz=4;eraser=false;syncBd()};
+  $('bdThick').onclick=function(){sz=9;eraser=false;syncBd()};
+  $('bdEraser').onclick=function(){eraser=!eraser;syncBd()};
+  $('bdClear').onclick=function(){pushBd();ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height)};
+  $('bdUndo').onclick=function(){var s=stack.pop();if(!s)return toast('没有可撤销的笔画');
+    var im=new Image();im.onload=function(){ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0)};im.src=s};
+  $('bdCancel').onclick=function(){$('boardMask').classList.remove('on');boardCb=null};
+  $('bdSave').onclick=function(){var url=cv.toDataURL('image/png');$('boardMask').classList.remove('on');
+    if(boardCb)boardCb(url);boardCb=null;};
+  /* 白板图片 -> File -> 走现有多副本上传与普通群消息发送 */
+  function boardToChatImg(dataUrl){
+    try{
+      var parts=dataUrl.split(','),bin=atob(parts[1]),arr=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+      var f=new File([arr],'画一画_'+Date.now()+'.png',{type:'image/png'});
+      if(typeof sendImage==='function')sendImage(f);
+      else toast('发送失败，请重试');
+    }catch(e){toast('图片生成失败')}
+  }
+
+  /* ===== 问题详情 ===== */
+  var curQId=null,qAnswers=[],qAi=null,qCached={},qdAtt='';
+  // 提交保护：请求没回来之前锁住按钮，避免卡顿连点发重复消息
+  function onceBusy(btn,fn){
+    if(!btn||btn._busy)return;
+    var old=btn.textContent;
+    btn._busy=true;btn.disabled=true;btn.textContent='发送中…';
+    var done=false;
+    function finish(){
+      if(done)return;done=true;
+      clearTimeout(timer);
+      btn._busy=false;btn.disabled=false;btn.textContent=old;
+    }
+    var timer=setTimeout(function(){finish();toast('网络较慢，请稍后再试');},12000);
+    try{
+      Promise.resolve(fn()).then(finish,function(e){finish();toast('发送失败：'+(e&&e.message||'请稍后再试'));});
+    }catch(e){finish();toast('发送失败：'+(e.message||'请稍后再试'));}
+  }
+  function showAtt(id,src,boxId){var b=$(boxId);if(src){$(id).src=src;b.classList.add('on')}else{$(id).removeAttribute('src');b.classList.remove('on')}}
+  function findQRow(qid){
+    for(var i=0;i<msgList.length;i++){var q=qParse(msgList[i].content);if(q&&q.id===qid)return msgList[i];}
+    return null;
+  }
+  function renderQD(){
+    var row=findQRow(curQId);if(!row)return;
+    var q=qParse(row.content),solved=q.solved||null;
+    var solA=qAnswers.filter(function(a){return String(a.id)===String(solved)})[0];
+    var ai=qAi;
+    $('qdCard').innerHTML='<div class="qd-top"><span class="who">'+qEsc(row.sender)+'</span><span>'+qFmt(row.created_at)+'</span>'+
+      '<span class="st'+(solved?' done':'')+'">'+(solved?'已解决':'待解答')+'</span></div>'+
+      (q.text?'<div class="qd-text">'+qEsc(q.text)+'</div>':'')+
+      (q.img?'<div class="qd-img" data-qimg="'+qEsc(q.img)+'"><img src="'+qEsc(q.img)+'" alt=""></div>':'')+
+      '<div class="qd-draw" id="qdDraw">✎ 点文字画一画</div>'+
+      (solA?'<div class="qd-solved">✓ 已解决 · 解决者：<b>'+qEsc(solA.author)+'</b>'+
+        (solA.text?'<div style="margin-top:5px">'+qEsc(solA.text)+'</div>':'')+'</div>':'');
+    $('qdDraw').onclick=function(){openBoard('给这个问题画一张',function(img){qdAtt=img;showAtt('qdAttImg',img,'qdAtt')})};
+    var qt=$('qdCard').querySelector('.qd-text');
+    if(qt){qt.style.cursor='pointer';qt.onclick=$('qdDraw').onclick}
+
+    var items=[];
+    if(ai&&ai.pending)items.push({id:'ai',author:'AI',ai:true,pending:true,text:'',img:'',at:Date.now()});
+    else if(ai&&(ai.answer||ai.image))items.push({id:'ai',author:'AI',ai:true,text:ai.answer||'',img:ai.image||'',at:Date.now()});
+    items=items.concat(qAnswers);
+    $('qdCount').textContent='('+items.length+')';
+    if(!items.length){$('qdList').innerHTML='<div style="text-align:center;color:#888;padding:24px">还没人回答，来当第一个吧</div>';return;}
+    $('qdList').innerHTML=items.map(function(a){
+      var isSol=String(a.id)===String(solved);
+      return '<div class="qd-al'+(isSol?' sol':'')+(a.ai?' ai':'')+'">'+
+        '<div class="qd-altop"><span class="who">'+qEsc(a.author)+'</span>'+
+        (a.ai?'<span class="ai-b">AI · 内容由 AI 服务商保存</span>':'')+
+        '<span>'+qFmt(a.at)+'</span>'+(isSol?'<span class="s-b">解决者</span>':'')+
+        (a.pending?'':'<span class="act" data-qsol="'+qEsc(a.id)+'">'+(isSol?'取消解决':'标为解答')+'</span>')+'</div>'+
+        (a.pending?'<span class="qd-wait"><i></i><i></i><i></i>AI 正在写…</span>':
+          ((a.text?'<div class="qd-altxt">'+qEsc(a.text)+'</div>':'')+
+           (a.img?'<div class="qd-alimg" data-qansimg="'+qEsc(a.img)+'"><img src="'+qEsc(a.img)+'" alt=""></div>':'')))+'</div>';
+    }).join('');
+  }
+  $('qdCard').addEventListener('click',function(e){
+    var im=e.target.closest('[data-qimg]');
+    if(im){e.stopPropagation();openImageView(im.getAttribute('data-qimg'));}
+  });
+  function loadQAnswers(qid){
+    sb('messages?receiver=eq.'+encodeURIComponent(qRecv(qid))+'&select=*&order=created_at.asc&limit=200')
+      .then(function(rows){
+        if(curQId===qid){
+          qAnswers=(rows||[]).map(function(r){
+            return {id:r.id,author:r.sender||'匿名',text:r.content||'',img:r.image_url||'',at:r.created_at};
+          });
+          renderQD();
+        }
+      })
+      .catch(function(){});
+  }
+  /* AI 回答：公开可见；正文与图片均由 Agnes 免费模型实时生成并保存在 AI 服务商，不占我方任何存储 */
+  function askAI(qid){
+    var row=findQRow(qid);if(!row)return;
+    var q=qParse(row.content);if(!q||!q.aiAsked)return;
+    if(qCached[qid]){qAi=qCached[qid];renderQD();return;}
+    qAi={pending:true};renderQD();
+    var H={'Authorization':'Bearer '+AGNES_KEY,'Content-Type':'application/json'};
+    var img=String(q.img||'').split('||')[0].trim();
+    var user=img?[{type:'text',text:q.text||'看这张图，给出问题的最终答案'},{type:'image_url',image_url:{url:img}}]:(q.text||'');
+    fetch(AGNES+'/chat/completions',{method:'POST',headers:H,body:JSON.stringify({
+      model:'agnes-3.1-flash',
+      messages:[{role:'system',content:AGNES_SYS},{role:'user',content:user}],
+      max_tokens:260,temperature:0,response_format:{type:'json_object'},chat_template_kwargs:{enable_thinking:false}
+    })})
+      .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));return j;});})
+      .then(function(j){
+        var raw=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'{}';
+        var o={};try{o=JSON.parse(raw);}catch(e){o={answer:String(raw).slice(0,100),need_image:false,prompt:''};}
+        var ans=String(o.answer||'').slice(0,120),prompt=String(o.prompt||'').slice(0,1000);
+        if(!o.need_image||!prompt)return {answer:ans||'（无答案）',image:''};
+        return fetch(AGNES+'/images/generations',{method:'POST',headers:H,body:JSON.stringify({
+          model:'agnes-image-2.5-flash',prompt:prompt,size:'1K',ratio:'1:1',extra_body:{response_format:'url'}
+        })}).then(function(r2){return r2.json().then(function(j2){
+          if(!r2.ok)throw new Error((j2&&j2.error&&j2.error.message)||('HTTP '+r2.status));
+          var u=(j2.data&&j2.data[0]&&(j2.data[0].url||j2.data[0].b64_json))||'';
+          return {answer:ans,image:u};
+        });});
+      })
+      .then(function(res){qAi=res;qCached[qid]=res;if(curQId===qid)renderQD();})
+      .catch(function(e){qAi={answer:'AI 暂时不可用：'+(e.message||'请稍后重试'),image:''};if(curQId===qid)renderQD();});
+  }
+  function showQDetail(qid){
+    if(!findQRow(qid))return;
+    curQId=qid;qAnswers=[];qAi=null;
+    $('qDetail').classList.add('on');renderQD();loadQAnswers(qid);askAI(qid);
+  }
+  $('qdBack').onclick=function(){$('qDetail').classList.remove('on');curQId=null;};
+  var qSolveBusy=false;
+  function markSolved(aid){
+    if(qSolveBusy)return;
+    var row=findQRow(curQId);if(!row)return;
+    var q=qParse(row.content);if(!q)return;
+    qSolveBusy=true;
+    q.solved=(String(q.solved)===String(aid))?null:aid;
+    sb('messages?id=eq.'+encodeURIComponent(row.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({content:QTAG+JSON.stringify(q)})})
+      .then(function(rows){
+        var upd=rows&&rows[0];
+        for(var i=0;i<msgList.length;i++)if(String(msgList[i].id)===String(row.id))msgList[i]=upd||row;
+        renderQD();try{renderMsgs('keep');}catch(e){}
+      })
+      .catch(function(e){toast('标记失败：'+e.message)})
+      .then(function(){qSolveBusy=false;});
+  }
+  $('qdList').addEventListener('click',function(e){
+    var im=e.target.closest('[data-qansimg]');
+    if(im){e.stopPropagation();openImageView(im.getAttribute('data-qansimg'));return;}
+    var b=e.target.closest('[data-qsol]');if(b)markSolved(b.getAttribute('data-qsol'));
+  });
+  $('qdDrawBtn').onclick=function(){openBoard('画个回答',function(img){qdAtt=img;showAtt('qdAttImg',img,'qdAtt')})};
+  $('qdPickBtn').onclick=function(){$('qdFile').click()};
+  $('qdFile').onchange=function(){var f=this.files&&this.files[0];if(!f)return;this.value='';
+    var r=new FileReader();r.onload=function(){qdAtt=r.result;showAtt('qdAttImg',qdAtt,'qdAtt')};r.readAsDataURL(f)};
+  $('qdAttRm').onclick=function(){qdAtt='';showAtt('qdAttImg','','qdAtt')};
+  $('qdSubmit').onclick=function(){
+    if(!curQId)return;
+    var t=$('qdText').value.trim();
+    if(!t&&!qdAtt)return toast('写点回答，或者画 / 传一张图');
+    var payload={sender:curUserName(),receiver:qRecv(curQId),content:t,image_url:qdAtt||null,created_at:Date.now(),read:false};
+    onceBusy($('qdSubmit'),function(){
+      return sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify(payload)})
+        .then(function(){$('qdText').value='';qdAtt='';showAtt('qdAttImg','','qdAtt');loadQAnswers(curQId);toast('回答已发出');});
+    });
+  };
+
+  /* ===== 发问题编辑区 ===== */
+  var qAtt='';
+  function openQEditor(){$('qeditor').classList.add('on');$('qText').focus();}
+  function closeQEditor(){$('qeditor').classList.remove('on');qAtt='';showAtt('qAttImg','','qAtt');$('qText').value='';$('qAiCheck').checked=false;}
+  $('qCancel').onclick=closeQEditor;
+  $('qDrawBtn').onclick=function(){openBoard('给问题画一张图',function(img){qAtt=img;showAtt('qAttImg',img,'qAtt')})};
+  $('qPickBtn').onclick=function(){$('qFile').click()};
+  $('qFile').onchange=function(){var f=this.files&&this.files[0];if(!f)return;this.value='';
+    var r=new FileReader();r.onload=function(){qAtt=r.result;showAtt('qAttImg',qAtt,'qAtt')};r.readAsDataURL(f)};
+  $('qAttRm').onclick=function(){qAtt='';showAtt('qAttImg','','qAtt')};
+  $('qSubmit').onclick=function(){
+    if(!isQGroup())return;
+    var t=$('qText').value.trim();
+    if(!t&&!qAtt)return toast('写点文字，或者画 / 传一张图');
+    var q={id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),text:t,img:qAtt||'',aiAsked:$('qAiCheck').checked,solved:null};
+    var payload={sender:curUserName(),receiver:QGROUP,content:QTAG+JSON.stringify(q),image_url:qAtt||null,created_at:Date.now(),read:false};
+    onceBusy($('qSubmit'),function(){
+      return sb('messages',{method:'POST',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify(payload)})
+        .then(function(rows){
+          closeQEditor();var row=rows&&rows[0];
+          if(row){pushMsg(row);renderMsgs('bottom');}
+          else loadMessages(true);
+          setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
+        });
+    });
+  };
+
+  /* ===== 挂钩到现有聊天函数（同一词法作用域，直接改写绑定） ===== */
+  var _origRowHtml=rowHtml;
+  rowHtml=function(m,u){
+    if(curPeer===QGROUP){
+      var q=qParse(m.content);
+      if(q){
+        var mine=(m.sender===u.name);
+        var body='<div class="bubble qmsg" data-qid="'+qEsc(q.id)+'">'+
+          '<span class="q-tag'+(q.solved?' done':'')+'">'+(q.solved?'问题 · 已解决':'问题')+'</span>'+
+          (q.text?'<div class="q-quest-text">'+qEsc(q.text)+'</div>':'')+
+          (q.img?'<div class="bimg" data-full="'+qEsc(q.img)+'"><img src="'+qEsc(q.img)+'" alt=""></div>':'')+
+          '<div class="qview">点击查看问题</div></div>';
+        var t=new Date(m.created_at),ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
+        return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+
+          avatarHtml(m.sender,34,false,true)+'<div class="bwrap">'+
+          (mine?'':'<div class="bname">'+qEsc(dispName(m.sender))+'</div>')+
+          body+'<div class="bubble-time">'+ts+'</div></div></div>';
+      }
+    }
+    return _origRowHtml(m,u);
+  };
+  var _origOpenRoom=openRoom;
+  openRoom=function(peer){
+    _origOpenRoom(peer);
+    if(peer===QGROUP){
+      $('topTitle').textContent=QNAME;$('topAction').hidden=true;
+      $('apFileLbl').textContent='发问题';
+      $('apFile').querySelector('svg').innerHTML='<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/>';
+      setAttachPanel(false);
+    }else{
+      $('apFileLbl').textContent='文件';
+      $('apFile').querySelector('svg').innerHTML='<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/>';
+    }
+  };
+  var _origFetchMsgs=fetchMsgs;
+  fetchMsgs=function(dir,lim){
+    if(curPeer===QGROUP){
+      var qs='select=*&order=created_at.'+(dir==='newer'?'asc':'desc')+'&limit='+lim;
+      if(dir==='older'&&msgOldest)qs+='&created_at=lt.'+msgOldest;
+      if(dir==='newer'&&msgNewest)qs+='&created_at=gte.'+msgNewest;
+      return sb('messages?receiver=eq.'+QGROUP+'&'+qs).then(function(r){return r||[];});
+    }
+    return _origFetchMsgs(dir,lim);
+  };
+  var _origRtBelongs=rtBelongs;
+  rtBelongs=function(row){
+    if(curPeer===QGROUP&&row)return row.receiver===QGROUP;
+    return _origRtBelongs(row);
+  };
+  var _origLoadChatList=loadChatList;
+  loadChatList=function(silent){
+    var p=_origLoadChatList(silent);
+    return (p&&p.then?p:Promise.resolve()).then(function(){
+      var box=$('chatListBox');if(!box)return;
+      var qrow=box.querySelector('.row[data-peer="'+QGROUP+'"]');
+      if(!qrow){
+        qrow=document.createElement('div');
+        qrow.className='row';qrow.setAttribute('data-peer',QGROUP);
+        qrow.innerHTML='<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">问</div>'+
+          '<div class="row-main"><div class="row-name">'+QNAME+'<span class="tag">群聊</span></div>'+
+          '<div class="row-sub">点开进问题群</div></div><span class="arrow">›</span>';
+        qrow.addEventListener('click',function(){openRoom(QGROUP);});
+        var first=box.querySelector('.list .row');
+        if(first)first.parentNode.insertBefore(qrow,first);
+        else{var list=box.querySelector('.list');if(list)list.appendChild(qrow);}
+      }
+      sb('messages?receiver=eq.'+QGROUP+'&select=sender,content,image_url,created_at&order=created_at.desc&limit=1')
+        .then(function(rows){
+          var last=rows&&rows[0],sub='点开进问题群';
+          if(last){var q=qParse(last.content);
+            sub=q?('[问题] '+((q.text||'（附图问题）').slice(0,24))):(last.image_url?'[图片]':String(last.content||'').slice(0,24));}
+          var s=qrow.querySelector('.row-sub');if(s)s.textContent=sub;
+        }).catch(function(){});
+    });
+  };
+  /* 加号抽屉：中间「画一画」，问题群第三项变「发问题」 */
+  $('apDraw').onclick=function(){setAttachPanel(false);openBoard('画一画（发到群里）',function(img){boardToChatImg(img)});};
+  $('apFile').onclick=function(){setAttachPanel(false);if(isQGroup())openQEditor();else $('fileInput').click();};
+  $('msgsBox').addEventListener('click',function(e){
+    if(!isQGroup())return;
+    var im=e.target.closest('.bimg');
+    if(im){e.stopPropagation();e.preventDefault();openImageView(im.getAttribute('data-full')||(im.querySelector('img')||{}).src||'');return;}
+    var q=e.target.closest('[data-qid]');
+    if(q){e.stopPropagation();e.preventDefault();showQDetail(q.getAttribute('data-qid'));}
+  },true);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+  window.__qun={QGROUP:QGROUP,parseQ:qParse,openBoard:openBoard,showQDetail:showQDetail};
 })();
 </script>
 
@@ -6748,5 +7266,6 @@
   window.__miniVideoStart();
 })();
 </script>
+
 </body>
 </html>
