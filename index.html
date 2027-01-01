@@ -4717,9 +4717,11 @@
       (q.text?'<div class="qd-text">'+qEsc(q.text)+'</div>':'')+
       (q.img?'<div class="qd-img" data-qimg="'+qEsc(q.img)+'"><img src="'+qEsc(q.img)+'" alt=""></div>':'')+
       '<div class="qd-draw" id="qdDraw">✎ 点文字画一画</div>'+
+      (q.aiAsked&&!q.aiRef&&row.sender===curUserName()&&!aiGenBusy[q.id]?'<div class="qd-draw" id="qdAiRetry">✦ 重新生成 AI 回答</div>':'')+
       (solA?'<div class="qd-solved">✓ 已解决 · 解决者：<b>'+qEsc(solA.author)+'</b>'+
         (solA.text?'<div style="margin-top:5px">'+qEsc(solA.text)+'</div>':'')+'</div>':'');
     $('qdDraw').onclick=function(){openBoard('给这个问题画一张',function(img){qdAtt=img;showAtt('qdAttImg',img,'qdAtt')})};
+    if($('qdAiRetry'))$('qdAiRetry').onclick=function(){generateAndShare(curQId);};
     var qt=$('qdCard').querySelector('.qd-text');
     if(qt){qt.style.cursor='pointer';qt.onclick=$('qdDraw').onclick}
 
@@ -4733,7 +4735,7 @@
       var isSol=String(a.id)===String(solved);
       return '<div class="qd-al'+(isSol?' sol':'')+(a.ai?' ai':'')+'">'+
         '<div class="qd-altop"><span class="who">'+qEsc(a.author)+'</span>'+
-        (a.ai?'<span class="ai-b">AI · 内容由 AI 服务商保存</span>':'')+
+        (a.ai?'<span class="ai-b">AI · 一次生成，全员共享</span>':'')+
         '<span>'+qFmt(a.at)+'</span>'+(isSol?'<span class="s-b">解决者</span>':'')+
         (a.pending?'':'<span class="act" data-qsol="'+qEsc(a.id)+'">'+(isSol?'取消解决':'标为解答')+'</span>')+'</div>'+
         (a.pending?'<span class="qd-wait"><i></i><i></i><i></i>AI 正在写…</span>':
@@ -4757,16 +4759,16 @@
       })
       .catch(function(){});
   }
-  /* AI 回答：公开可见；正文与图片均由 Agnes 免费模型实时生成并保存在 AI 服务商，不占我方任何存储 */
-  function askAI(qid){
-    var row=findQRow(qid);if(!row)return;
-    var q=qParse(row.content);if(!q||!q.aiAsked)return;
-    if(qCached[qid]){qAi=qCached[qid];renderQD();return;}
-    qAi={pending:true};renderQD();
+  /* AI 回答：一次生成、全员共享同一份。
+     图片本体仍存在 AI 服务商，极小的答案 JSON 放在公共匿名存储 envs.sh，
+     问题消息里只多存一个 aiRef 链接——不占用户自己的任何存储，别人打开不再重复调 AI。 */
+  var AI_SHARED='https://envs.sh/';
+  var aiGenBusy={};
+  function aiGenerate(q){
     var H={'Authorization':'Bearer '+AGNES_KEY,'Content-Type':'application/json'};
     var img=String(q.img||'').split('||')[0].trim();
     var user=img?[{type:'text',text:q.text||'看这张图，给出问题的最终答案'},{type:'image_url',image_url:{url:img}}]:(q.text||'');
-    fetch(AGNES+'/chat/completions',{method:'POST',headers:H,body:JSON.stringify({
+    return fetch(AGNES+'/chat/completions',{method:'POST',headers:H,body:JSON.stringify({
       model:'agnes-3.1-flash',
       messages:[{role:'system',content:AGNES_SYS},{role:'user',content:user}],
       max_tokens:260,temperature:0,response_format:{type:'json_object'},chat_template_kwargs:{enable_thinking:false}
@@ -4784,9 +4786,61 @@
           var u=(j2.data&&j2.data[0]&&(j2.data[0].url||j2.data[0].b64_json))||'';
           return {answer:ans,image:u};
         });});
+      });
+  }
+  function aiLoadShared(url){
+    return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+      .then(function(j){return {answer:String(j&&j.answer||''),image:String(j&&j.image||'')};});
+  }
+  function aiSaveShared(qid,res){
+    var row=findQRow(qid);if(!row)return Promise.resolve(res);
+    var q=qParse(row.content);if(!q)return Promise.resolve(res);
+    return fetch(AI_SHARED,{method:'POST',body:JSON.stringify({answer:res.answer||'',image:res.image||''})})
+      .then(function(r){if(!r.ok)throw new Error('共享存储 '+r.status);return r.text();})
+      .then(function(t){
+        var url=t.trim();if(!/^https?:\/\//.test(url))throw new Error('共享存储返回异常');
+        q.aiRef=url;
+        return sb('messages?id=eq.'+encodeURIComponent(row.id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=representation'},body:JSON.stringify({content:QTAG+JSON.stringify(q)})})
+          .then(function(rows){
+            var upd=rows&&rows[0];
+            for(var i=0;i<msgList.length;i++)if(String(msgList[i].id)===String(row.id))msgList[i]=upd||row;
+            qCached[qid]=res;
+            if(curQId===qid){qAi=res;renderQD();}
+            return res;
+          });
+      });
+  }
+  // 只由发问题的人触发一次生成并写入共享结果；其他人打开只读，不消耗 AI
+  function generateAndShare(qid){
+    var row=findQRow(qid);if(!row)return Promise.resolve();
+    var q=qParse(row.content);if(!q||!q.aiAsked||aiGenBusy[qid])return Promise.resolve();
+    if(q.aiRef)return aiLoadShared(q.aiRef).then(function(res){
+      qCached[qid]=res;if(curQId===qid){qAi=res;renderQD();}
+    }).catch(function(){});
+    aiGenBusy[qid]=true;
+    return aiGenerate(q).then(function(res){return aiSaveShared(qid,res);})
+      .catch(function(e){
+        if(curQId===qid){qAi={answer:'AI 暂时不可用：'+(e.message||'请稍后重试'),image:'',retry:true};renderQD();}
       })
-      .then(function(res){qAi=res;qCached[qid]=res;if(curQId===qid)renderQD();})
-      .catch(function(e){qAi={answer:'AI 暂时不可用：'+(e.message||'请稍后重试'),image:''};if(curQId===qid)renderQD();});
+      .then(function(){aiGenBusy[qid]=false;});
+  }
+  function askAI(qid){
+    var row=findQRow(qid);if(!row)return;
+    var q=qParse(row.content);if(!q||!q.aiAsked)return;
+    if(qCached[qid]){qAi=qCached[qid];renderQD();return;}
+    if(q.aiRef){
+      qAi={pending:true};renderQD();
+      aiLoadShared(q.aiRef).then(function(res){
+        qAi=res;qCached[qid]=res;if(curQId===qid)renderQD();
+      }).catch(function(){qAi={answer:'AI 回答暂不可用',image:'',retry:true};if(curQId===qid)renderQD();});
+      return;
+    }
+    if(aiGenBusy[qid]){qAi={pending:true};renderQD();return;}
+    if(row.sender===curUserName()){
+      qAi={pending:true};renderQD();generateAndShare(qid);
+    }else{
+      qAi={answer:'AI 正在生成，稍后刷新即可看到',image:'',waiting:true};renderQD();
+    }
   }
   function showQDetail(qid){
     if(!findQRow(qid))return;
@@ -4854,6 +4908,8 @@
           if(row){pushMsg(row);renderMsgs('bottom');}
           else loadMessages(true);
           setTimeout(function(){try{loadChatList(true);}catch(e){}},0);
+          // 勾选了 AI：由发问题的人立刻生成一次并写入共享结果，之后所有人都读这一份
+          if(q.aiAsked){var posted=row||null;if(!posted)posted=findQRow(q.id);if(posted)generateAndShare(q.id);}
         });
     });
   };
