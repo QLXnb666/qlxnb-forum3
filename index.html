@@ -992,6 +992,14 @@
   var SBH={'apikey':KEY,'Authorization':'Bearer '+KEY,'Accept':'application/json'};
   var titles={moments:'朋友圈',chat:'消息',contacts:'通讯录',me:'我的',video:'视频'};
   var RECV_GROUP='__GROUP__';          // 班群在 messages 表里的 receiver 标识
+  var QGROUP='__QGROUP__';             // 问题群在 messages 表里的 receiver 标识
+  var QNAME='问题群';                  // 问题群名称（与公共群共用同一套缓存/实时/加载逻辑）
+  function isGroupPeer(p){return p===RECV_GROUP||p===QGROUP;}
+  function isQansPeer(p){return !!p&&String(p).indexOf('QANS:')===0;}   // 问题群的回答通道标识，不是真人会话
+  function qPreview(c){
+    if(!c||String(c).indexOf('\u2308Q\u2309')!==0)return null;
+    try{var q=JSON.parse(String(c).slice(3));return q?(String(q.text||'（附图问题）').replace(/\s+/g,' ').slice(0,24)||'（附图问题）'):null;}catch(e){return null;}
+  }
   var GROUP_NAME='2025级三班';          // 班群显示名
   var curPeer=null, pollTimer=null, usersMap={};
   // Realtime 长连接：一个全局 channel 复用，按当前会话过滤消息
@@ -1606,7 +1614,7 @@
   // 收到改名广播后：只更新名字文字，不重建整页（主页/会话/通讯录/聊天标题）
   function refreshAliasUI(){
     if(profileName)renderProfile(profileName);
-    if(curPeer&&curPeer!==RECV_GROUP)$('topTitle').textContent=dispName(curPeer);
+    if(curPeer&&!isGroupPeer(curPeer))$('topTitle').textContent=dispName(curPeer);
     if(msgList.length)renderMsgs('keep');
     refreshCurrentTab();
   }
@@ -1962,7 +1970,7 @@
         var out=(rows||[]).map(function(r){
           return {peer:r.peer_name,unread:Number(r.unread_count)||0,
             last:{content:r.msg_content,image_url:r.msg_image,audio_url:r.msg_audio,file_name:r.msg_file,deleted:r.msg_deleted,created_at:r.msg_time}};
-        }).filter(function(x){return x.peer&&x.peer!==RECV_GROUP;});
+        }).filter(function(x){return x.peer&&!isGroupPeer(x.peer)&&!isQansPeer(x.peer);});
         out.sort(function(a,b){return ((b.last.created_at||0)-(a.last.created_at||0));});
         return out;
       })
@@ -1976,8 +1984,9 @@
   function buildConversations(all,u){
     var map={};
     all.forEach(function(m){
+      if(isQansPeer(m.receiver))return;   // 问题群回答走 QANS 通道，绝不进普通会话
       var peer=(m.sender===u.name)?m.receiver:m.sender;if(!peer)return;
-      if(peer===RECV_GROUP)return;   // 群消息单独置顶展示，不进普通会话
+      if(isGroupPeer(peer))return;   // 群消息单独置顶展示，不进普通会话
       if(!map[peer])map[peer]={peer:peer,last:null,unread:0};
       var c=map[peer];
       if(!c.last||(m.created_at||0)>(c.last.created_at||0))c.last=m;
@@ -1988,76 +1997,130 @@
     });
   }
   var lastChatFetch=0;
+  /* 单行事件：只在行元素创建时绑一次（之后只更新行内文字，外层节点和事件都不动） */
+  function bindChatRow(el,peer){
+    var isGroup=isGroupPeer(peer);
+    var timer=null,st=null,moved=false,longFired=false;
+    function clear(){
+      if(timer){clearTimeout(timer);timer=null;}
+    }
+    function begin(){
+      moved=false;longFired=false;
+      if(isGroup)return;    // 官方群/问题群不可删除，也不弹菜单
+      timer=setTimeout(function(){
+        if(moved)return;
+        longFired=true;
+        if(navigator.vibrate)try{navigator.vibrate(15);}catch(e){}
+        askDeleteChat(peer);
+      },560);
+    }
+    el.addEventListener('touchstart',function(ev){
+      var t=ev.touches&&ev.touches[0];st=t?{x:t.clientX,y:t.clientY}:null;
+      begin();
+    },{passive:true});
+    el.addEventListener('touchmove',function(ev){
+      var t=ev.touches&&ev.touches[0];
+      if(st&&t&&(Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10)){moved=true;clear();}
+    },{passive:true});
+    el.addEventListener('touchend',function(ev){
+      clear();
+      if(longFired){if(ev.cancelable)ev.preventDefault();ev.stopPropagation();}
+    },{passive:false});
+    el.addEventListener('touchcancel',clear);
+    el.addEventListener('mousedown',function(){begin();});
+    el.addEventListener('mouseup',clear);
+    el.addEventListener('mouseleave',clear);
+    el.addEventListener('contextmenu',function(ev){
+      if(isGroup)return;
+      ev.preventDefault();clear();askDeleteChat(peer);   // 桌面右键也能删
+    });
+    el.onclick=function(ev){
+      if(longFired){longFired=false;return;}   // 长按后不进会话
+      openRoom(peer);
+    };
+  }
+  /* 会话列表：按会话 key 增量对账（keyed reconcile）。
+     和官方群完全同一套逻辑——数据没变一个节点都不动；只有内容真变的那一行才更新，
+     不再整表 innerHTML 重写，所以不会闪动、不会跳滚动位置、条目不会瞬时消失。 */
   function renderChatListInto(box,res,u,keep){
     loadHiddenPeers();
-    var all=res.all||[],gLast=res.gLast||null,members=res.members||0;
+    var all=res.all||[],gLast=res.gLast||null,qLast=res.qLast||null,members=res.members||0;
     // 过滤掉本地删掉的会话；对方之后发来新消息(时间>删除时刻)的会自动回来
     all=all.filter(function(r){
+      if(isQansPeer(r.peer)||isGroupPeer(r.peer))return false;   // 内部通道/群聊不混进普通会话（兼容旧缓存）
       return !isPeerHidden(r.peer,(r.last&&r.last.created_at)||0);
     });
     var total=0;all.forEach(function(r){total+=(r.unread||0);});setBadge(total);
+    function flat(s){return String(s==null?'':s).replace(/\s+/g,' ');}   // 预览统一压成一行，避免行高忽高忽低
     var gsub;
     if(gLast){
       gsub=gLast.deleted?'[消息已撤回]':(gLast.file_name?'[文件] '+gLast.file_name:(gLast.image_url?'[图片]':(gLast.sender===u.name?'你：':(dispName(gLast.sender)+'：'))+msgShort(gLast)));
     }else gsub=(members||1)+' 位同学';
-    var gRow='<div class="row" data-peer="'+RECV_GROUP+'">'+
-      '<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
-      '<div class="row-main"><div class="row-name">'+GROUP_NAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(gsub)+'</div></div>'+
-      '<span class="arrow">›</span></div>';
-    // 群永远在最上面（gRow 单独置顶）；普通会话按最后一条消息时间倒序：越新的越靠上
+    gsub=flat(gsub);
+    var qsub='点开进问题群';
+    if(qLast){
+      var qp=qPreview(qLast.content);
+      if(qp)qsub='[问题] '+qp;
+      else if(qLast.deleted)qsub='点开进问题群';
+      else qsub=qLast.image_url?'[图片]':(flat(qLast.content).slice(0,24)||'点开进问题群');
+    }
+    // 群永远在最上面；普通会话按最后一条消息时间倒序：越新的越靠上
     all.sort(function(a,b){return Number((b.last&&b.last.created_at)||0)-Number((a.last&&a.last.created_at)||0);});
-    var list=all.map(function(r){
+    var rows=[];
+    rows.push({k:'@@g',peer:RECV_GROUP,del:false,
+      inner:'<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">班</div>'+
+        '<div class="row-main"><div class="row-name">'+GROUP_NAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(gsub)+'</div></div>'+
+        '<span class="arrow">›</span>'});
+    rows.push({k:'@@q',peer:QGROUP,del:false,
+      inner:'<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">问</div>'+
+        '<div class="row-main"><div class="row-name">'+QNAME+'<span class="tag">群聊</span></div><div class="row-sub">'+esc(qsub)+'</div></div>'+
+        '<span class="arrow">›</span>'});
+    all.forEach(function(r){
       var lm=r.last||{};var last=lm.deleted?'[消息已撤回]':(lm.file_name?'[文件] '+lm.file_name:(lm.image_url?'[图片]':msgShort(lm)));
       var unread=r.unread?'<span class="badge">'+r.unread+'</span>':'';
-      return '<div class="row" data-peer="'+esc(r.peer)+'" data-delpeer="'+esc(r.peer)+'">'+avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(dispName(r.peer))+'</div><div class="row-sub">'+esc(last)+'</div></div>'+unread+'</div>';
-    }).join('');
-    var nextHtml='<div class="page-hd">最近消息</div><div class="list">'+gRow+list+'</div>';
-    if(nextHtml===box.innerHTML){box.setAttribute('data-ready','1');return;}
-    box.innerHTML=nextHtml;
+      rows.push({k:'p:'+r.peer,peer:r.peer,del:true,
+        inner:avatarHtml(r.peer,44)+'<div class="row-main"><div class="row-name">'+esc(dispName(r.peer))+'</div><div class="row-sub">'+esc(flat(last))+'</div></div>'+unread});
+    });
+
+    // 只建一次骨架（标题 + 列表容器）；首次的「加载中」占位会被整体换掉
+    var hd=null,listEl=null,oldState=!!box.querySelector('.state,.m-state');
+    for(var c=box.firstChild;c;c=c.nextSibling){
+      if(c.nodeType!==1)continue;
+      if(c.className==='page-hd'&&!hd)hd=c;
+      else if(c.className==='list'&&!listEl)listEl=c;
+    }
+    if(!hd||!listEl||oldState){
+      box.innerHTML='<div class="page-hd">最近消息</div><div class="list"></div>';
+      hd=box.children[0];listEl=box.children[1];
+    }
+    if(hd.textContent!=='最近消息')hd.textContent='最近消息';
+
+    var exist={},stray=[];
+    for(var i=0;i<listEl.children.length;i++){
+      var ch=listEl.children[i],k=ch.getAttribute&&ch.getAttribute('data-k');
+      if(k)exist[k]=ch;else stray.push(ch);
+    }
+    for(var s=0;s<stray.length;s++)if(stray[s].parentNode===listEl)listEl.removeChild(stray[s]);
+    for(var r=0;r<rows.length;r++){
+      var d=rows[r],el=exist[d.k];
+      if(el){
+        delete exist[d.k];
+        if(el.__h!==d.inner){el.__h=d.inner;el.innerHTML=d.inner;}   // 只动内容真变的那一行
+      }else{
+        el=document.createElement('div');
+        el.className='row';
+        el.setAttribute('data-k',d.k);
+        el.setAttribute('data-peer',d.peer);
+        if(d.del)el.setAttribute('data-delpeer',d.peer);
+        el.__h=d.inner;el.innerHTML=d.inner;
+        bindChatRow(el,d.peer);
+      }
+      var ref=listEl.children[r]||null;
+      if(ref!==el)listEl.insertBefore(el,ref);   // 顺序变了才移动
+    }
+    // 已被删除/过滤的旧行
+    for(var kk in exist){if(exist[kk]&&exist[kk].parentNode===listEl)listEl.removeChild(exist[kk]);}
     box.setAttribute('data-ready','1');
-    var els=box.querySelectorAll('.row[data-peer]');
-    for(var i=0;i<els.length;i++){(function(el){
-      var peer=el.getAttribute('data-peer');
-      var isGroup=(peer===RECV_GROUP);
-      var timer=null,st=null,moved=false,longFired=false;
-      function clear(){
-        if(timer){clearTimeout(timer);timer=null;}
-      }
-      function begin(){
-        moved=false;longFired=false;
-        if(isGroup)return;    // 官方群不可删除，也不弹菜单
-        timer=setTimeout(function(){
-          if(moved)return;
-          longFired=true;
-          if(navigator.vibrate)try{navigator.vibrate(15);}catch(e){}
-          askDeleteChat(peer);
-        },560);
-      }
-      el.addEventListener('touchstart',function(ev){
-        var t=ev.touches&&ev.touches[0];st=t?{x:t.clientX,y:t.clientY}:null;
-        begin();
-      },{passive:true});
-      el.addEventListener('touchmove',function(ev){
-        var t=ev.touches&&ev.touches[0];
-        if(st&&t&&(Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10)){moved=true;clear();}
-      },{passive:true});
-      el.addEventListener('touchend',function(ev){
-        clear();
-        if(longFired){if(ev.cancelable)ev.preventDefault();ev.stopPropagation();}
-      },{passive:false});
-      el.addEventListener('touchcancel',clear);
-      el.addEventListener('mousedown',function(){begin();});
-      el.addEventListener('mouseup',clear);
-      el.addEventListener('mouseleave',clear);
-      el.addEventListener('contextmenu',function(ev){
-        if(isGroup)return;
-        ev.preventDefault();clear();askDeleteChat(peer);   // 桌面右键也能删
-      });
-      el.onclick=function(ev){
-        if(longFired){longFired=false;return;}   // 长按后不进会话
-        openRoom(peer);
-      };
-    })(els[i]);}
   }
   function loadChatList(force){
     var box=$('chatListBox');var u=readUser();
@@ -2078,12 +2141,22 @@
     lastChatFetch=Date.now();
     if(!ready)box.innerHTML='<div class="page-hd">最近消息 · 加载中…</div><div class="list"><div class="m-state">加载中…</div></div>';
     // ③ 后台静默刷新，成功后落本地缓存
+    var prev=cacheGet(KEY_CONVS,0,u.name)||null;
     Promise.all([
       fetchAllFor(u),
-      sb('messages?receiver=eq.'+RECV_GROUP+'&select=sender,content,image_url,file_name,created_at,deleted&order=created_at.desc&limit=1').catch(function(){return [];}),
+      sb('messages?receiver=eq.'+RECV_GROUP+'&select=sender,content,image_url,file_name,created_at,deleted&order=created_at.desc&limit=3').catch(function(){return [];}),
+      sb('messages?receiver=eq.'+QGROUP+'&select=sender,content,image_url,created_at,deleted&order=created_at.desc&limit=5').catch(function(){return [];}),
       loadUsers().catch(function(){return [];})
     ]).then(function(res){
-      var result={all:res[0]||[],gLast:(res[1]&&res[1][0])||null,members:(res[2]||[]).length};
+      var gl=res[1]&&res[1][0]||null,ql=null;
+      (res[2]||[]).forEach(function(r){if(!ql&&!r.deleted)ql=r;});   // 最新一条未撤回的，避免撤回后预览变空
+      if(!ql)ql=(res[2]&&res[2][0])||null;
+      var result={
+        all:res[0]||[],
+        gLast:gl||(prev&&prev.gLast)||null,       // 这次请求失败就沿用上次数据，文字不来回跳
+        qLast:ql||(prev&&prev.qLast)||null,
+        members:(res[3]&&res[3].length)||(prev&&prev.members)||0
+      };
       cacheSet(KEY_CONVS,result,u.name);   // 落本地，下次启动零请求秒开
       renderChatListInto(box,result,u,keep);
       if(panel)panel.scrollTop=keep;
@@ -2094,7 +2167,7 @@
   }
   // 长按会话 → 删除该聊天（微信式：只隐藏自己这边，不动消息/对方）
   function askDeleteChat(peer){
-    if(peer===RECV_GROUP)return;   // 官方群永不可删除：双保险
+    if(isGroupPeer(peer))return;   // 群聊永不可删除：双保险
     var nm=dispName(peer);
     openSheet('<h3>删除该聊天</h3>'+
       '<div style="font-size:14px;color:#666;line-height:1.6;margin:-2px 0 16px">删除与「'+esc(nm)+'」的聊天？</div>'+
@@ -2283,13 +2356,13 @@
     try{localStorage.setItem('cg3z_last_room',String(peer));}catch(e){}
     if(typeof setAttachPanel==='function')setAttachPanel(false);
     clearQuote();
-    $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:dispName(peer));
+    $('topTitle').textContent=(peer===RECV_GROUP?GROUP_NAME:(peer===QGROUP?QNAME:dispName(peer)));
     loadSettings();   // 确保备注/UID 已加载，标题用的是备注名
     if(peer===RECV_GROUP){
       loadUsers().then(function(rows){var n=(rows||[]).length;if(n)$('topTitle').textContent=GROUP_NAME+' · '+n+'人';});
     }
     $('backBtn').hidden=false;setBack(closeRoom);showPanel('room');syncComposerHeight();loadMessages(true);
-    if(peer!==RECV_GROUP){
+    if(!isGroupPeer(peer)){
       var ta=$('topAction');
       ta.hidden=false;
       ta.innerHTML='<span class="call-icon"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.2 1.1l-2.3 2z"/></svg></span>';
@@ -2307,8 +2380,8 @@
     var qs='select=*&order=created_at.'+(dir==='newer'?'asc':'desc')+'&limit='+lim;
     if(dir==='older'&&msgOldest)qs+='&created_at=lt.'+msgOldest;
     if(dir==='newer'&&msgNewest)qs+='&created_at=gte.'+msgNewest;
-    if(curPeer===RECV_GROUP){
-      return sb('messages?receiver=eq.'+RECV_GROUP+'&'+qs).then(function(r){return r||[];});
+    if(isGroupPeer(curPeer)){
+      return sb('messages?receiver=eq.'+encodeURIComponent(curPeer)+'&'+qs).then(function(r){return r||[];});
     }
     var a=sb('messages?sender='+eq(u.name)+'&receiver='+eq(curPeer)+'&'+qs);
     var b=sb('messages?sender='+eq(curPeer)+'&receiver='+eq(u.name)+'&'+qs);
@@ -2348,6 +2421,8 @@
       msgNewest=msgList[msgList.length-1].created_at;
       renderMsgs('keep');
     }).catch(function(){});
+    // 轮询与公共群聊完全一致；问题群顺带检查旧消息内容有没有被更新（AI 共享结果写回）
+    if(curPeer===QGROUP&&typeof checkQUpdates==='function')checkQUpdates();
   }
 
   // ---------- Realtime 长连接（替代 3 秒轮询，界面/交互零变化） ----------
@@ -2355,7 +2430,7 @@
   function rtBelongs(row){
     if(!curPeer||!row)return false;
     var u=readUser();if(!u)return false;
-    if(curPeer===RECV_GROUP)return row.receiver===RECV_GROUP;
+    if(isGroupPeer(curPeer))return row.receiver===curPeer;
     return (row.sender===u.name&&row.receiver===curPeer)||(row.sender===curPeer&&row.receiver===u.name);
   }
   // 收到实时 INSERT：按 id 去重增量追加，复用与 pollNew 相同的渲染，不打乱滑动位置
@@ -2370,18 +2445,27 @@
     renderMsgs('keep');
     try{loadChatList(true);}catch(e){}
   }
-  // 收到实时 UPDATE（撤回等）：同步本地那条消息的状态
+  // 收到实时 UPDATE（撤回/AI 共享结果写回等）：同步本地那条消息的状态
   function rtOnUpdate(row){
+    // 问题群回答（QANS 通道）被撤回/更新：刷新当前打开的问题详情
+    if(row.receiver&&String(row.receiver).indexOf('QANS:')===0){
+      if(curQId&&String(row.receiver)==='QANS:'+curQId)try{loadQAnswers(curQId);}catch(e){}
+      return;
+    }
     if(!rtBelongs(row))return;
+    var changed=false;
     for(var i=0;i<msgList.length;i++){
       if(String(msgList[i].id)===String(row.id)){
+        var old=msgList[i].content;
         msgList[i].deleted=!!row.deleted;
         msgList[i].content=row.content;
         msgList[i].image_url=row.image_url;
+        if(old!==row.content)changed=true;
         renderMsgs('keep');
         break;
       }
     }
+    if(changed&&row.receiver===QGROUP&&typeof onQMsgUpdated==='function')onQMsgUpdated(row);
   }
   // ---------- 常驻增量实时（一条 WebSocket 连接，覆盖消息/会话列表/朋友圈）----------
   // 相比"每进一个会话就拆旧建新订阅"，只建一次、全程复用：更省流量、更省电、消息与朋友圈真正实时
@@ -2616,7 +2700,7 @@
       body=fmtText(m.content||'');
     }
     var t=new Date(m.created_at);var ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
-    var showName=(curPeer===RECV_GROUP&&!mine);
+    var showName=(isGroupPeer(curPeer)&&!mine);
     var qid=(m.quote&&m.quote.id!=null)?String(m.quote.id):'';
     var q=(m.quote&&(m.quote.n||m.quote.t))?('<div class="quote"'+(qid?' data-qid="'+esc(qid)+'"':'')+'><div class="q-name">'+esc(m.quote.n||'')+'</div><div class="q-text">'+esc(m.quote.t||'')+'</div></div>'):'';
     return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+avatarHtml(m.sender,34,isAdmin(m.sender),true)+
@@ -2901,6 +2985,7 @@
       var hit=(horizontal&&(d<-55||(mine&&d>55)));
       reset();
       if(!hit)return;
+      el._swiped=Date.now();            // 标记刚滑过，避免松手后误触发点击进详情
       var mid=el.getAttribute('data-mid');
       if(mine&&d<0)askRecall(mid);      // 自己发的：左滑撤回
       else quoteById(mid);              // 对方左滑、自己右滑：引用
@@ -2927,17 +3012,38 @@
   }
   function askRecall(id){
     var u=readUser();if(!u)return;
+    var qrow=null;
+    for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(id)){qrow=msgList[i];break;}}
+    var q=qrow?qParse(qrow.content):null;
+    var isAns=false;
+    if(!q){for(var j=0;j<qAnswers.length;j++){if(String(qAnswers[j].id)===String(id)){isAns=true;break;}}}
     openSheet('<h3>是否撤回</h3>'+
+      (q?'<div class="qd-confirm">撤回后，这个问题下的所有回答也会一起撤回；问题图片和回答里的图片会进入「存储清理」等待清理。</div>':'')+
       '<div class="ask-row"><button class="cancel" id="rcCancel">取消</button><button class="ok" id="rcOk">撤回</button></div>','ask');
     $('rcCancel').onclick=closeSheet;
     $('rcOk').onclick=function(){
       var b=$('rcOk');b.disabled=true;b.textContent='撤回中…';
-      sb('messages?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},
-        body:JSON.stringify({deleted:true,content:null,image_url:null,audio_url:null,file_url:null,file_name:null,file_size:null})})
-      .then(function(){
+      var clear={deleted:true,content:null,image_url:null,audio_url:null,file_url:null,file_name:null,file_size:null};
+      var p=sb('messages?id='+eq(id),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(clear)});
+      if(q){
+        // 撤回问题：连带撤回它下面的所有回答，问题和回答的图片一起变成孤儿
+        p=p.then(function(){
+          return sb('messages?receiver=eq.'+encodeURIComponent(qRecv(q.id))+'&deleted=eq.false&select=id').then(function(rs){
+            var ids=(rs||[]).map(function(r){return r.id;}).filter(Boolean);
+            if(!ids.length)return;
+            return sb('messages?id=in.('+ids.map(encodeURIComponent).join(',')+')',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(clear)});
+          });
+        });
+      }
+      p.then(function(){
         closeSheet();toast('已撤回');
-        for(var i=0;i<msgList.length;i++){
-          if(String(msgList[i].id)===String(id)){msgList[i].deleted=true;msgList[i].content=null;msgList[i].image_url=null;msgList[i].audio_url=null;msgList[i].file_url=null;msgList[i].file_name=null;msgList[i].file_size=null;}
+        for(var k=0;k<msgList.length;k++){
+          if(String(msgList[k].id)===String(id)){msgList[k].deleted=true;msgList[k].content=null;msgList[k].image_url=null;msgList[k].audio_url=null;msgList[k].file_url=null;msgList[k].file_name=null;msgList[k].file_size=null;}
+        }
+        if(q){
+          if(curQId===q.id){stopQAiWait();qAnswers=[];curQId=null;$('qDetail').classList.remove('on');}
+        }else if(isAns&&curQId){
+          loadQAnswers(curQId);   // 回答被撤回：刷新详情回答列表
         }
         renderMsgs('keep');loadChatList(true);
       })
@@ -4628,7 +4734,7 @@
     if(!document.hidden&&readUser()&&typeof initPresence==='function')initPresence();
   });
   /* ===== 问题群 + 白板：接入三班聊天同一套 Supabase 实时通道与多副本图片备份 ===== */
-  var QGROUP='__QGROUP__', QNAME='问题群', QTAG='\u2308Q\u2309';
+  var QTAG='\u2308Q\u2309';
   var AGNES='https://api.agnes-ai.cn/v1', AGNES_KEY='sk-8PS2q9vfQgyV1fMoxZCqCu6tX0DcvU0xlAti9TVLz2WWfxzE';
   var AGNES_SYS='你是问题群的回答助手。必须只输出一个JSON对象，不要任何额外文字或代码块。字段：need_image(布尔值，是否需要配图才能说清，如几何作图/画图示意/修改图片则为true)，answer(字符串，极其简短的最终答案，不超过30字，只要答案不解释不客套)，prompt(字符串，仅当need_image为true时填写英文图片提示词，否则为空字符串)。';
   function qEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -4687,7 +4793,7 @@
   /* ===== 问题详情 ===== */
   var curQId=null,qAnswers=[],qAi=null,qCached={},qdAtt='';
   // 提交保护：请求没回来之前锁住按钮，避免卡顿连点发重复消息
-  function onceBusy(btn,fn){
+  function onceBusy(btn,fn,ms){
     if(!btn||btn._busy)return;
     var old=btn.textContent;
     btn._busy=true;btn.disabled=true;btn.textContent='发送中…';
@@ -4697,7 +4803,7 @@
       clearTimeout(timer);
       btn._busy=false;btn.disabled=false;btn.textContent=old;
     }
-    var timer=setTimeout(function(){finish();toast('网络较慢，请稍后再试');},12000);
+    var timer=setTimeout(function(){finish();toast('网络较慢，请稍后再试');},ms||12000);
     try{
       Promise.resolve(fn()).then(finish,function(e){finish();toast('发送失败：'+(e&&e.message||'请稍后再试'));});
     }catch(e){finish();toast('发送失败：'+(e.message||'请稍后再试'));}
@@ -4707,6 +4813,10 @@
     for(var i=0;i<msgList.length;i++){var q=qParse(msgList[i].content);if(q&&q.id===qid)return msgList[i];}
     return null;
   }
+  function qImgBody(url,cls,attr){
+    var list=splitImg(url).list,first=list[0]||url,fb=list.slice(1).join(IMG_SEP);
+    return '<div class="'+cls+'" '+attr+'="'+qEsc(url)+'"><img src="'+qEsc(first)+'"'+fbAttr(fb)+' alt=""></div>';
+  }
   function renderQD(){
     var row=findQRow(curQId);if(!row)return;
     var q=qParse(row.content),solved=q.solved||null;
@@ -4715,13 +4825,13 @@
     $('qdCard').innerHTML='<div class="qd-top"><span class="who">'+qEsc(row.sender)+'</span><span>'+qFmt(row.created_at)+'</span>'+
       '<span class="st'+(solved?' done':'')+'">'+(solved?'已解决':'待解答')+'</span></div>'+
       (q.text?'<div class="qd-text">'+qEsc(q.text)+'</div>':'')+
-      (q.img?'<div class="qd-img" data-qimg="'+qEsc(q.img)+'"><img src="'+qEsc(q.img)+'" alt=""></div>':'')+
+      (q.img?qImgBody(q.img,'qd-img','data-qimg'):'')+
       '<div class="qd-draw" id="qdDraw">✎ 点文字画一画</div>'+
-      (q.aiAsked&&!q.aiRef&&row.sender===curUserName()&&!aiGenBusy[q.id]?'<div class="qd-draw" id="qdAiRetry">✦ 重新生成 AI 回答</div>':'')+
+      (q.aiAsked&&row.sender===curUserName()&&(!q.aiRef||isAiFail(qAi))&&!aiGenBusy[q.id]?'<div class="qd-draw" id="qdAiRetry">✦ 重新生成 AI 回答</div>':'')+
       (solA?'<div class="qd-solved">✓ 已解决 · 解决者：<b>'+qEsc(solA.author)+'</b>'+
         (solA.text?'<div style="margin-top:5px">'+qEsc(solA.text)+'</div>':'')+'</div>':'');
     $('qdDraw').onclick=function(){openBoard('给这个问题画一张',function(img){qdAtt=img;showAtt('qdAttImg',img,'qdAtt')})};
-    if($('qdAiRetry'))$('qdAiRetry').onclick=function(){generateAndShare(curQId);};
+    if($('qdAiRetry'))$('qdAiRetry').onclick=function(){generateAndShare(curQId,true);};
     var qt=$('qdCard').querySelector('.qd-text');
     if(qt){qt.style.cursor='pointer';qt.onclick=$('qdDraw').onclick}
 
@@ -4733,15 +4843,20 @@
     if(!items.length){$('qdList').innerHTML='<div style="text-align:center;color:#888;padding:24px">还没人回答，来当第一个吧</div>';return;}
     $('qdList').innerHTML=items.map(function(a){
       var isSol=String(a.id)===String(solved);
-      return '<div class="qd-al'+(isSol?' sol':'')+(a.ai?' ai':'')+'">'+
+      var mine2=(!a.ai&&a.author===curUserName());
+      return '<div class="qd-al'+(isSol?' sol':'')+(a.ai?' ai':'')+'"'+(a.ai?'':' data-mid="'+qEsc(a.id)+'" data-mine="'+(mine2?'1':'0')+'">')+
         '<div class="qd-altop"><span class="who">'+qEsc(a.author)+'</span>'+
         (a.ai?'<span class="ai-b">AI · 一次生成，全员共享</span>':'')+
         '<span>'+qFmt(a.at)+'</span>'+(isSol?'<span class="s-b">解决者</span>':'')+
         (a.pending?'':'<span class="act" data-qsol="'+qEsc(a.id)+'">'+(isSol?'取消解决':'标为解答')+'</span>')+'</div>'+
         (a.pending?'<span class="qd-wait"><i></i><i></i><i></i>AI 正在写…</span>':
           ((a.text?'<div class="qd-altxt">'+qEsc(a.text)+'</div>':'')+
-           (a.img?'<div class="qd-alimg" data-qansimg="'+qEsc(a.img)+'"><img src="'+qEsc(a.img)+'" alt=""></div>':'')))+'</div>';
+           (a.img?qImgBody(a.img,'qd-alimg','data-qansimg'):'')))+'</div>';
     }).join('');
+    // 自己的回答左滑撤回（与公共聊天同手势）
+    Array.prototype.forEach.call($('qdList').querySelectorAll('.qd-al[data-mid][data-mine="1"]'),function(el){
+      if(el._sw)return;el._sw=1;bindSwipeMsg(el);
+    });
   }
   $('qdCard').addEventListener('click',function(e){
     var im=e.target.closest('[data-qimg]');
@@ -4761,35 +4876,53 @@
   }
   /* AI 回答：一次生成、全员共享同一份。
      图片本体仍存在 AI 服务商，极小的答案 JSON 放在公共匿名存储 envs.sh，
-     问题消息里只多存一个 aiRef 链接——不占用户自己的任何存储，别人打开不再重复调 AI。 */
+     问题消息里只多存一个 aiRef 链接——不占用户自己的任何存储，别人打开不再重复调 AI。
+     本地答案走与公共群聊会话列表同一套 cacheGet/cacheSet（按账号隔离）。 */
   var AI_SHARED='https://envs.sh/';
+  var KEY_QAI='cg3z_qai_cache';
   var aiGenBusy={};
+  function qCacheAll(){var u=readUser();return cacheGet(KEY_QAI,0,u?u.name:'')||{};}
+  function qCacheGet(qid,ref){
+    var m=qCacheAll()[qid];
+    if(!m)return null;
+    if(ref&&m.ref!==ref)return null;   // 共享链接换了（重新生成过），旧缓存作废
+    return m;
+  }
+  function qCacheSet(qid,res,ref){
+    var u=readUser(),m=qCacheAll();m[qid]={answer:res.answer||'',image:res.image||'',ref:ref||''};
+    var ks=Object.keys(m);if(ks.length>80)delete m[ks[0]];
+    cacheSet(KEY_QAI,m,u?u.name:'');
+  }
+  function isAiFail(ai){return !!(ai&&/暂时不可用|生成超时|暂不可用/.test(String(ai.answer||'')));}
   function aiGenerate(q){
     var H={'Authorization':'Bearer '+AGNES_KEY,'Content-Type':'application/json'};
     var img=String(q.img||'').split('||')[0].trim();
-    var user=img?[{type:'text',text:q.text||'看这张图，给出问题的最终答案'},{type:'image_url',image_url:{url:img}}]:(q.text||'');
-    return fetch(AGNES+'/chat/completions',{method:'POST',headers:H,body:JSON.stringify({
-      model:'agnes-3.1-flash',
-      messages:[{role:'system',content:AGNES_SYS},{role:'user',content:user}],
-      max_tokens:260,temperature:0,response_format:{type:'json_object'},chat_template_kwargs:{enable_thinking:false}
-    })})
-      .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));return j;});})
-      .then(function(j){
-        var raw=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'{}';
-        var o={};try{o=JSON.parse(raw);}catch(e){o={answer:String(raw).slice(0,100),need_image:false,prompt:''};}
-        var ans=String(o.answer||'').slice(0,120),prompt=String(o.prompt||'').slice(0,1000);
-        if(!o.need_image||!prompt)return {answer:ans||'（无答案）',image:''};
-        return fetch(AGNES+'/images/generations',{method:'POST',headers:H,body:JSON.stringify({
-          model:'agnes-image-2.5-flash',prompt:prompt,size:'1K',ratio:'1:1',extra_body:{response_format:'url'}
-        })}).then(function(r2){return r2.json().then(function(j2){
-          if(!r2.ok)throw new Error((j2&&j2.error&&j2.error.message)||('HTTP '+r2.status));
-          var u=(j2.data&&j2.data[0]&&(j2.data[0].url||j2.data[0].b64_json))||'';
-          return {answer:ans,image:u};
-        });});
-      });
+    // Agnes 支持 data:image base64 直传（海外图床链接它拉不到），白板/本地图直接送进去
+    return Promise.resolve(img).then(function(pic){
+      var user=pic?[{type:'text',text:q.text||'看这张图，给出问题的最终答案'},{type:'image_url',image_url:{url:pic}}]:(q.text||'');
+      return fetch(AGNES+'/chat/completions',{method:'POST',headers:H,body:JSON.stringify({
+        model:'agnes-3.1-flash',
+        messages:[{role:'system',content:AGNES_SYS},{role:'user',content:user}],
+        max_tokens:260,temperature:0,response_format:{type:'json_object'},chat_template_kwargs:{enable_thinking:false}
+      })})
+        .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));return j;});})
+        .then(function(j){
+          var raw=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'{}';
+          var o={};try{o=JSON.parse(raw);}catch(e){o={answer:String(raw).slice(0,100),need_image:false,prompt:''};}
+          var ans=String(o.answer||'').slice(0,120),prompt=String(o.prompt||'').slice(0,1000);
+          if(!o.need_image||!prompt)return {answer:ans||'（无答案）',image:''};
+          return fetch(AGNES+'/images/generations',{method:'POST',headers:H,body:JSON.stringify({
+            model:'agnes-image-2.5-flash',prompt:prompt,size:'1K',ratio:'1:1',extra_body:{response_format:'url'}
+          })}).then(function(r2){return r2.json().then(function(j2){
+            if(!r2.ok)throw new Error((j2&&j2.error&&j2.error.message)||('HTTP '+r2.status));
+            var u=(j2.data&&j2.data[0]&&(j2.data[0].url||j2.data[0].b64_json))||'';
+            return {answer:ans,image:u};
+          });});
+        });
+    });
   }
   function aiLoadShared(url){
-    return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    return fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
       .then(function(j){return {answer:String(j&&j.answer||''),image:String(j&&j.image||'')};});
   }
   function aiSaveShared(qid,res){
@@ -4804,50 +4937,106 @@
           .then(function(rows){
             var upd=rows&&rows[0];
             for(var i=0;i<msgList.length;i++)if(String(msgList[i].id)===String(row.id))msgList[i]=upd||row;
-            qCached[qid]=res;
+            qCached[qid]=res;qLoadedRef[qid]=q.aiRef;qCacheSet(qid,res,q.aiRef);
             if(curQId===qid){qAi=res;renderQD();}
             return res;
           });
       });
   }
   // 只由发问题的人触发一次生成并写入共享结果；其他人打开只读，不消耗 AI
-  function generateAndShare(qid){
+  function generateAndShare(qid,force){
     var row=findQRow(qid);if(!row)return Promise.resolve();
     var q=qParse(row.content);if(!q||!q.aiAsked||aiGenBusy[qid])return Promise.resolve();
-    if(q.aiRef)return aiLoadShared(q.aiRef).then(function(res){
-      qCached[qid]=res;if(curQId===qid){qAi=res;renderQD();}
+    if(q.aiRef&&!force)return aiLoadShared(q.aiRef).then(function(res){
+      qCached[qid]=res;qLoadedRef[qid]=q.aiRef;qCacheSet(qid,res,q.aiRef);if(curQId===qid){qAi=res;renderQD();}
     }).catch(function(){});
     aiGenBusy[qid]=true;
     return aiGenerate(q).then(function(res){return aiSaveShared(qid,res);})
       .catch(function(e){
-        if(curQId===qid){qAi={answer:'AI 暂时不可用：'+(e.message||'请稍后重试'),image:'',retry:true};renderQD();}
+        var fail={answer:'AI 暂时不可用：'+(e.message||'请稍后重试'),image:''};
+        aiSaveShared(qid,fail).catch(function(){});   // 失败也写共享，避免别人一直转圈
+        if(curQId===qid){qAi=fail;renderQD();}
       })
       .then(function(){aiGenBusy[qid]=false;});
   }
+  var qAiWaitTimer=null,qAiWaitQid=null,qAiWaitStart=0,qLoadedRef={};
+  function stopQAiWait(){if(qAiWaitTimer){clearInterval(qAiWaitTimer);qAiWaitTimer=null;}qAiWaitQid=null;}
+  function loadQShared(qid,url){
+    if(qLoadedRef[qid]===url&&qCached[qid]){qAi=qCached[qid];if(curQId===qid)renderQD();return;}
+    qLoadedRef[qid]=url;delete qCached[qid];
+    qAi={pending:true};if(curQId===qid)renderQD();
+    aiLoadShared(url).then(function(res){
+      qCached[qid]=res;qCacheSet(qid,res,url);
+      if(curQId===qid){qAi=res;renderQD();}
+    }).catch(function(){
+      if(curQId===qid){qAi={answer:'AI 回答暂不可用',image:'',retry:true};renderQD();}
+    });
+  }
   function askAI(qid){
+    stopQAiWait();
     var row=findQRow(qid);if(!row)return;
     var q=qParse(row.content);if(!q||!q.aiAsked)return;
-    if(qCached[qid]){qAi=qCached[qid];renderQD();return;}
     if(q.aiRef){
-      qAi={pending:true};renderQD();
-      aiLoadShared(q.aiRef).then(function(res){
-        qAi=res;qCached[qid]=res;if(curQId===qid)renderQD();
-      }).catch(function(){qAi={answer:'AI 回答暂不可用',image:'',retry:true};if(curQId===qid)renderQD();});
+      if(qLoadedRef[qid]===q.aiRef&&qCached[qid]){qAi=qCached[qid];renderQD();return;}
+      loadQShared(qid,q.aiRef);return;
+    }
+    delete qCached[qid];delete qLoadedRef[qid];
+    // 没拿到共享结果：先转圈等待，实时 UPDATE / 轮询一旦带来 aiRef 立即显示，不再卡在静态文案
+    qAi={pending:true};renderQD();
+    qAiWaitQid=qid;qAiWaitStart=Date.now();
+    if(row.sender===curUserName()&&!aiGenBusy[qid])generateAndShare(qid);
+    qAiWaitTimer=setInterval(function(){
+      if(curQId!==qid){stopQAiWait();return;}
+      var r=findQRow(qid);if(!r){stopQAiWait();return;}
+      var qq=qParse(r.content);
+      if(qq&&qq.aiRef){stopQAiWait();loadQShared(qid,qq.aiRef);return;}
+      if(Date.now()-qAiWaitStart>180000){
+        stopQAiWait();
+        if(curQId===qid){qAi={answer:'AI 生成超时，稍后重新打开即可',image:'',retry:true};renderQD();}
+      }
+    },2000);
+  }
+  // 实时 UPDATE / 轮询检测到问题消息内容变化（共享结果写回）时，立即刷新已打开的详情
+  function onQMsgUpdated(row){
+    if(row.deleted){
+      // 正在看的问题被撤回了：直接收起详情
+      if(curQId&&!findQRow(curQId)){stopQAiWait();qAnswers=[];curQId=null;$('qDetail').classList.remove('on');}
       return;
     }
-    if(aiGenBusy[qid]){qAi={pending:true};renderQD();return;}
-    if(row.sender===curUserName()){
-      qAi={pending:true};renderQD();generateAndShare(qid);
-    }else{
-      qAi={answer:'AI 正在生成，稍后刷新即可看到',image:'',waiting:true};renderQD();
-    }
+    var q=qParse(row.content);if(!q||!q.aiAsked||!q.aiRef)return;
+    if(curQId===q.id&&qLoadedRef[q.id]!==q.aiRef){stopQAiWait();loadQShared(q.id,q.aiRef);}
   }
+  var qCheckBusy=false;
+  function checkQUpdates(){
+    if(qCheckBusy||document.hidden)return;
+    qCheckBusy=true;
+    sb('messages?receiver=eq.'+QGROUP+'&select=id,content,deleted&order=created_at.desc&limit=30')
+      .then(function(rows){
+        (rows||[]).forEach(function(r){
+          var hit=-1;
+          for(var i=0;i<msgList.length;i++){if(String(msgList[i].id)===String(r.id)){hit=i;break;}}
+          if(hit>=0&&(msgList[hit].content!==r.content||!!msgList[hit].deleted!==!!r.deleted)){
+            msgList[hit].content=r.content;msgList[hit].deleted=!!r.deleted;
+            if(r.deleted)msgList[hit].image_url=null;
+            try{renderMsgs('keep');}catch(e){}
+          }
+          onQMsgUpdated(r);
+        });
+      }).catch(function(){})
+      .then(function(){qCheckBusy=false;});
+  }
+  // 公共群聊的实时通道为主；问题群再加一道 5 秒兜底检查，防止 UPDATE 漏推导致一直转圈
+  setInterval(function(){if(curPeer===QGROUP&&!document.hidden)checkQUpdates();},5000);
   function showQDetail(qid){
     if(!findQRow(qid))return;
     curQId=qid;qAnswers=[];qAi=null;
+    var row=findQRow(qid),q=row&&qParse(row.content),ref=q&&q.aiRef;
+    var lc=ref?qCacheGet(qid,ref):null;
+    if(lc){qCached[qid]={answer:lc.answer,image:lc.image};qLoadedRef[qid]=ref;}
+    else{delete qCached[qid];delete qLoadedRef[qid];}
     $('qDetail').classList.add('on');renderQD();loadQAnswers(qid);askAI(qid);
   }
-  $('qdBack').onclick=function(){$('qDetail').classList.remove('on');curQId=null;};
+  $('qdBack').onclick=function(){stopQAiWait();$('qDetail').classList.remove('on');curQId=null;};
   var qSolveBusy=false;
   function markSolved(aid){
     if(qSolveBusy)return;
@@ -4947,47 +5136,6 @@
       $('apFileLbl').textContent='文件';
       $('apFile').querySelector('svg').innerHTML='<path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/>';
     }
-  };
-  var _origFetchMsgs=fetchMsgs;
-  fetchMsgs=function(dir,lim){
-    if(curPeer===QGROUP){
-      var qs='select=*&order=created_at.'+(dir==='newer'?'asc':'desc')+'&limit='+lim;
-      if(dir==='older'&&msgOldest)qs+='&created_at=lt.'+msgOldest;
-      if(dir==='newer'&&msgNewest)qs+='&created_at=gte.'+msgNewest;
-      return sb('messages?receiver=eq.'+QGROUP+'&'+qs).then(function(r){return r||[];});
-    }
-    return _origFetchMsgs(dir,lim);
-  };
-  var _origRtBelongs=rtBelongs;
-  rtBelongs=function(row){
-    if(curPeer===QGROUP&&row)return row.receiver===QGROUP;
-    return _origRtBelongs(row);
-  };
-  var _origLoadChatList=loadChatList;
-  loadChatList=function(silent){
-    var p=_origLoadChatList(silent);
-    return (p&&p.then?p:Promise.resolve()).then(function(){
-      var box=$('chatListBox');if(!box)return;
-      var qrow=box.querySelector('.row[data-peer="'+QGROUP+'"]');
-      if(!qrow){
-        qrow=document.createElement('div');
-        qrow.className='row';qrow.setAttribute('data-peer',QGROUP);
-        qrow.innerHTML='<div class="avatar gavatar" style="width:44px;height:44px;font-size:18px">问</div>'+
-          '<div class="row-main"><div class="row-name">'+QNAME+'<span class="tag">群聊</span></div>'+
-          '<div class="row-sub">点开进问题群</div></div><span class="arrow">›</span>';
-        qrow.addEventListener('click',function(){openRoom(QGROUP);});
-        var first=box.querySelector('.list .row');
-        if(first)first.parentNode.insertBefore(qrow,first);
-        else{var list=box.querySelector('.list');if(list)list.appendChild(qrow);}
-      }
-      sb('messages?receiver=eq.'+QGROUP+'&select=sender,content,image_url,created_at&order=created_at.desc&limit=1')
-        .then(function(rows){
-          var last=rows&&rows[0],sub='点开进问题群';
-          if(last){var q=qParse(last.content);
-            sub=q?('[问题] '+((q.text||'（附图问题）').slice(0,24))):(last.image_url?'[图片]':String(last.content||'').slice(0,24));}
-          var s=qrow.querySelector('.row-sub');if(s)s.textContent=sub;
-        }).catch(function(){});
-    });
   };
   /* 加号抽屉：中间「画一画」，问题群第三项变「发问题」 */
   $('apDraw').onclick=function(){setAttachPanel(false);openBoard('画一画（发到群里）',function(img){boardToChatImg(img)});};
