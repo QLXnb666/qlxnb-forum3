@@ -595,8 +595,9 @@
   .qview{font-size:12px;color:#9aa0aa;margin-top:8px;line-height:1.3;cursor:pointer}
   .qmsg{cursor:pointer;min-width:180px}
   .qmsg:active{opacity:.8}
-  .qmsg .bimg{margin-top:8px;cursor:pointer}
-  .qmsg .bimg:active,.qd-img:active,.qd-alimg:active{opacity:.85}
+  .qmsg .qcover{margin-top:8px;width:170px;height:170px;border-radius:6px;overflow:hidden;background:#e8e8e8;cursor:pointer}
+  .qmsg .qcover img{width:170px;height:170px;object-fit:cover;display:block;border-radius:6px;-webkit-user-drag:none;user-select:none}
+  .qmsg .qcover:active,.qd-img:active,.qd-alimg:active{opacity:.85}
   /* 发问题编辑条 */
   .qeditor{background:#fff;border-top:1px solid #e2e2e2;padding:10px 12px;display:none;position:absolute;left:0;right:0;bottom:0;z-index:4}
   .qeditor.on{display:block}
@@ -4844,9 +4845,8 @@
     $('qdList').innerHTML=items.map(function(a){
       var isSol=String(a.id)===String(solved);
       var mine2=(!a.ai&&a.author===curUserName());
-      return '<div class="qd-al'+(isSol?' sol':'')+(a.ai?' ai':'')+'"'+(a.ai?'':' data-mid="'+qEsc(a.id)+'" data-mine="'+(mine2?'1':'0')+'">')+
+      return '<div class="qd-al'+(isSol?' sol':'')+'"'+(a.ai?'':' data-mid="'+qEsc(a.id)+'" data-mine="'+(mine2?'1':'0')+'">')+
         '<div class="qd-altop"><span class="who">'+qEsc(a.author)+'</span>'+
-        (a.ai?'<span class="ai-b">AI · 一次生成，全员共享</span>':'')+
         '<span>'+qFmt(a.at)+'</span>'+(isSol?'<span class="s-b">解决者</span>':'')+
         (a.pending?'':'<span class="act" data-qsol="'+qEsc(a.id)+'">'+(isSol?'取消解决':'标为解答')+'</span>')+'</div>'+
         (a.pending?'<span class="qd-wait"><i></i><i></i><i></i>AI 正在写…</span>':
@@ -5113,7 +5113,7 @@
         var body='<div class="bubble qmsg" data-qid="'+qEsc(q.id)+'">'+
           '<span class="q-tag'+(q.solved?' done':'')+'">'+(q.solved?'问题 · 已解决':'问题')+'</span>'+
           (q.text?'<div class="q-quest-text">'+qEsc(q.text)+'</div>':'')+
-          (q.img?'<div class="bimg" data-full="'+qEsc(q.img)+'"><img src="'+qEsc(q.img)+'" alt=""></div>':'')+
+          (q.img?'<div class="qcover"><img src="'+qEsc(q.img)+'" alt=""></div>':'')+
           '<div class="qview">点击查看问题</div></div>';
         var t=new Date(m.created_at),ts=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
         return '<div class="bubble-row'+(mine?' mine':'')+'" data-rid="'+m.id+'">'+
@@ -5142,8 +5142,6 @@
   $('apFile').onclick=function(){setAttachPanel(false);if(isQGroup())openQEditor();else $('fileInput').click();};
   $('msgsBox').addEventListener('click',function(e){
     if(!isQGroup())return;
-    var im=e.target.closest('.bimg');
-    if(im){e.stopPropagation();e.preventDefault();openImageView(im.getAttribute('data-full')||(im.querySelector('img')||{}).src||'');return;}
     var q=e.target.closest('[data-qid]');
     if(q){e.stopPropagation();e.preventDefault();showQDetail(q.getAttribute('data-qid'));}
   },true);
