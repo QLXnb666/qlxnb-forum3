@@ -2976,7 +2976,8 @@
       }
       if(horizontal){
         var mine=el.getAttribute('data-mine')==='1';
-        if(mine)el.style.transform='translateX('+Math.max(Math.min(dx,80),-80)+'px)';
+        if(el.hasAttribute('data-qdel'))el.style.transform='translateX('+Math.max(Math.min(dx,0),-80)+'px)';
+        else if(mine)el.style.transform='translateX('+Math.max(Math.min(dx,80),-80)+'px)';
         else if(dx<0)el.style.transform='translateX('+Math.max(dx,-80)+'px)';
       }
     }
@@ -2988,6 +2989,7 @@
       if(!hit)return;
       el._swiped=Date.now();            // 标记刚滑过，避免松手后误触发点击进详情
       var mid=el.getAttribute('data-mid');
+      if(el.hasAttribute('data-qdel')){if(d<-55)askQDel(mid);return;}   // 问题群：仅「钱」左滑删除问题
       if(mine&&d<0)askRecall(mid);      // 自己发的：左滑撤回
       else quoteById(mid);              // 对方左滑、自己右滑：引用
     }
@@ -5107,10 +5109,12 @@
   var _origRowHtml=rowHtml;
   rowHtml=function(m,u){
     if(curPeer===QGROUP){
+      if(m.deleted)return '';          // 删除/撤回后彻底消失，不留“撤回了一条消息”
       var q=qParse(m.content);
       if(q){
         var mine=(m.sender===u.name);
-        var body='<div class="bubble qmsg" data-qid="'+qEsc(q.id)+'">'+
+        var canDel=!!(u&&u.name==='钱');
+        var body='<div class="bubble qmsg" data-qid="'+qEsc(q.id)+'"'+(canDel?' data-mid="'+qEsc(q.id)+'" data-qdel="1"':'')+'>'+
           '<span class="q-tag'+(q.solved?' done':'')+'">'+(q.solved?'问题 · 已解决':'问题')+'</span>'+
           (q.text?'<div class="q-quest-text">'+qEsc(q.text)+'</div>':'')+
           (q.img?'<div class="qcover"><img src="'+qEsc(q.img)+'" alt=""></div>':'')+
@@ -5143,8 +5147,44 @@
   $('msgsBox').addEventListener('click',function(e){
     if(!isQGroup())return;
     var q=e.target.closest('[data-qid]');
-    if(q){e.stopPropagation();e.preventDefault();showQDetail(q.getAttribute('data-qid'));}
+    if(q){
+      if(q._swiped&&Date.now()-q._swiped<400)return;
+      e.stopPropagation();e.preventDefault();showQDetail(q.getAttribute('data-qid'));
+    }
   },true);
+  /* 问题群删除（仅「钱」）：左滑任意问题 → 确认框 → 彻底删除，连带回答，图片进入存储清理 */
+  function askQDel(qid){
+    var u=readUser();if(!u||u.name!=='钱')return;
+    var row=findQRow(qid);if(!row)return;
+    var q=qParse(row.content);if(!q)return;
+    openSheet('<h3>删除这个问题</h3>'+
+      '<div class="ask-row"><button class="cancel" id="qdelCancel">取消</button><button class="ok" id="qdelOk">删除</button></div>','ask');
+    $('qdelCancel').onclick=closeSheet;
+    $('qdelOk').onclick=function(){
+      var b=$('qdelOk');if(b._busy)return;b._busy=true;b.disabled=true;b.textContent='删除中…';
+      var clear={deleted:true,content:null,image_url:null,audio_url:null,file_url:null,file_name:null,file_size:null};
+      var rid=row.id;
+      sb('messages?id='+eq(rid),{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(clear)})
+        .then(function(){
+          return sb('messages?receiver=eq.'+encodeURIComponent(qRecv(q.id))+'&deleted=eq.false&select=id').then(function(rs){
+            var ids=(rs||[]).map(function(r){return r.id;}).filter(Boolean);
+            if(!ids.length)return;
+            return sb('messages?id=in.('+ids.map(encodeURIComponent).join(',')+')',{method:'PATCH',headers:{'content-type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(clear)});
+          });
+        })
+        .then(function(){
+          closeSheet();toast('已删除');
+          for(var i=msgList.length-1;i>=0;i--){if(String(msgList[i].id)===String(rid))msgList.splice(i,1);}
+          delete qCached[q.id];delete qLoadedRef[q.id];delete aiGenBusy[q.id];
+          try{var m0=qCacheAll();if(m0[q.id]){delete m0[q.id];cacheSet(KEY_QAI,m0,u.name);}}catch(e){}
+          if(curQId===q.id){stopQAiWait();qAnswers=[];curQId=null;$('qDetail').classList.remove('on');}
+          domCount=0;domIds=[];
+          try{renderMsgs('keep');}catch(e){}
+          try{loadChatList(true);}catch(e){}
+        })
+        .catch(function(e){b._busy=false;b.disabled=false;b.textContent='删除';toast('删除失败：'+(e&&e.message||'请重试'));});
+    };
+  }
   ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
   window.__qun={QGROUP:QGROUP,parseQ:qParse,openBoard:openBoard,showQDetail:showQDetail};
 })();
