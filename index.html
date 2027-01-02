@@ -4845,7 +4845,7 @@
     $('qdList').innerHTML=items.map(function(a){
       var isSol=String(a.id)===String(solved);
       var mine2=(!a.ai&&a.author===curUserName());
-      return '<div class="qd-al'+(isSol?' sol':'')+'"'+(a.ai?'':' data-mid="'+qEsc(a.id)+'" data-mine="'+(mine2?'1':'0')+'">')+
+      return '<div class="qd-al'+(isSol?' sol':'')+'"'+(a.ai?'':' data-mid="'+qEsc(a.id)+'" data-mine="'+(mine2?'1':'0')+'"')+'>'+
         '<div class="qd-altop"><span class="who">'+qEsc(a.author)+'</span>'+
         '<span>'+qFmt(a.at)+'</span>'+(isSol?'<span class="s-b">解决者</span>':'')+
         (a.pending?'':'<span class="act" data-qsol="'+qEsc(a.id)+'">'+(isSol?'取消解决':'标为解答')+'</span>')+'</div>'+
