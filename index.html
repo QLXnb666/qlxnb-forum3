@@ -13,6 +13,10 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="preconnect" href="https://bxpqhpwzixoorkuhjqdx.supabase.co" crossorigin>
+<link rel="dns-prefetch" href="https://bxpqhpwzixoorkuhjqdx.supabase.co">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 <title>2025级三班</title>
 <style>
   :root{ --blue:#2b5c8f; --blue2:#3a76b8; --sub:#888; --line:#e2e2e2; --bg:#f4f5f6; --card:#fff; --mine:#dbeafe; }
@@ -1977,8 +1981,8 @@
       })
       .catch(function(){
         return Promise.all([
-          sb('messages?sender='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000'),
-          sb('messages?receiver='+eq(u.name)+'&select=*&order=created_at.desc&limit=1000')
+          sb('messages?sender='+eq(u.name)+'&select=id,sender,receiver,content,image_url,audio_url,file_url,file_name,file_size,created_at,read,deleted&order=created_at.desc&limit=1000'),
+          sb('messages?receiver='+eq(u.name)+'&select=id,sender,receiver,content,image_url,audio_url,file_url,file_name,file_size,created_at,read,deleted&order=created_at.desc&limit=1000')
         ]).then(function(a){return buildConversations((a[0]||[]).concat(a[1]||[]),u);});
       });
   }
@@ -2470,7 +2474,7 @@
   }
   // ---------- 常驻增量实时（一条 WebSocket 连接，覆盖消息/会话列表/朋友圈）----------
   // 相比"每进一个会话就拆旧建新订阅"，只建一次、全程复用：更省流量、更省电、消息与朋友圈真正实时
-  var liveChan=null, livePollTimer=null, momDirty=false, chatRefreshT=null, momRefreshT=null;
+  var liveChan=null, livePollTimer=null, liveReady=false, momDirty=false, chatRefreshT=null, momRefreshT=null;
   function startFallbackPoll(){
     if(!pollTimer)pollTimer=setInterval(function(){if(curPeer)pollNew();},4000);
     // 长连接异常时低频兜底刷新会话列表与朋友圈，保证零漏消息/动态
@@ -2519,8 +2523,8 @@
         if(document.body.className==='tab-moments'||document.body.className==='tab-me')scheduleMomRefresh();
       });
       liveChan.subscribe(function(status){
-        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')startFallbackPoll();
-        else if(status==='SUBSCRIBED')stopFallbackPoll();
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){liveReady=false;startFallbackPoll();}
+        else if(status==='SUBSCRIBED'){liveReady=true;stopFallbackPoll();}
       });
     }catch(e){liveChan=null;}
     return liveChan;
@@ -5028,7 +5032,13 @@
       .then(function(){qCheckBusy=false;});
   }
   // 公共群聊的实时通道为主；问题群再加一道 5 秒兜底检查，防止 UPDATE 漏推导致一直转圈
-  setInterval(function(){if(curPeer===QGROUP&&!document.hidden)checkQUpdates();},5000);
+  var qLastPoll=0;
+  setInterval(function(){
+    if(curPeer!==QGROUP||document.hidden)return;
+    // 长连接正常时 UPDATE 会即时推送，只保留低频兜底；断线时恢复 5 秒检查，功能不缩水
+    if(liveReady&&Date.now()-qLastPoll<30000)return;
+    qLastPoll=Date.now();checkQUpdates();
+  },5000);
   function showQDetail(qid){
     if(!findQRow(qid))return;
     curQId=qid;qAnswers=[];qAi=null;
@@ -6184,7 +6194,7 @@
   }
   function dmTick(){
     requestAnimationFrame(dmTick);
-    if(document.hidden)return;
+    if(!miniStarted||document.hidden)return;
     var s=activeSlide();
     if(!s||s.dead||!s.dmLayer)return;
     var ct=dmNowMs(s);
@@ -6593,6 +6603,7 @@
   // 看门狗：只有“播放进度和缓冲终点都很久没动”才认为连接僵死；
   // 只要还在下载（缓冲在增长）就继续等它缓冲，绝不打断正在缓冲的慢网视频、也不弹假提示
   function watchStall(){
+    if(!miniStarted)return;
     var s=activeSlide();
     if(!s||s.dead||s.recovering||s.bouncing)return;
     if(document.hidden)return;
@@ -7505,7 +7516,7 @@
   updateDmBtn();
   window.addEventListener('resize',function(){var s=activeSlide();if(s)dmLayout(s);});
   requestAnimationFrame(dmTick);
-  window.__miniVideoStart();
+  // 不在启动时自动加载/播放视频；仅用户点进“视频”标签时由 switchTab 调用 __miniVideoStart
 })();
 </script>
 
